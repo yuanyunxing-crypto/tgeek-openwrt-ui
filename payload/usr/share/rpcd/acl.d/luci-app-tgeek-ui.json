@@ -1,0 +1,24 @@
+{
+  "luci-app-tgeek-ui": {
+    "description": "TGEEK real-time dashboard",
+    "read": {
+      "file": {
+        "/usr/libexec/tgeek-ui-temperature": ["exec"],
+        "/usr/libexec/tgeek-ui-read": [
+          "exec"
+        ]
+      }
+    },
+    "write": {
+      "file": {
+        "/usr/libexec/tgeek-ui-lan": ["exec"],
+        "/usr/libexec/tgeek-ui-switch": [
+          "exec"
+        ],
+        "/usr/libexec/tgeek-ui-device": [
+          "exec"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+#!/bin/sh
+# Authenticated LuCI RPC actions for node selection and delay testing.
+set -eu
+[ "$#" -ge 2 ] || { echo '参数不足' >&2; exit 2; }
+action=$1; group=$2; node=${3:-}
+case "$action" in set|auto|delay) ;; *) echo '不支持的操作' >&2; exit 2;; esac
+[ ${#group} -le 180 ] && [ -n "$group" ] || exit 2
+[ ${#node} -le 180 ] || exit 2
+command -v curl >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1 || exit 2
+# Encode the group as one URL path segment, byte by byte (including UTF-8).
+encode() (
+  export LC_ALL=C
+  remaining=$1
+  while [ -n "$remaining" ]; do
+    tail=${remaining#?}
+    byte=${remaining%"$tail"}
+    code=$(printf '%d' "'$byte") || exit 1
+    printf '%%%02X' "$((code & 255))" || exit 1
+    remaining=$tail
+  done
+)
+jsonq() { printf '%s' "$1" | sed 's/\\/\\\\/g;s/"/\\"/g' | awk 'BEGIN{printf "\""} {if(NR>1) printf " "; printf "%s",$0} END{printf "\""}'; }
+secret=$(uci -q get nikki.mixin.api_secret 2>/dev/null || true)
+encoded_group=$(encode "$group") && [ -n "$encoded_group" ] || { echo '策略组名称编码失败' >&2; exit 2; }
+url="http://127.0.0.1:9090/proxies/$encoded_group"
+if [ "$action" = delay ]; then
+  set -- --noproxy '*' -fsS --connect-timeout 1 --max-time 7
+  [ -z "$secret" ] || set -- "$@" -H "Authorization: Bearer $secret"
+  curl "$@" "$url/delay?url=https%3A%2F%2Fwww.gstatic.com%2Fgenerate_204&timeout=5000&expected=204"
+  exit
+fi
+TMP=$(mktemp /tmp/tgeek-switch.XXXXXX)
+trap 'rm -f "$TMP"' EXIT HUP INT TERM
+if [ -n "$secret" ]; then
+  curl --noproxy '*' -fsS --connect-timeout 1 --max-time 4 -H "Authorization: Bearer $secret" "$url" > "$TMP" || exit 1
+else
+  curl --noproxy '*' -fsS --connect-timeout 1 --max-time 4 "$url" > "$TMP" || exit 1
+fi
+type=$(jsonfilter -i "$TMP" -e '@.type' 2>/dev/null | head -1)
+case "$type" in Selector|URLTest|Fallback) ;; *) echo '此策略组不支持手动切换' >&2; exit 2;; esac
+if [ "$action" = auto ]; then
+  case "$type" in URLTest|Fallback) ;; *) echo '该分组不支持恢复自动' >&2; exit 2;; esac
+  if [ -n "$secret" ]; then
+    curl --noproxy '*' -fsS --connect-timeout 1 --max-time 5 -X DELETE -H "Authorization: Bearer $secret" "$url" >/dev/null
+  else
+    curl --noproxy '*' -fsS --connect-timeout 1 --max-time 5 -X DELETE "$url" >/dev/null
+  fi
+else
+  [ -n "$node" ] || exit 2
+  jsonfilter -i "$TMP" -e '@.all[*]' 2>/dev/null | grep -Fx -- "$node" >/dev/null || { echo '节点不在策略组中' >&2; exit 2; }
+  body="{\"name\":$(jsonq "$node")}" 
+  if [ -n "$secret" ]; then
+    curl --noproxy '*' -fsS --connect-timeout 1 --max-time 5 -X PUT -H 'Content-Type: application/json' -H "Authorization: Bearer $secret" --data "$body" "$url" >/dev/null
+  else
+    curl --noproxy '*' -fsS --connect-timeout 1 --max-time 5 -X PUT -H 'Content-Type: application/json' --data "$body" "$url" >/dev/null
+  fi
+fi
+printf '{"ok":true}\n'

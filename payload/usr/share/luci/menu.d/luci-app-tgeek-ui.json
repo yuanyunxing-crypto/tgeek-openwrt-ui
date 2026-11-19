@@ -1,0 +1,8 @@
+{
+  "admin/tgeek": {
+    "title": "总览",
+    "order": 5,
+    "action": { "type": "view", "path": "tgeek/dashboard" },
+    "depends": { "acl": [ "luci-app-tgeek-ui" ] }
+  }
+}

@@ -1,0 +1,210 @@
+#!/bin/sh
+# One-source adaptive temperature collector. Local is preferred only at discovery.
+# State in /tmp is intentionally nonpersistent; reboot triggers a fresh discovery.
+set -u
+export LC_ALL=C
+D=/tmp/tgeek-ui-temperature
+mkdir -p "$D" 2>/dev/null || { echo '{"source":"none","host":"","cpu_temp":null,"cores":[]}'; exit 0; }
+STATE="$D/source"; CACHE="$D/sample.json"; TS="$D/sample.ts"; FAIL="$D/fail"
+now=$(date +%s)
+case "${1:-read}" in
+ reset) rm -f "$STATE" "$CACHE" "$TS" "$FAIL"; echo '温度采集来源将在下一次查询时重新检测'; exit 0;;
+ read) ;;
+ *) exit 2;;
+esac
+if [ -r "$CACHE" ] && [ -r "$TS" ]; then
+  stamp=$(cat "$TS" 2>/dev/null)
+  case "$stamp" in ''|*[!0-9]*) stamp=0;; esac
+  if [ $((now-stamp)) -ge 0 ] && [ $((now-stamp)) -lt 5 ]; then cat "$CACHE"; exit 0; fi
+fi
+# CPU-only: do not mistake ACPI or NVMe sensors for processor temperature.
+local_sample() {
+  local_input='' package_input='' thermal_input='' name='' typ='' v='' label='' core_index=''
+  core_file="$D/local-cores.$$"
+  : > "$core_file" 2>/dev/null || return 1
+  for d in /sys/class/hwmon/hwmon*; do
+    [ -d "$d" ] || continue
+    name=$(cat "$d/name" 2>/dev/null)
+    case "$name" in coretemp|k10temp|zenpower|cpu_thermal|cpu-thermal|soc_thermal) ;; *) continue;; esac
+    for f in "$d"/temp*_input; do
+      [ -r "$f" ] || continue
+      v=$(cat "$f" 2>/dev/null)
+      case "$v" in ''|*[!0-9]*) continue;; esac
+      [ "$v" -ge 1000 ] && [ "$v" -le 115000 ] || continue
+      label=$(cat "${f%_input}_label" 2>/dev/null)
+      [ -n "$local_input" ] || local_input=$v
+      case "$label" in
+        'Package id '*|'Tctl'|'Tdie'|'CPU') [ -n "$package_input" ] || package_input=$v ;;
+        Core\ *)
+          core_index=${label#Core }
+          case "$core_index" in ''|*[!0-9]*) ;; *) printf '%s\t%s\n' "$core_index" "$v" >> "$core_file" ;; esac
+          ;;
+      esac
+    done
+  done
+  if [ -z "$package_input" ]; then
+    for d in /sys/class/thermal/thermal_zone*; do
+      [ -d "$d" ] || continue
+      typ=$(cat "$d/type" 2>/dev/null)
+      case "$typ" in x86_pkg_temp|cpu-thermal|cpu_thermal|soc-thermal|soc_thermal|cpu|CPU) ;; *) continue;; esac
+      v=$(cat "$d/temp" 2>/dev/null)
+      case "$v" in ''|*[!0-9]*) continue;; esac
+      [ "$v" -ge 1000 ] && [ "$v" -le 115000 ] || continue
+      thermal_input=$v; break
+    done
+  fi
+  local_input=$package_input
+  if [ -z "$local_input" ]; then local_input=$thermal_input; fi
+  if [ -z "$local_input" ] && [ -s "$core_file" ]; then
+    local_input=$(awk -F '\t' 'BEGIN{max=0} {if($2>max)max=$2} END{if(max>0)print max}' "$core_file")
+  fi
+  [ -n "$local_input" ] || local_input=$(awk -F '\t' 'NR==1 {print $2; exit}' "$core_file")
+  if [ -z "$local_input" ]; then rm -f "$core_file"; return 1; fi
+  awk -F '\t' -v t="$local_input" 'BEGIN{printf "{\"source\":\"local\",\"host\":\"\",\"cpu_temp\":%.1f,\"cores\":[", t/1000} {idx=$1+0; vals[idx]=$2; if(idx>max)max=idx} END{for(i=0;i<=max;i++){if(i)printf ","; if(i in vals)printf "%.1f",vals[i]/1000;else printf "null"} printf "]}"}' "$core_file"
+  rm -f "$core_file"
+}
+pve_sample() {
+  [ -x /usr/libexec/tgeek-panel-sensors ] && command -v jsonfilter >/dev/null 2>&1 || return 1
+  # Existing collector returns other metrics too; run it exactly once, only if PVE selected.
+  /usr/libexec/tgeek-panel-sensors 2>/dev/null | sed -n 's/^TGEEK_PVE[[:space:]]*//p' | head -n 1 > "$D/pve.json"
+  [ -s "$D/pve.json" ] || return 1
+  jsonfilter -i "$D/pve.json" -e '@.sensors' 2>/dev/null > "$D/pve-sensors" || return 1
+  host=$(jsonfilter -i "$D/pve.json" -e '@.host' 2>/dev/null | head -n 1 | tr -cd 'a-zA-Z0-9_.-')
+  # Restrict parsing to CPU sensor stanza, not ACPI/NVMe.
+  awk -v host="$host" '
+    BEGIN { in_cpu=0; pkg=""; cores=""; n=0 }
+    /^[[:alnum:]_-]+-isa-[[:xdigit:]]+/ { in_cpu=($0 ~ /^(coretemp|k10temp|zenpower)/) }
+    in_cpu && /^Package id [0-9]+:/ { if (pkg=="") { match($0,/\+[0-9]+\.[0-9]+/); if(RSTART>0) pkg=substr($0,RSTART+1,RLENGTH-1) } }
+    in_cpu && /^Core [0-9]+:/ { match($0,/\+[0-9]+\.[0-9]+/); if(RSTART>0 && n<64) {if(n++) cores=cores ","; cores=cores substr($0,RSTART+1,RLENGTH-1)} }
+    END {if(pkg=="") exit 1; printf "{\"source\":\"pve\",\"host\":\"%s\",\"cpu_temp\":%s,\"cores\":[%s]}",host,pkg,cores }
+  ' "$D/pve-sensors"
+}
+local_disks() {
+  for d in /sys/class/hwmon/hwmon*; do
+    [ -r "$d/name" ] || continue
+    read -r kind < "$d/name" || continue
+    case "$kind" in
+      nvme) type=NVMe ;;
+      drivetemp) type=硬盘 ;;
+      *) continue ;;
+    esac
+    [ -r "$d/temp1_input" ] || continue
+    read -r value < "$d/temp1_input" || continue
+    case "$value" in ''|*[!0-9]*) continue;; esac
+    [ "$value" -gt 0 ] && [ "$value" -le 150000 ] || continue
+    device=$(readlink -f "$d/device" 2>/dev/null || true)
+    name=${device##*/}
+    if [ "$kind" = drivetemp ]; then
+      for block in "$device"/block/*; do
+        [ -e "$block" ] || continue
+        name=${block##*/}
+        break
+      done
+    fi
+    [ -n "$name" ] || name=${d##*/}
+    printf '%s\t%s\t%s\n' "$type" "$name" "$value"
+  done
+}
+smart_disks() {
+  command -v smartctl >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || return 0
+  smart="$D/disk-smart"
+  stamp=$(sed -n '1p' "$smart" 2>/dev/null)
+  case "$stamp" in ''|*[!0-9]*) stamp=0;; esac
+  age=$((now-stamp))
+  if [ "$age" -ge 0 ] && [ "$age" -lt 180 ]; then sed -n '2,$p' "$smart"; fi
+  if [ "$age" -lt 0 ] || [ "$age" -ge 60 ]; then
+    (
+      mkdir "$D/smart.lock" 2>/dev/null || exit 0
+      trap 'rm -f "$D/smart.lock/sample"; rmdir "$D/smart.lock"' EXIT
+      trap 'exit 1' HUP INT TERM
+      {
+        printf '%s\n' "$now"
+        for disk in /sys/block/sd* /sys/class/nvme/nvme*; do
+          name=${disk##*/}
+          case "$name" in
+            nvme[0-9]*)
+              [ -c "/dev/$name" ] || continue
+              type=NVMe
+              data=$(timeout 3 smartctl -A -j "/dev/$name" 2>/dev/null || true)
+              ;;
+            sd*)
+              [ -b "/dev/$name" ] || continue
+              type=硬盘
+              target=$(readlink -f "$disk/device" 2>/dev/null || true)
+              case "$target" in */ata[0-9]*/*) ;; *) continue;; esac
+              data=$(timeout 3 smartctl -n standby -A -j "/dev/$name" 2>/dev/null || true)
+              ;;
+            *) continue;;
+          esac
+          value=$(printf '%s' "$data" | jsonfilter -e '@.temperature.current' 2>/dev/null)
+          case "$value" in ''|*[!0-9]*) continue;; esac
+          [ "$value" -gt 0 ] && [ "$value" -le 150 ] || continue
+          printf '%s\t%s\t%s\n' "$type" "$name" "$((value*1000))"
+        done
+      } > "$D/smart.lock/sample"
+      mv -f "$D/smart.lock/sample" "$smart"
+    ) </dev/null >/dev/null 2>&1 &
+  fi
+}
+pve_disks() {
+  awk '
+    /^nvme-[[:alnum:]_.-]+$/ {chip=$0; kind="NVMe"; next}
+    /^(sata-smart|drivetemp)-[[:alnum:]_.-]+$/ {chip=$0; kind="硬盘"; next}
+    /^$/ {chip=""; next}
+    chip && ((kind=="NVMe" && /^Composite:/) || (kind=="硬盘" && /^(Temperature|temp1):/)) {
+      if (match($0,/[+-]?[0-9]+(\.[0-9]+)?[[:space:]]*(°[[:space:]]*)?C/)) {
+        value=substr($0,RSTART,RLENGTH)+0
+        if(value>0 && value<=150){
+          if (chip ~ /-hwmon-/) fallback[chip]=value
+          else {print kind "\t" chip "\t" value*1000; if(kind=="NVMe") native++}
+        }
+      }
+    }
+    END {if(!native) for(chip in fallback) print "NVMe\t" chip "\t" fallback[chip]*1000}
+  ' "$D/pve-sensors"
+}
+source=$(cat "$STATE" 2>/dev/null || echo '')
+case "$source" in local|pve|none) ;; *) source='' ;; esac
+sample=''
+if [ "$source" = local ]; then sample=$(local_sample 2>/dev/null || true); fi
+if [ "$source" = pve ]; then sample=$(pve_sample 2>/dev/null || true); fi
+if [ "$source" = none ] && [ -r "$TS" ]; then
+  stamp=$(cat "$TS" 2>/dev/null); case "$stamp" in ''|*[!0-9]*) stamp=0;; esac
+  [ $((now-stamp)) -lt 60 ] && sample='{"source":"none","host":"","cpu_temp":null,"cores":[]}'
+fi
+if [ -n "$sample" ] && [ "$source" != none ]; then
+  rm -f "$FAIL"
+elif [ -n "$source" ] && [ "$source" != none ]; then
+  count=$(cat "$FAIL" 2>/dev/null || echo 0); case "$count" in ''|*[!0-9]*) count=0;; esac
+  count=$((count+1)); printf '%s\n' "$count" > "$FAIL"
+  if [ "$count" -lt 2 ]; then
+    # Transient error: no second provider in this cycle; keep source pinned.
+    sample='{"source":"none","host":"","cpu_temp":null,"cores":[]}'
+  else source=''; rm -f "$FAIL"; fi
+fi
+if [ -z "$sample" ]; then
+  # Discover once, in priority order; do not call PVE when local succeeds.
+  sample=$(local_sample 2>/dev/null || true)
+  if [ -n "$sample" ]; then source=local
+  else sample=$(pve_sample 2>/dev/null || true); if [ -n "$sample" ]; then source=pve; else source=none; sample='{"source":"none","host":"","cpu_temp":null,"cores":[]}'; fi; fi
+  printf '%s\n' "$source" > "$STATE"
+fi
+disks=$(
+  if [ "$source" = pve ] && [ -r "$D/pve-sensors" ] && printf '%s' "$sample" | grep -Fq '"source":"pve"'; then
+    pve_disks
+  fi
+  local_disks
+  smart_disks
+)
+disk_json=$(printf '%s\n' "$disks" | awk -F '\t' '
+  BEGIN{printf "["}
+  NF==3 && $2 ~ /^[a-zA-Z0-9_.:-]+$/ && !seen[$2]++ {
+    printf "%s{\"type\":\"%s\",\"name\":\"%s\",\"temp\":%.1f}",sep,$1,$2,$3/1000
+    sep=","
+  }
+  END{printf "]"}')
+sample="${sample%\}},\"disks\":$disk_json}"
+printf '%s\n' "$sample" > "$D/sample.tmp.$$"
+mv -f "$D/sample.tmp.$$" "$CACHE"
+printf '%s\n' "$now" > "$TS"
+cat "$CACHE"
