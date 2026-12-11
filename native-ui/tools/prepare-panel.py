@@ -224,6 +224,13 @@ def main():
  if web_src.count("web_http_status=s.web_http_status,web_probe_at=s.web_probe_at")!=1:raise ValueError("Web switch patch anchor missing")
  web_src=web_src.replace("web_http_status=s.web_http_status,web_probe_at=s.web_probe_at","web_http_status=s.web_http_status,web_auth_requested=s.web_auth_requested,web_probe_at=s.web_probe_at")
  web_file.write_text(web_src)
+ # Terminal throughput follows the existing 2-second view-scoped worker.
+ rates_update=a.output/"usr/libexec/tgeek-panel-rates-update"
+ rates_src=rates_update.read_text()
+ for old,new in [("-- Conntrack estimates cost more as the table grows. Keep aggregate NIC\n-- sampling on its independent 2-second cadence; sample device estimates every\n-- 5 seconds normally and every 10 seconds when the conntrack table is large.\nlocal flowInterval=5","-- Sample terminal counters on every 2-second worker tick in normal load.\n-- A large conntrack table retains the existing 10-second protection.\nlocal flowInterval=2"),("if (flowUnlocked==0 or flowUnlocked==true) and due(dir..'/device-trigger-at',flowInterval) then","if (flowUnlocked==0 or flowUnlocked==true) and due(dir..'/device-trigger-at',flowInterval==2 and 1.8 or flowInterval) then")]:
+  if rates_src.count(old)!=1:raise ValueError("terminal sampling anchor missing")
+  rates_src=rates_src.replace(old,new)
+ rates_update.write_text(rates_src)
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,a.output/"www/luci-static/resources/tgeek/switches.js"):
