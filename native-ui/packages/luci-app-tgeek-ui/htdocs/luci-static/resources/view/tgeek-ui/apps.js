@@ -2,7 +2,12 @@
 'require view';
 'require fs';
 'require ui';
+'require rpc';
 
+// Discover permitted native menu links; never invent plugin routes.
+const menuTree=rpc.declare({object:'luci',method:'getMenu',expect:{'':{}}});
+const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/mosdns/i,mosdns:/mosdns/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,terminal:/ttyd/i};
+function links(tree){const out=[];function walk(node,path){if(!node||typeof node!=='object')return;if(path.length>=3&&path[0]==='admin'&&node.action&&['view','template','form','cbi'].includes(node.action.type))out.push({path:path.join('/'),title:node.title||path[path.length-1]});Object.entries(node.children||{}).forEach(([k,v])=>walk(v,path.concat(k)))}walk(tree,[]);return out}
 const cmd='/usr/libexec/tgeek-ui-apps';
 const zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh');
 const tr=(a,b)=>zh?a:b;
@@ -26,9 +31,11 @@ function parse(data){
  return result;
 }
 return view.extend({
- load:function(){return call(['status']).then(parse)},
+ load:function(){return Promise.all([call(['status']).then(parse),menuTree().catch(()=>({}))]).then(([d,m])=>{d.links=links(m);return d})},
  render:function(data){
   const writable=L.hasViewPermission(),checked=new Set(),controls=[];
+  const search=E('input',{type:'search',placeholder:tr('搜索应用','Search applications'),'aria-label':tr('搜索应用','Search applications')});
+  const openApp=a=>{const pattern=aliases[a.id];return pattern&&(data.links||[]).find(m=>pattern.test(m.path)&&!(a.id==='nikki'&&aliases['device-routing'].test(m.path)))};
   let busy=false,timer=null,disposed=false;
   const statusNode=E('p',{'role':'status','aria-live':'polite'},'');
   const log=E('pre',{'style':'max-height:22em;overflow:auto;white-space:pre-wrap','hidden':true},'');
@@ -92,13 +99,15 @@ return view.extend({
     const state=E('span',{},states[app.state]||app.state);
     const version=E('span',{},app.version||'—');
     const mode=E('span',{},app.mode==='stage'?tr('仅暂存','Stage only'):app.mode==='official'?tr('官方源','Official feed'):tr('校验安装','Verified package'));
-    controls.push({app,box,state,version,mode});
+    const target=openApp(app);const action=target?E('a',{'class':'btn tgeek-app-open','href':L.url(...target.path.split('/'))},tr('打开','Open')):E('span',{},'—');
+    const control={app,box,state,version,mode};controls.push(control);
     box.addEventListener('change',()=>{if(box.checked)checked.add(id);else checked.delete(id);sync()});
-    return E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td'},mode),E('div',{'class':'td'},state),E('div',{'class':'td','style':'overflow-wrap:anywhere'},version)]);
+    control.row=E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td'},mode),E('div',{'class':'td'},state),E('div',{'class':'td','style':'overflow-wrap:anywhere'},version),E('div',{'class':'td'},action)]);return control.row;
    }).filter(Boolean);
-   return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本','Installed version')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
+   return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本','Installed version'),tr('管理','Manage')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
   });
-  const top=E('div',{'style':'display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0'},[
+  search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();controls.forEach(c=>{c.row.style.display=(c.app.label+' '+c.app.id).toLowerCase().includes(q)?'':'none'})});
+  const top=E('div',{'class':'tgeek-app-controls','style':'display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0'},[search,
    E('label',{},[all,' ',tr('全选可用项目','Select all available')]),E('label',{},[lang,' ',tr('中文语言包（可用时）','Chinese translations when available')]),count,install,refresh,
    E('a',{'class':'btn','href':L.url('admin/system/package-manager')},tr('原生软件包管理','Native package manager'))
   ]);

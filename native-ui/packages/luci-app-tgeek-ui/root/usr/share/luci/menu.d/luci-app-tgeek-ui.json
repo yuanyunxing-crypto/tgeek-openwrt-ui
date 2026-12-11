@@ -1,6 +1,6 @@
 {
   "admin/system/tgeek-ui": {
-    "title": "TGEEK Applications",
+    "title": "TGEEK 应用中心",
     "order": 29,
     "action": {
       "type": "view",

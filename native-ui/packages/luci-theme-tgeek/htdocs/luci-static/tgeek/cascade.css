@@ -50,3 +50,17 @@ body.tgeek-ready :focus-visible{outline:2px solid var(--primary-color-high);outl
  body.tgeek-ready #maincontent{width:calc(100% - var(--tg-offset) - 48px);max-width:none;margin:22px 24px 20px calc(var(--tg-offset) + 24px);min-width:0;flex:1}
  body.tgeek-ready>footer{width:calc(100% - var(--tg-offset) - 48px);max-width:none;margin:0 24px 12px calc(var(--tg-offset) + 24px);border-top:1px solid var(--tg-line);padding-top:10px;color:var(--tg-muted)}
 }
+
+/* V1.0.1: readable navigation, compact native status layout */
+@media(min-width:901px){
+ body.tgeek-ready{--tg-rail:68px;--tg-subnav:190px;--tg-offset:258px}
+ body.tgeek-ready.tgeek-compact{--tg-offset:68px}
+ .tgeek-rail{padding:9px 4px}
+ .tgeek-rail button{width:59px;min-height:54px;flex-direction:column;gap:3px;padding:5px 2px}
+ .tgeek-rail svg{width:21px;height:21px}
+ .tgeek-rail-label{font-size:10px;line-height:13px;white-space:normal;overflow-wrap:anywhere;text-align:center}
+ body.tgeek-ready #maincontent{width:calc(100% - var(--tg-offset) - 48px);max-width:1450px}
+}
+.tgeek-app-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
+.tgeek-app-controls input[type=search]{min-width:180px}
+.tgeek-app-open{white-space:nowrap}

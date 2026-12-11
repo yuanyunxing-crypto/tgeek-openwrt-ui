@@ -4,7 +4,7 @@ import argparse, hashlib, io, os, shutil, subprocess, tarfile, tempfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION="1.0.0"
+VERSION="1.0.1"
 DEPS={
  "luci-theme-tgeek":("luci-base","luci-theme-bootstrap"),
  "luci-app-tgeek-ui":("luci-base","luci-app-package-manager","uclient-fetch","ca-bundle","jsonfilter","flock"),
