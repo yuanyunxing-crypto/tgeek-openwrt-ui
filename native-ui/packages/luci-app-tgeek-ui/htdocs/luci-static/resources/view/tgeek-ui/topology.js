@@ -33,6 +33,7 @@ return view.extend({
     observer.observe(root);
     const toolbar=panel.querySelector('.tgeek-nettop-toolbar');
     if(toolbar)observer.observe(toolbar);
+    const advanced=panel.querySelector('.tg-topology-advanced');if(advanced)observer.observe(advanced);
    }
   });
   window.addEventListener('resize',schedule);
