@@ -10,10 +10,14 @@
 umask 077
 BACKUP=$(mktemp -d /root/tgeek-panel-migration.XXXXXX)
 cp -a /etc/tgeek-panel "$BACKUP/"
+if [ -f /etc/config/tgeek-panel ]; then
+  cp -p /etc/config/tgeek-panel "$BACKUP/tgeek-panel.uci"
+  chmod 600 "$BACKUP/tgeek-panel.uci"
+fi
 echo "$BACKUP"
 ```
 
-确认备份存在后，25 使用 `apk del luci-app-tgeek-panel`，24 使用 `opkg remove luci-app-tgeek-panel`。不使用强制覆盖。安装新版成功后，将备份的三个 JSON 配置恢复至 `/etc/tgeek-panel/`，保留原权限；不要恢复旧程序文件。若迁移失败，可以用原 r50 包回退。先确保有旧安装包再卸载。已安装旧版 TGEEK UI 不需要先卸载；升级后强制刷新浏览器。
+确认备份存在后，25 使用 `apk del luci-app-tgeek-panel`，24 使用 `opkg remove luci-app-tgeek-panel`。不使用强制覆盖。安装新版成功后，将备份的三个 JSON 配置恢复至 `/etc/tgeek-panel/`，保留原权限；如备份中有 tgeek-panel.uci，将其恢复至 /etc/config/tgeek-panel 并 chmod 600；保留原 PVE 配对。不要恢复旧程序文件。若迁移失败，可以用原 r50 包回退。先确保有旧安装包再卸载。已安装旧版 TGEEK UI 不需要先卸载；升级后强制刷新浏览器。
 
 ## 1. 在线下载安装（24 / 25 自动识别）
 
@@ -139,3 +143,7 @@ uci commit luci
 - [成功构建日志](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48725467844)
 
 IPK/APK 文件和公钥已核对 SHA256，实机兼容性仍待测试。独立 Panel 不再作为应用安装项，其余第三方组合包仍有仅暂存的限制。
+
+## PVE 宿主配对
+
+[PVE Exporter 1.4.2 安装与原版配对流程](TGEEK-UI-PVE-Install.md)。已有配对直接沿用，无需独立 Panel。

@@ -23,3 +23,7 @@
 已安装独立 Panel 的设备须先按文档备份和迁移，不能强制覆盖。构建已通过，实机兼容性仍待验证。
 
 [源码](native-ui/) · [设计规范](design/TGEEK-UI-V1.0-SPEC.md) · [整合说明](native-ui/INTEGRATION.md)
+
+## PVE 宿主采集
+
+[原版 PVE Exporter 1.4.2 配对与安装](TGEEK-UI-PVE-Install.md)，复用原 Panel 的配对配置和采集接口。
