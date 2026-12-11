@@ -1,5 +1,7 @@
 {# TGEEK UI: use the installed native Bootstrap template. #}
 {% include('themes/bootstrap/header') %}
+{% let tg_brand_logo = uci.get('tgeek-login', 'main', 'logo') ?? '' %}
+<script defer src="{{ media }}/branding.js?v={# PKG_VERSION #}" data-logo="{{ entityencode(tg_brand_logo, true) }}"></script>
 {% if (!blank_page): %}
 <script defer src="{{ media }}/navigation.js?v={# PKG_VERSION #}"></script>
 {% endif %}

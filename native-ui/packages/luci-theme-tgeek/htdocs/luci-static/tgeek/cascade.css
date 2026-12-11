@@ -101,3 +101,9 @@ body.tgeek-ready :focus-visible{outline:2px solid var(--primary-color-high);outl
 @media(min-width:901px){body.tgeek-ready>header #topmenu>li.tgeek-category-only>a{display:none!important}body.tgeek-ready>header #topmenu>li.tgeek-category-only>ul.dropdown-menu{margin-top:0}}
 
 .tgeek-ui-monitor:not(.tgeek-monitor-ports) .tgeek-pve-host-ports,.tgeek-pve-host-ports:empty{display:none!important}
+
+/* Shared login artwork, with the router hostname retained. */
+body>header .brand.tgeek-has-shared-brand:before{content:none!important;display:none!important}
+body>header .brand.tgeek-has-shared-brand{display:flex;align-items:center;gap:9px}
+body>header .brand .tgeek-shared-brand{display:block;width:auto;height:auto;max-width:132px;max-height:29px;object-fit:contain;flex:none}
+@media(max-width:900px){body>header .brand .tgeek-shared-brand{max-width:100px;max-height:26px}}

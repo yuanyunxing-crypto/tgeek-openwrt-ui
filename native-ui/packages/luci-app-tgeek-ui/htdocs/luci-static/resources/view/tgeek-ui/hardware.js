@@ -26,15 +26,18 @@ function pairing(initial){
  section.updateSample=showSample;return section;
 }
 const css=`
-.tgeek-monitor-hardware{font-family:inherit;font-size:14px;line-height:1.55;color:inherit}
+.tgeek-monitor-hardware{font-family:inherit;font-size:inherit;line-height:1.55;color:inherit;font-weight:400}
 .tgeek-monitor-hardware .tgeek-dashboard,.tgeek-monitor-hardware .tgeek-dashboard *{font-family:inherit;text-shadow:none}
 .tgeek-monitor-hardware .tgeek-dashboard .tgeek-inventory{padding:16px!important;gap:18px!important;font-size:14px!important}
 .tgeek-monitor-hardware .tgeek-dashboard .tgeek-inventory-item{font-size:13px!important;margin:6px 0!important;line-height:1.55}
-.tgeek-monitor-hardware .tgeek-dashboard .tgeek-inventory-item strong{font-weight:500}
-.tgeek-monitor-hardware .tgeek-dashboard h3{font-size:16px!important;font-weight:600}
+.tgeek-monitor-hardware .tgeek-dashboard .tgeek-inventory-item strong{font-weight:400}
+.tgeek-monitor-hardware .tgeek-dashboard h3{font-size:15px!important;font-weight:500}
 .tgeek-monitor-hardware .tgeek-dashboard small,.tgeek-monitor-hardware .tgeek-dashboard .tgfm-sample-status,.tgeek-monitor-hardware .tgeek-dashboard .tgeek-pve-core{font-size:12px!important;opacity:1!important}
-.tgeek-monitor-hardware .tgeek-dashboard .tgfm-metric strong,.tgeek-monitor-hardware .tgeek-dashboard .tgeek-pve-summary strong{font-size:24px!important;font-weight:600;font-variant-numeric:tabular-nums}
+.tgeek-monitor-hardware .tgeek-dashboard .tgfm-metric strong,.tgeek-monitor-hardware .tgeek-dashboard .tgeek-pve-summary strong{font-size:20px!important;font-weight:400;font-variant-numeric:tabular-nums}
 .tgeek-monitor-hardware .tgeek-dashboard .tgeek-disk-inventory{max-height:none!important;overflow:visible}
+.tgeek-monitor-hardware .tgeek-dashboard strong,.tgeek-monitor-hardware .tgeek-dashboard b,.tgeek-monitor-hardware .tgeek-dashboard summary,.tgeek-monitor-hardware .tg-pve-pair strong{font-weight:400!important}
+.tgeek-monitor-hardware .tgeek-dashboard h3,.tgeek-monitor-hardware .tgeek-dashboard h4{font-weight:500!important}
+.tgeek-monitor-hardware .tgeek-dashboard .tgeek-pve-summary strong,.tgeek-monitor-hardware .tgeek-dashboard .tgfm-metric strong{font-weight:400!important}
 .tg-pve-pair{border:1px solid var(--border-color-medium,#d5deeb);border-radius:6px;padding:12px 16px;margin-bottom:12px}
 .tg-pve-head,.tg-pve-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .tg-pve-head{justify-content:space-between}.tg-pve-controls input{flex:1 1 240px;min-width:0}

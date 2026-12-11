@@ -67,6 +67,7 @@ def main():
  q=q.replace(anchor,"""root.appendChild(E('section',{class:'tgeek-box tgeek-pve-host-ports'},[]));
         this.rootNode = root;""")
  q=q.replace('实时传输速度见网络流量。','实时传输速度见本页网络流量。')
+ pp("nicPanel(hardware,network,stale)\n", "...[nicPanel(hardware,network,stale)].filter(Boolean)\n")
  panel.write_text(q)
 
  # The standalone topology now fits the actual LuCI content viewport, not the
