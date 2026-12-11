@@ -8,6 +8,9 @@ body.tgeek-ready {
 :root[data-darkmode="true"] body.tgeek-ready {
  --tg-surface:#101B30;--tg-nav:#142139;--tg-line:#2c3b55;--tg-muted:#a3b5d0;--tg-text:#edf2fa;--tg-selected:#213653;
  --background-color-h:218;--background-color-s:50%;--background-color-l:13%;
+ --background-color-high:#101B30;--background-color-medium:#142139;--background-color-low:#1A2942;
+ --border-color-high:#435674;--border-color-medium:#354760;--border-color-low:#2C3B55;
+ --text-color-highest:#fff;--text-color-high:#edf2fa;--text-color-medium:#a3b5d0;--text-color-low:#8194b3;
  --primary-color-high:#a1bdf0;--primary-color-medium:#87a7df;--primary-color-low:#c3d6f5;--on-primary-color:#101B30;
  background:var(--tg-surface);
 }

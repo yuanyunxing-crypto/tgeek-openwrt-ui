@@ -14,7 +14,7 @@ const groups=[
  [tr('系统工具','System Tools'),['docker','terminal']]
 ];
 const states={ready:tr('可选','Available'),installed:tr('已安装','Installed'),unsupported:tr('不兼容','Unsupported'),partial:tr('部分已安装，请用原生软件包管理','Partial: use native manager'),requires:tr('缺少前置应用','Prerequisite missing')};
-function call(args){return fs.exec_direct(cmd,args,'text')}
+function call(args){return fs.exec_direct(cmd,args,'text',false,true)}
 function parse(data){
  const result={device:[],apps:[]};
  String(data).split('\n').forEach(line=>{
@@ -22,7 +22,7 @@ function parse(data){
   if(p[0]==='device')result.device=p.slice(1);
   if(p[0]==='app')result.apps.push({id:p[1],mode:p[2],state:p[3],version:p[4],label:names[p[1]]||p[5]});
  });
- if(!result.device.length)throw new Error(tr('设备检测失败','Device detection failed'));
+ if(!result.device.length)throw new Error(String(data).trim()||tr('设备检测失败','Device detection failed'));
  return result;
 }
 return view.extend({

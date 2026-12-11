@@ -47,6 +47,9 @@ EOF
 classify() {
  readrow "$1"
  state=ready; count=0; present=0; versions=
+ if [ "$id" = wan-guard ]; then
+  if [ "$pm" = apk ]; then pkgs=luci-app-tgeek-wan-guard; else pkgs=tgeek-wan-guard; fi
+ fi
  if [ "$pkgs" != - ]; then
   for pkg in $pkgs; do
    count=$((count+1)); v=$(version "$pkg")
@@ -88,7 +91,10 @@ job_status() {
  if ! latest; then printf 'idle\n'; return; fi
  state=$(cat "$job/state" 2>/dev/null || printf failed)
  if [ "$state" = running ]; then
-  if (flock -n 9) 9<"$BASE/lock"; then state=interrupted; fi
+  if (flock -n 9) 9<"$BASE/lock"; then
+   state=$(cat "$job/state" 2>/dev/null || printf failed)
+   [ "$state" != running ] || state=interrupted
+  fi
  fi
  printf '%s\n%s\n' "$state" "$job"
  tail -c 24000 "$job/log" 2>/dev/null || :
@@ -97,6 +103,13 @@ space() {
  free=$(df -Pk /tmp | awk 'END {print $4}')
  case "$free" in ''|*[!0-9]*) return 1;; esac
  [ "$free" -ge 32768 ] || { echo "Insufficient /tmp space (need 32 MiB reserve)"; return 1; }
+}
+overlay_space() {
+ location=/
+ [ ! -d /overlay ] || location=/overlay
+ persistent_free=$(df -Pk "$location" | awk 'END {print $4}')
+ case "$persistent_free" in ''|*[!0-9]*) return 1;; esac
+ [ "$persistent_free" -ge 32768 ] || { echo "Insufficient persistent storage (32 MiB reserve)"; return 1; }
 }
 fetch_asset() {
  fname=$1; url=$2; sha=$3; dest=$4
@@ -173,6 +186,13 @@ worker() {
   while IFS= read -r pkg; do
    if available "$pkg"; then printf '%s\n' "$pkg" >>"$job/install.args"; else echo "Optional language package unavailable: $pkg"; fi
   done <"$job/i18n.args"
+  # Abort if another administrator changed a selected package while downloading.
+  load_installed
+  for selected in "$@"; do
+   classify "$(getrow "$selected")"
+   [ "$state" = ready ] || { echo "Selected app changed during download: $id ($state)"; return 1; }
+  done
+  overlay_space || return 1
   set --
   while IFS= read -r arg; do set -- "$@" "$arg"; done <"$job/install.args"
   [ "$#" -gt 0 ] || return 1
@@ -224,6 +244,7 @@ start() {
  printf 'started|%s\n' "$job"
  exec 9>&-
 }
+[ "$#" -gt 0 ] || fail "Invalid operation"
 case "$1" in
  status) [ "$#" -eq 1 ] || fail "Invalid arguments"; status ;;
  job) [ "$#" -eq 1 ] || fail "Invalid arguments"; job_status ;;
