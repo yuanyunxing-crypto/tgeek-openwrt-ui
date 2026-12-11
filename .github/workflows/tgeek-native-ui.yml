@@ -39,7 +39,8 @@ jobs:
           openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/tgeek-preview-private.pem"
           openssl pkey -in "$RUNNER_TEMP/tgeek-preview-private.pem" -pubout -out "$RUNNER_TEMP/keys/tgeek-ui-preview.pem"
           umask 022
-          fakeroot python3 native-ui/tools/build-native.py apk --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --key "$RUNNER_TEMP/tgeek-preview-private.pem" --keys "$RUNNER_TEMP/keys" --output native-ui/dist/25.12
+          sudo python3 native-ui/tools/build-native.py apk --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --key "$RUNNER_TEMP/tgeek-preview-private.pem" --keys "$RUNNER_TEMP/keys" --output native-ui/dist/25.12
+          sudo chown -R "$(id -u):$(id -g)" native-ui/dist/25.12
           cp "$RUNNER_TEMP/keys/tgeek-ui-preview.pem" native-ui/dist/25.12/
           rm -f "$RUNNER_TEMP/tgeek-preview-private.pem"
           cd native-ui/dist/25.12
