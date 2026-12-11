@@ -80,7 +80,7 @@ def main():
     const virtual=records.filter(n=>n.virtual===true||n.virtual===1);
     const unknown=records.filter(n=>!physical.includes(n)&&!virtual.includes(n));
     return E('section',{class:'tgeek-box tgeek-nic-hardware'},[
-        ...(physical.length?[portTiles('OpenWrt 设备网卡',physical,network,stale,'physical')]:[]),
+        ...(physical.length?[portTiles('物理网卡',physical,network,stale,'physical')]:[]),
         ...(virtual.length?[portTiles('OpenWrt 虚拟网卡',virtual,network,stale,'virtual')]:[]),
         ...(unknown.length?[portTiles('本机接口 · 硬件类型未确认',unknown,network,stale,'unknown')]:[]),
         ...(!records.length?[E('p',{},'等待网卡采样')]:[])
