@@ -1,0 +1,80 @@
+name: Publish verified TGEEK UI 1.0.16 Preview
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-preview-1.0.16.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: tgeek-publish-preview-1.0.16
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Retrieve previously validated exact artifacts
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/48803479795 --jq .head_sha)" = "6691c07119e01a9ebfdf21216fcf64e701cdd9d2"
+          gh run watch 48803479795 --exit-status --interval 5
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/48803479795 --jq .conclusion)" = success
+          mkdir -p "$RUNNER_TEMP/ipk" "$RUNNER_TEMP/apk"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16532655618/zip" > "$RUNNER_TEMP/ipk.zip"
+          unzip -q "$RUNNER_TEMP/ipk.zip" -d "$RUNNER_TEMP/ipk"
+          apk_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48803479795/artifacts" --jq '[.artifacts[] | select(.name=="TGEEK-UI-1.0.16-OpenWrt-25-APK" and .expired==false)] | if length==1 then .[0].id else error("Expected one APK artifact") end')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$apk_id/zip" > "$RUNNER_TEMP/apk.zip"
+          unzip -q "$RUNNER_TEMP/apk.zip" -d "$RUNNER_TEMP/apk"
+          cd "$RUNNER_TEMP/ipk"
+          sha256sum -c SHA256SUMS
+          cd "$RUNNER_TEMP/apk"
+          sha256sum -c SHA256SUMS
+      - name: Pin actual artifact hashes into installation guide
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, os
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          doc=pathlib.Path("TGEEK-UI-1.0.16-Install.md")
+          s=doc.read_text()
+          pairs={
+            "65db4007ba96ce035698a1b0bc4e4603064b31d16195ec33c57de852490cd56f":root/"ipk/luci-theme-tgeek_1.0.16-1_all.ipk",
+            "5f41e7d70e1f23e2b839f86bfa3c853464165d60d07a117f88ffa68f4ff0b802":root/"ipk/luci-app-tgeek-ui_1.0.16-1_all.ipk",
+            "00d19a4b84914840d70d878cc9e9fd651271542d02ca8d989ab860e470b1d65e":root/"apk/luci-theme-tgeek-1.0.16-r1.apk",
+            "edd272d02b6ba8411673819ac89ad60e80ffc2ece48d154cd5df1f138854ebd1":root/"apk/luci-app-tgeek-ui-1.0.16-r1.apk",
+            "4720b0884c3d73f1f5786aa7a95f5d1cbc8ddfd7df920d8568d43a7fdc25bb48":root/"apk/tgeek-ui-preview.pem",
+          }
+          for old,p in pairs.items():
+              marker="PENDING_"+old
+              assert s.count(marker)==1, marker
+              s=s.replace(marker,hashlib.sha256(p.read_bytes()).hexdigest())
+          doc.write_text(s)
+          PY
+      - name: Publish fixed package directory to main
+        run: |
+          mkdir -p release/v1.0.16/ipk release/v1.0.16/apk
+          cp "$RUNNER_TEMP/ipk/"*.ipk "$RUNNER_TEMP/ipk/SHA256SUMS" release/v1.0.16/ipk/
+          cp "$RUNNER_TEMP/apk/"*.apk "$RUNNER_TEMP/apk/SHA256SUMS" "$RUNNER_TEMP/apk/tgeek-ui-preview.pem" release/v1.0.16/apk/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add release/v1.0.16 TGEEK-UI-1.0.16-Install.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'release: publish verified TGEEK UI 1.0.16 IPK and signed APK'
+            git push origin HEAD:main
+          fi
+      - name: Publish immutable version branch
+        run: |
+          git push origin HEAD:refs/heads/release/v1.0.16
+      - name: Publish GitHub prerelease
+        run: |
+          tag=v1.0.16-preview
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target 6691c07119e01a9ebfdf21216fcf64e701cdd9d2 --prerelease --title "TGEEK UI V1.0.16 Preview" --notes "Environment-gated PVE pairing and polling; compact topology toolbar and hidden advanced details; remove duplicate dashboard credits. Verified IPK and signed APK build; real-device validation pending."
+          fi
+          cp release/v1.0.16/ipk/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-IPK"
+          cp release/v1.0.16/apk/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-APK"
+          gh release upload "$tag" release/v1.0.16/ipk/*.ipk release/v1.0.16/apk/*.apk release/v1.0.16/apk/tgeek-ui-preview.pem "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.0.16-Install.md
