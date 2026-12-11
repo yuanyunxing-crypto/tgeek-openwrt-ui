@@ -5,8 +5,9 @@
 ## 安装与下载
 
 - **[V1.0.2 在线安装及迁移说明](TGEEK-UI-1.0.2-Install.md)**
-- [OpenWrt 25 APK 已验证构建产物](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48723277386/artifacts/16492070643)
-- [OpenWrt 24 IPK 已验证构建产物](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48723277386/artifacts/16490668621)
+- [V1.0.2 Preview 发布页](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.0.2-preview)
+- [OpenWrt 25 APK 固定下载目录](release/v1.0.2/apk/)
+- [OpenWrt 24 IPK 固定下载目录](release/v1.0.2/ipk/)
 - [成功构建日志](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48723277386)
 
 ## 功能

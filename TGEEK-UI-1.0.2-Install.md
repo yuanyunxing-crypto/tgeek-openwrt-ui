@@ -1,6 +1,6 @@
 # TGEEK UI V1.0.2 Preview 在线安装
 
-适用于原版 OpenWrt 24.10.x（IPK）和 25.12.x（APK）。两种软件包已构建成功，尚待软路由实机验证。原生安装目录不变，下载和解压均在 /tmp 下完成。
+适用于原版 OpenWrt 24.10.x（IPK）和 25.12.x（APK）。两种软件包已构建成功，尚待软路由实机验证。原生安装目录不变，下载均在 /tmp 下完成。
 
 ## 0. 已安装独立 Panel 的设备迁移
 
@@ -17,9 +17,9 @@ echo "$BACKUP"
 
 ## 1. 在线下载安装（24 / 25 自动识别）
 
-当前仓库是私有仓库，GitHub Actions 下载需要认证。请在 GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens 创建短期令牌，仅授权本仓库 Actions: Read-only。不要将令牌提交到仓库、粘贴到聊天或保存到路由器文件。
+当前仓库是私有仓库，固定版本文件在线下载需要认证。请在 GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens 创建短期令牌，仅授权本仓库 Contents: Read-only。不要将令牌提交到仓库、粘贴到聊天或保存到路由器文件。
 
-通过 LAN SSH 登录测试软路由，整段复制执行。脚本会提示输入令牌（不回显），自动识别系统并下载对应实际构建产物，检查固定包摘要及 APK 公钥，使用原生包管理器安装。缺少 curl 或 unzip 时从当前官方软件源安装所需工具。不改网络配置、软件源或原版 LuCI 文件。
+通过 LAN SSH 登录测试软路由，整段复制执行。脚本会提示输入令牌（不回显），自动识别系统并下载对应实际构建产物，检查固定包摘要及 APK 公钥，使用原生包管理器安装。缺少 curl 时从当前官方软件源安装所需工具。不改网络配置、软件源或原版 LuCI 文件。
 
 ```sh
 (
@@ -30,7 +30,7 @@ echo "$BACKUP"
   case "$DISTRIB_RELEASE" in
     24.10.*)
       PM=opkg
-      ARTIFACT=16490668621
+      FORMAT=ipk
       THEME=luci-theme-tgeek_1.0.2-1_all.ipk
       APP=luci-app-tgeek-ui_1.0.2-1_all.ipk
       THEME_SHA=632f8065607e5e4898590d4245f4da8c1b8079182ccba6e9a2e888fdb88cc00b
@@ -38,7 +38,7 @@ echo "$BACKUP"
       ;;
     25.12.*)
       PM=apk
-      ARTIFACT=16492070643
+      FORMAT=apk
       THEME=luci-theme-tgeek-1.0.2-r1.apk
       APP=luci-app-tgeek-ui-1.0.2-r1.apk
       THEME_SHA=f5f5b9982b7872bff78bb13b2725d5cfeb0c48264038d09bb2f0e3c9770db6ee
@@ -49,14 +49,14 @@ echo "$BACKUP"
 
   command -v "$PM" >/dev/null
   if { [ "$PM" = apk ] && apk info -e luci-app-tgeek-panel; } || { [ "$PM" = opkg ] && opkg list-installed | grep -q '^luci-app-tgeek-panel '; }; then
-    echo '检测到独立 Panel，请先按下方迁移说明备份并卸载，再执行安装。'; exit 1
+    echo '检测到独立 Panel，请先按上方迁移说明备份并卸载，再执行安装。'; exit 1
   fi
   "$PM" update
-  if ! command -v curl >/dev/null || ! command -v unzip >/dev/null; then
+  if ! command -v curl >/dev/null; then
     if [ "$PM" = apk ]; then
-      apk add curl unzip ca-bundle
+      apk add curl ca-bundle
     else
-      opkg install curl unzip ca-bundle
+      opkg install curl ca-bundle
     fi
   fi
 
@@ -70,21 +70,29 @@ echo "$BACKUP"
     ''|*[!A-Za-z0-9_]*) echo "令牌格式无效"; exit 1 ;;
   esac
 
-  printf 'header = "Authorization: Bearer %s"\n' "$TGEEK_TOKEN" |
-    curl --config - --fail --silent --show-error --location \
-      --proto '=https' --proto-redir '=https' \
-      --connect-timeout 15 --max-time 180 \
-      -H 'Accept: application/vnd.github+json' \
-      -o tgeek-ui.zip \
-      "https://api.github.com/repos/yuanyunxing-crypto/tgeek-openwrt-ui/actions/artifacts/$ARTIFACT/zip"
+  # 固定发布文件，避免 Actions Artifacts 到期。
+  REPO=yuanyunxing-crypto/tgeek-openwrt-ui
+  REF=abe4b28c0f2dd8c5fd0891884ebe9d1a754bc4f0
+  download() {
+    printf 'header = "Authorization: Bearer %s"\n' "$TGEEK_TOKEN" |
+      curl --config - --fail --silent --show-error --location \
+        --proto '=https' --proto-redir '=https' \
+        --connect-timeout 15 --max-time 180 \
+        -H 'Accept: application/vnd.github.raw+json' \
+        -o "$1" \
+        "https://api.github.com/repos/$REPO/contents/release/v1.0.2/$FORMAT/$1?ref=$REF"
+  }
+  download "$THEME"
+  download "$APP"
+  if [ "$PM" = apk ]; then
+    download tgeek-ui-preview.pem
+  fi
   unset TGEEK_TOKEN
 
-  unzip -o tgeek-ui.zip "$THEME" "$APP"
   printf '%s  %s\n%s  %s\n' "$THEME_SHA" "$THEME" "$APP_SHA" "$APP" |
     sha256sum -c -
 
   if [ "$PM" = apk ]; then
-    unzip -o tgeek-ui.zip tgeek-ui-preview.pem
     printf '%s\n' '15667cec020abe44198f7296e2b1c2b18e9f756a17f1d5e94e2edf61c7191c32  tgeek-ui-preview.pem' | sha256sum -c -
     mkdir -p /etc/apk/keys
     cp tgeek-ui-preview.pem /etc/apk/keys/tgeek-ui-v1.0.2-preview.pem
@@ -99,7 +107,7 @@ echo "$BACKUP"
 )
 ```
 
-仅在信任此构建发布者后运行：APK 会导入经过固定 SHA256 校验的 Preview 公钥。不会绕过签名验证。GitHub Actions 产物存在保留期限；若过期需要重新构建并更新固定摘要。GitHub 私有仓库不支持匿名下载。若以后公开仓库，应使用正式公开的固定版本附件更新下载方式。
+仅在信任此构建发布者后运行：APK 会导入经过固定 SHA256 校验的 Preview 公钥。不会绕过签名验证。安装包已同时保存在仓库固定版本目录和 GitHub Release，在线安装锁定发布文件提交及 SHA256，不依赖 Actions 产物的保留期限。GitHub 私有仓库不支持匿名下载。仓库若改为公开，可进一步改用无需令牌的公开 Release 下载地址。
 
 ## 2. 启用主题
 
@@ -123,10 +131,11 @@ uci commit luci
 
 旧 COMPLETE 方案曾可能覆盖原生文件，已安装旧方案的设备先核对原生文件状态，勿直接覆盖升级。
 
-## 4. 浏览器备用下载
+## 4. 正式发布与备用下载
 
-- [OpenWrt 24 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48723277386/artifacts/16490668621)
-- [OpenWrt 25 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48723277386/artifacts/16492070643)
+- [V1.0.2 Preview 发布页](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.0.2-preview)
+- [固定 APK 文件目录](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/main/release/v1.0.2/apk)
+- [固定 IPK 文件目录](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/main/release/v1.0.2/ipk)
 - [成功构建日志](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48723277386)
 
-本次构建的两个 ZIP 已下载并核对实际包及公钥 SHA256。独立 Panel 不再作为应用安装项，其余第三方组合包仍有仅暂存的限制。在线命令尚未在实机运行。
+IPK/APK 文件和公钥已核对 SHA256，实机兼容性仍待测试。独立 Panel 不再作为应用安装项，其余第三方组合包仍有仅暂存的限制。
