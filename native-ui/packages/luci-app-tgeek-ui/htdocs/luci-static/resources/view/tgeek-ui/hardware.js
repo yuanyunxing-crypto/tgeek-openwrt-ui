@@ -6,7 +6,7 @@
 const status=rpc.declare({object:'tgeek-pve-pair',method:'status',expect:{'':{}}});
 const pair=rpc.declare({object:'tgeek-pve-pair',method:'pair',params:['code','host','port','token'],expect:{'':{}}});
 const disable=rpc.declare({object:'tgeek-pve-pair',method:'disable',expect:{'':{}}});
-function pairing(initial){
+function pairing(initial,environment){
  const label=E('span',{},'正在读取配对状态…');
  let last=initial&&initial.ok?Date.now():0;
  function showSample(sample){if(sample.state==='connected'||sample.ok){last=sample.at||Date.now();label.textContent='已连接 · '+(sample.host||'PVE')+' · '+new Date(last).toLocaleTimeString()}else if(sample.state!=='disabled'){label.textContent='采集失败'+(last?' · 上次成功 '+new Date(last).toLocaleTimeString():'')}}
@@ -22,7 +22,7 @@ function pairing(initial){
  button.addEventListener('click',async()=>{button.disabled=true;off.disabled=true;try{const value=code.value;code.value='';const secret=token.value;token.value='';const res=await pair(value,host.value,port.value,secret);if(!res.ok)throw Error(res.error||'配对失败');label.textContent='配对成功，正在刷新';location.reload()}catch(e){ui.addNotification(null,E('p',{},e.message),'danger');await update()}finally{button.disabled=!writable}});
  off.addEventListener('click',()=>ui.showModal('解除 PVE 配对',[E('p',{},'仅停止 TGEEK UI 读取宿主机数据，不停止 PVE 服务。'),E('button',{type:'button',class:'btn',click:ui.hideModal},'取消'),' ',E('button',{type:'button',class:'btn cbi-button-action',click:async()=>{ui.hideModal();try{const res=await disable();if(!res.ok)throw Error('解除配对失败');location.reload()}catch(e){ui.addNotification(null,E('p',{},e.message),'danger')}}},'确认')]));
  update();
- const section=E('section',{class:'tg-pve-pair'},[E('div',{class:'tg-pve-head'},[E('strong',{},'PVE 宿主采集'),label]),E('details',{},[E('summary',{},'配对设置'),E('p',{},['在 PVE SSH 执行一键安装命令，复制生成的配对码。已有 Exporter 无需重装。仅可信内网使用。 ',E('a',{href:'https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/main/TGEEK-UI-PVE-Install.md',target:'_blank',rel:'noopener noreferrer'},'安装教程')]),E('div',{class:'tg-pve-controls'},[E('label',{},['PVE IP',host]),E('label',{},['端口',port]),E('label',{},['Token',token])]),E('p',{},'或使用完整配对码：'),E('div',{class:'tg-pve-controls'},[code,button,off])])]);
+ const section=E('section',{class:'tg-pve-pair'},[E('div',{class:'tg-pve-head'},[E('strong',{},'PVE 宿主采集'),label]),E('details',{},[E('summary',{},environment==='qemu_candidate'?'PVE 配对验证（QEMU/KVM 候选）':'配对设置'),E('p',{},['在 PVE SSH 执行一键安装命令，复制生成的配对码。已有 Exporter 无需重装。仅可信内网使用。 ',E('a',{href:'https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/main/TGEEK-UI-PVE-Install.md',target:'_blank',rel:'noopener noreferrer'},'安装教程')]),E('div',{class:'tg-pve-controls'},[E('label',{},['PVE IP',host]),E('label',{},['端口',port]),E('label',{},['Token',token])]),E('p',{},'或使用完整配对码：'),E('div',{class:'tg-pve-controls'},[code,button,off])])]);
  section.updateSample=showSample;return section;
 }
 const css=`
@@ -43,4 +43,4 @@ const css=`
 .tg-pve-head{justify-content:space-between}.tg-pve-controls input{flex:1 1 240px;min-width:0}
 .tg-pve-pair details{margin-top:8px}
 `;
-return view.extend({handleSave:null,handleSaveApply:null,handleReset:null,load:function(){return dashboard.load()},render:function(data){const config=pairing(data[0].pveInitial);const root=E('div',{class:'tgeek-ui-monitor tgeek-monitor-hardware'},[E('h2',{},'系统总览'),config,dashboard.render(data,'hardware'),E('style',{},css)]);root.addEventListener('tgeek-pve-sample',e=>config.updateSample(e.detail));return root}});
+return view.extend({handleSave:null,handleSaveApply:null,handleReset:null,load:function(){return dashboard.load()},render:function(data){const env=data[0].pveEnvironment||{};const config=env.supported===true?pairing(data[0].pveInitial,env.environment):null;const root=E('div',{class:'tgeek-ui-monitor tgeek-monitor-hardware'},[E('h2',{},'系统总览'),...(config?[config]:[]),dashboard.render(data,'hardware'),E('style',{},css)]);root.addEventListener('tgeek-pve-sample',e=>config?.updateSample(e.detail));return root}});

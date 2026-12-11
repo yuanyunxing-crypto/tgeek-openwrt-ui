@@ -3,10 +3,21 @@ import sys,json,subprocess,ipaddress,re,urllib.request,os,fcntl
 def uci(key):
     p=subprocess.run(["uci","-q","get","tgeek-panel.main."+key],capture_output=True,text=True)
     return p.stdout.strip()
+def environment():
+    try:
+        kind=subprocess.run(["sh","/usr/libexec/tgeek-pve-environment"],capture_output=True,text=True,timeout=2).stdout.strip()
+    except Exception:kind="physical_or_unknown"
+    return kind if kind in ("pve","qemu_candidate","other_virtual","physical_or_unknown") else "physical_or_unknown"
+def eligible(kind):return kind in ("pve","qemu_candidate")
 def status():
-    return {"enabled":uci("pve_enabled")=="1","url":uci("pve_url"),"configured":len(uci("pve_token"))>=32}
+    kind=environment()
+    allowed=eligible(kind)
+    configured=allowed and len(uci("pve_token"))>=32
+    return {"environment":kind,"supported":allowed,"enabled":allowed and uci("pve_enabled")=="1","url":uci("pve_url") if allowed else "","configured":configured}
 def sample():
     cfg=status()
+    if not cfg["supported"]:
+        return {"ok":False,"state":"unsupported-environment","output":""}
     if not cfg["enabled"] or not cfg["configured"]:
         return {"ok":False,"state":"disabled","output":""}
     try:
@@ -19,6 +30,7 @@ def sample():
     except Exception:
         return {"ok":False,"state":"failed","output":"","error":"宿主采集失败，请检查 Exporter、来源 IP 和 Token"}
 def pair(data):
+    if not eligible(environment()):return {"ok":False,"error":"当前设备不属于 PVE/QEMU 候选环境，禁止宿主配对"}
     code=data.get("code","")
     if not isinstance(code,str):raise ValueError()
     m=re.fullmatch(r"TGEEK-PVE1\|([0-9.]+)\|([0-9]{1,5})\|([A-Za-z0-9_=-]{32,128})",code.strip())
@@ -44,6 +56,29 @@ def pair(data):
     if len(raw)>2097152:raise ValueError()
     metrics=json.loads(raw)
     if not isinstance(metrics,dict) or not isinstance(metrics.get("host"),str) or not (isinstance(metrics.get("sensors"),str) or isinstance(metrics.get("temperatures"),dict)):raise ValueError()
+    # For generic QEMU, the authenticated PVE exporter must match this VM.
+    if environment()=="qemu_candidate":
+        topology=metrics.get("topology") or {}
+        if not isinstance(topology,dict) or topology.get("available") is not True: return {"ok":False,"error":"PVE Exporter 未提供可验证的虚拟机拓扑"}
+        def local_read(path):
+            try:
+                with open(path) as f:return f.read(128).strip().lower()
+            except OSError:return ""
+        guest_uuid=local_read("/sys/class/dmi/id/product_uuid")
+        local_macs=set()
+        for name in os.listdir("/sys/class/net"):
+            if os.path.exists("/sys/class/net/"+name+"/device"):
+                local_macs.add(local_read("/sys/class/net/"+name+"/address"))
+        local_macs.discard("")
+        local_macs.discard("00:00:00:00:00:00")
+        matches=[]
+        for g in topology.get("guests",[]):
+            if not isinstance(g,dict) or g.get("type")=="lxc":continue
+            uid=str(g.get("uuid","")).lower()
+            uuid_match=bool(guest_uuid and guest_uuid not in ("00000000-0000-0000-0000-000000000000","ffffffff-ffff-ffff-ffff-ffffffffffff") and uid==guest_uuid)
+            mac_match=any(isinstance(n,dict) and str(n.get("mac","")).lower() in local_macs for n in g.get("nics",[]))
+            if uuid_match or mac_match:matches.append(g)
+        if len(matches)!=1:return {"ok":False,"error":"PVE 宿主未唯一匹配本机 UUID 或网卡 MAC，未保存配对"}
     subprocess.run(["sh","/usr/share/tgeek-panel/configure-pve.sh","enable",host,port,token],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     return {"ok":True,"url":url,"host":metrics["host"],"cpu":isinstance(metrics.get("cpu"),dict),"ports":len(metrics.get("ports",[])) if isinstance(metrics.get("ports"),list) else 0}
 def main():

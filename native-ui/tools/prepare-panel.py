@@ -33,12 +33,12 @@ def main():
           '.tgeek-monitor-ports .tgeek-inventory,.tgeek-monitor-ports .tgeek-overview-column:last-child,.tgeek-monitor-ports .tgeek-overview-column:first-child>.tgeek-box:not(.tgeek-nic-hardware):not(.tgeek-network-live){display:none!important}.tgeek-monitor-ports .tgeek-nic-hardware{order:-1}.tgeek-monitor-ports .tgeek-dashboard,.tgeek-monitor-ports .tgeek-panel,.tgeek-monitor-ports .tgeek-overview-columns,.tgeek-monitor-ports .tgeek-overview-column,.tgeek-monitor-ports .tgeek-nic-hardware,.tgeek-monitor-ports .tgeek-pve-host-ports,.tgeek-monitor-ports .tgeek-network-live,.tgeek-monitor-ports .tg-port-panel,.tgeek-monitor-ports .tg-port-detail,.tgeek-monitor-ports .tg-port-grid{height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important;flex-shrink:0!important}.tgeek-monitor-ports .tgeek-overview-column>.tgeek-box{flex:0 0 auto!important}.tgeek-monitor-ports .tgeek-net-cards,.tgeek-monitor-ports .tgeek-net-card{height:auto!important;max-height:none!important;overflow:visible!important}';
         const root = E('div', {class:'tgeek-dashboard tgeek-layout-compact'}, [E('style', {}, css+scoped), inventoryNode, slot, extras]);""")
  replace("const slot = E('div', {}, [panel.render(data[0], data[1], true)]);","const slot = E('div', {}, [panel.render(data[0], data[1], true)]);")
- replace("return panel.loadInitial().then(result => [result, {}]);","return Promise.all([panel.loadInitial(),panel.loadPveSample()]).then(([result,pve]) => [{...result,pveInitial:pve}, {}]);")
+ replace("return panel.loadInitial().then(result => [result, {}]);","return Promise.all([panel.loadInitial(),panel.loadPveEnvironment()]).then(([result,env]) => (env.supported&&env.enabled&&env.configured?panel.loadPveSample():Promise.resolve({ok:false,state:'disabled',output:''})).then(pve=>[{...result,pveInitial:pve,pveEnvironment:env},{}]));")
  replace("panel.diskDetails(data[0])","panel.diskDetails(data[0].pveInitial && data[0].pveInitial.ok ? {output:data[0].pveInitial.output,stale:false} : data[0])")
  dashboard.write_text(s)
  acl=a.output/"usr/share/rpcd/acl.d/tgeek-panel.json"
  grants=json.loads(acl.read_text())
- grants["tgeek-panel"]["read"]["ubus"]["tgeek-pve-pair"]=["sample"]
+ grants["tgeek-panel"]["read"]["ubus"]["tgeek-pve-pair"]=["sample","status"]
  acl.write_text(json.dumps(grants,indent=2)+"\n")
  panel=a.output/"www/luci-static/resources/tgeek/panel.js"
  q=panel.read_text()
@@ -114,7 +114,24 @@ def main():
  pp("box.appendChild(detail);if(selected)select(selected);else detail.appendChild(E('p',{},'未获得端口数据'));","box.appendChild(E('p',{class:'tg-port-hint'},entries.length?'点击网口展开详情，再次点击收起':'未获得端口数据'));box.appendChild(detail);select(selected);")
  pp("if(label&&label.textContent!==speed(p))label.textContent=speed(p);","if(label&&label.textContent!==speed(p))label.textContent=speed(p);updatePreview(b,p);")
  pp("select(entries.find(p=>p.name===portSelections.get(selectionKey))||entries[0]);","select(entries.find(p=>p.name===portSelections.get(selectionKey))||null);")
+ pp("const pveSample = rpc.declare({object:'tgeek-pve-pair',method:'sample',expect:{'':{}}});","const pveSample = rpc.declare({object:'tgeek-pve-pair',method:'sample',expect:{'':{}}});\nconst pveEnvironment = rpc.declare({object:'tgeek-pve-pair',method:'status',expect:{'':{}}});")
+ pp("    loadPveSample() {","    loadPveEnvironment() { return pveEnvironment().catch(()=>({supported:false,enabled:false,configured:false})); },\n    loadPveSample() {")
+ pp("if (!this.pveCpuPoll) {","if (result?.pveEnvironment?.supported===true && result.pveEnvironment.enabled===true && result.pveEnvironment.configured===true && !this.pveCpuPoll) {")
+ pp("root.appendChild(E('section',{class:'tgeek-box tgeek-pve-host-ports'},[]));","if(result?.pveEnvironment?.supported===true && result.pveEnvironment.enabled===true && result.pveEnvironment.configured===true)root.appendChild(E('section',{class:'tgeek-box tgeek-pve-host-ports'},[]));")
+ pp("const pveNodes = pvePanel(initialPve && initialPve.ok ? initialPve.output : stale ? null : output, this.pveTrend, now);","const pveNodes = result?.pveEnvironment?.supported===true && result.pveEnvironment.enabled===true && result.pveEnvironment.configured===true ? pvePanel(initialPve && initialPve.ok ? initialPve.output : stale ? null : output, this.pveTrend, now) : [];")
  panel.write_text(q)
+ # Gate every embedded PVE network path, including topology and legacy sensor reads.
+ pve_script=a.output/"usr/libexec/tgeek-panel-pve"
+ pve_src=pve_script.read_text()
+ gate='case "$(sh /usr/libexec/tgeek-pve-environment 2>/dev/null)" in pve|qemu_candidate) ;; *) exit 0;; esac\n'
+ if pve_src.count("pve_enabled=$(uci")!=1:raise ValueError("PVE shell gate anchor missing")
+ pve_script.write_text(pve_src.replace("pve_enabled=$(uci",gate+"pve_enabled=$(uci"))
+ pve_topology=a.output/"usr/libexec/tgeek-topology-pve.lua"
+ pve_lua=pve_topology.read_text()
+ pve_gate="local env=io.popen('sh /usr/libexec/tgeek-pve-environment 2>/dev/null');local kind=env and env:read('*l');if env then env:close() end;if kind~='pve' and kind~='qemu_candidate' then return end\n"
+ if pve_lua.count("if config('pve_enabled')~='1'then return end")!=1:raise ValueError("PVE topology gate anchor missing")
+ pve_topology.write_text(pve_lua.replace("if config('pve_enabled')~='1'then return end",pve_gate+"if config('pve_enabled')~='1'then return end"))
+
  # Passive Web/unmanaged fallback uses existing bounded traffic snapshot only.
  access_file=a.output/"usr/share/tgeek-panel/topology-access.lua"
  access_src=access_file.read_text()

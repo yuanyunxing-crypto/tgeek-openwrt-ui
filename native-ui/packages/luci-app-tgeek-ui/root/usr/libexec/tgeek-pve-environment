@@ -1,0 +1,11 @@
+#!/bin/sh
+# Local DMI / hypervisor evidence only; never probes the network or alters UCI.
+read_dmi() { cat "/sys/class/dmi/id/$1" 2>/dev/null || :; }
+dmi=$(for field in sys_vendor product_name product_version board_vendor bios_vendor; do read_dmi "$field"; done | tr '[:upper:]' '[:lower:]')
+case "$dmi" in
+ *vmware*|*virtualbox*|*innotek*|*hyper-v*|*'microsoft corporation'*'virtual machine'*|*xen*|*parallels*|*bhyve*) echo other_virtual; exit 0;;
+ *proxmox*) echo pve; exit 0;;
+ *qemu*|*kvm*) echo qemu_candidate; exit 0;;
+esac
+# Virtio alone is not proof of PVE; it can be passed through or emulated elsewhere.
+if grep -qw hypervisor /proc/cpuinfo 2>/dev/null; then echo other_virtual; else echo physical_or_unknown; fi
