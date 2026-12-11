@@ -12,6 +12,7 @@
   const rail=document.createElement('nav');rail.className='tgeek-rail';rail.setAttribute('aria-label',zh?'主导航':'Main navigation');
   // Use the native dispatcher request path instead of assuming an absolute URL.
   function route(value){
+   if(!value||value==='#'||value.startsWith('#'))return '';
    const u=new URL(value,location.href);
    if(u.origin!==location.origin)return '';
    const raw=u.pathname.split('/').filter(Boolean);
@@ -24,7 +25,7 @@
   let active=null,best=0,activeLink=null;
   groups.forEach(g=>Array.from(g.querySelectorAll('a[href]')).forEach(a=>{
    if(a.getAttribute('href')==='#')return;
-   const p=route(a.href);
+   const p=route(a.getAttribute('href'));
    if(p&&(path===p||path.startsWith(p+'/')||bodyPage===p.replace(/\//g,'-')||bodyPage.startsWith(p.replace(/\//g,'-')+'-'))&&p.length>best){
     active=g;activeLink=a;best=p.length;
    }
@@ -45,7 +46,7 @@
    buttons.push([g,b]);rail.appendChild(b)
   });
   const appLink=Array.from(menu.querySelectorAll('a[href]')).find(a=>route(a.href)==='admin/system/tgeek-ui');
-  if(appLink){const b=document.createElement('button');b.type='button';b.title=zh?'应用中心':'Applications';b.setAttribute('aria-label',b.title);b.appendChild(icon('services'));const s=document.createElement('span');s.className='tgeek-rail-label';s.textContent=b.title;b.appendChild(s);b.addEventListener('click',()=>location.assign(appLink.href));b.setAttribute('aria-pressed',String(path===route(appLink.href)));rail.insertBefore(b,rail.lastElementChild)}
+  if(appLink){const b=document.createElement('button');b.type='button';b.title=zh?'应用中心':'Applications';b.setAttribute('aria-label',b.title);b.appendChild(icon('services'));const s=document.createElement('span');s.className='tgeek-rail-label';s.textContent=b.title;b.appendChild(s);b.addEventListener('click',()=>location.assign(appLink.href));b.setAttribute('aria-pressed',String(path===route(appLink.getAttribute('href'))));rail.insertBefore(b,rail.lastElementChild)}
   header.appendChild(rail);
   const mode=document.createElement('button');mode.type='button';mode.className='tgeek-mode';let pref=read('tgeek.color')||'system';if(!['system','dark','light'].includes(pref))pref='system';const media=window.matchMedia('(prefers-color-scheme: dark)');
   function apply(){document.documentElement.setAttribute('data-darkmode',String(pref==='dark'||(pref==='system'&&media.matches)));mode.textContent=zh?({system:'自动',dark:'深色',light:'浅色'})[pref]:({system:'Auto',dark:'Dark',light:'Light'})[pref];mode.setAttribute('aria-label',zh?'切换深浅色模式':'Change color mode')}

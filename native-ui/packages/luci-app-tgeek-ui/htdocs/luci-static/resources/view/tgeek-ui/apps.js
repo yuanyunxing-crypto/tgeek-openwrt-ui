@@ -45,15 +45,15 @@ return view.extend({
   const refresh=E('button',{type:'button','class':'btn'},tr('刷新状态','Refresh status'));
   function eligible(a){return writable&&a.state==='ready'}
   function sync(){
-   const enabled=controls.filter(c=>eligible(c.app));
+   const enabled=controls.filter(c=>eligible(c.app)&&c.app.mode!=='stage');
    controls.forEach(c=>{c.box.disabled=busy||!eligible(c.app);c.box.checked=checked.has(c.app.id)&&eligible(c.app);if(!eligible(c.app))checked.delete(c.app.id)});
    all.disabled=busy||!enabled.length;all.checked=enabled.length>0&&enabled.every(c=>checked.has(c.app.id));all.indeterminate=!all.checked&&checked.size>0;
    install.disabled=busy||!writable||checked.size===0;lang.disabled=busy||!writable;
    count.textContent=tr('已选 ','Selected: ')+checked.size;
   }
   function updateApps(){
-   return call(['status']).then(parse).then(d=>{
-    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):tr('校验安装','Verified package')}});
+   return Promise.all([call(['status']).then(parse),menuTree().catch(()=>({}))]).then(([d,m])=>{data.links=links(m);
+    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):tr('校验安装','Verified package');const target=openApp(a);c.action.replaceChildren(target?E('a',{'class':'btn tgeek-app-open','href':L.url(...target.path.split('/'))},tr('打开','Open')):E('span',{},'—'))}});
     sync()
    }).catch(e=>{statusNode.textContent=e.message});
   }
@@ -63,7 +63,7 @@ return view.extend({
     if(disposed)return;
     const lines=String(value).split('\n'),state=lines.shift(),path=lines.shift()||'';
     const previous=busy;busy=state==='running';
-    const labels={idle:tr('空闲','Idle'),running:tr('正在处理','Running'),finished:tr('任务完成（暂存项目未安装）','Finished (staged items not installed)'),failed:tr('任务失败，请检查日志','Failed; inspect log'),interrupted:tr('任务中断','Interrupted')};
+    const labels={idle:tr('空闲','Idle'),running:tr('正在处理','Running'),finished:tr('任务完成（请核对安装状态）','Finished (check installed status)'),failed:tr('任务失败，请检查日志','Failed; inspect log'),interrupted:tr('任务中断','Interrupted')};
     statusNode.textContent=(labels[state]||state)+(path?' · '+path:'');
     log.textContent=lines.join('\n');log.hidden=!log.textContent;
     refresh.disabled=false;sync();
@@ -71,13 +71,13 @@ return view.extend({
     else if(previous)return updateApps();
    }).catch(e=>{if(!disposed){statusNode.textContent=e.message;busy=false;sync();refresh.disabled=false}});
   }
-  all.addEventListener('change',()=>{checked.clear();if(all.checked)controls.filter(c=>eligible(c.app)).forEach(c=>checked.add(c.app.id));sync()});
+  all.addEventListener('change',()=>{checked.clear();if(all.checked)controls.filter(c=>eligible(c.app)&&c.app.mode!=='stage').forEach(c=>checked.add(c.app.id));sync()});
   refresh.addEventListener('click',()=>{refresh.disabled=true;Promise.all([updateApps(),refreshJob()]).finally(()=>{refresh.disabled=false})});
   install.addEventListener('click',()=>{
    if(busy||!writable||!checked.size)return;
    const selection=controls.filter(c=>checked.has(c.app.id)&&eligible(c.app)).map(c=>c.app);
    ui.showModal(tr('确认安装任务','Confirm application task'),[
-    E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁、登录插件及未验证的组合包仅校验暂存，不自动执行。','Uses native package management and /tmp. Package hooks may start services. Network patches, login and unverified bundles are staged, not executed.')),
+    E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁和未验证组合包仅校验暂存，不自动执行。APK 必须通过签名验证。','Uses native package management and /tmp. Package hooks may start services. Network patches and unverified bundles are staged, not executed. APK signatures must verify.')),
     E('ul',{},selection.map(a=>E('li',{},a.label+(a.mode==='stage'?tr(' · 仅暂存',' · Stage only'):tr(' · 安装',' · Install'))))),
     E('div',{'class':'right'},[
      E('button',{type:'button','class':'btn','click':ui.hideModal},tr('取消','Cancel')),' ',
@@ -99,15 +99,15 @@ return view.extend({
     const version=E('span',{},app.version||'—');
     const mode=E('span',{},app.mode==='stage'?tr('仅暂存','Stage only'):app.mode==='official'?tr('官方源','Official feed'):tr('校验安装','Verified package'));
     const target=openApp(app);const action=target?E('a',{'class':'btn tgeek-app-open','href':L.url(...target.path.split('/'))},tr('打开','Open')):E('span',{},'—');
-    const control={app,box,state,version,mode};controls.push(control);
+    const actionCell=E('div',{'class':'td'},action);const control={app,box,state,version,mode,action:actionCell};controls.push(control);
     box.addEventListener('change',()=>{if(box.checked)checked.add(id);else checked.delete(id);sync()});
-    control.row=E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td'},mode),E('div',{'class':'td'},state),E('div',{'class':'td','style':'overflow-wrap:anywhere'},version),E('div',{'class':'td'},action)]);return control.row;
+    control.row=E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td'},mode),E('div',{'class':'td'},state),E('div',{'class':'td','style':'overflow-wrap:anywhere'},version),actionCell]);return control.row;
    }).filter(Boolean);
    return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本','Installed version'),tr('管理','Manage')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
   });
   search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();controls.forEach(c=>{c.row.style.display=(c.app.label+' '+c.app.id).toLowerCase().includes(q)?'':'none'})});
   const top=E('div',{'class':'tgeek-app-controls','style':'display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0'},[search,
-   E('label',{},[all,' ',tr('全选可用项目','Select all available')]),E('label',{},[lang,' ',tr('中文语言包（可用时）','Chinese translations when available')]),count,install,refresh,
+   E('label',{},[all,' ',tr('全选可直接安装项目','Select directly installable')]),E('label',{},[lang,' ',tr('中文语言包（可用时）','Chinese translations when available')]),count,install,refresh,
    E('a',{'class':'btn','href':L.url('admin/system/package-manager')},tr('原生软件包管理','Native package manager'))
   ]);
   window.addEventListener('pagehide',()=>{disposed=true;if(timer!==null)clearTimeout(timer)},{once:true});

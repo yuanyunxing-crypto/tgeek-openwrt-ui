@@ -60,7 +60,7 @@ classify() {
  if [ "$mode" != official ]; then
   matches=$(matching "$id")
   if [ -z "$matches" ]; then state=unsupported; return; fi
-  if printf '%s\n' "$matches" | grep -q '|stage|'; then mode=stage; fi
+  if printf '%s\n' "$matches" | grep -q '|stage|'; then mode=stage; else mode=package; fi
   if [ "$mode" = package ] && [ "$present" -gt 0 ]; then state=partial; return; fi
   if [ "$mode" = package ] && [ "$requires" != - ] && [ -z "$(version "$requires")" ]; then state=requires; return; fi
  fi
@@ -120,9 +120,18 @@ fetch_asset() {
  # Leave RAM headroom. Bound individual temporary files before downloading.
  cap=$((free-16384)); [ "$cap" -le 262144 ] || cap=262144
  echo "Download: $fname"
- if ! (ulimit -f "$cap" && uclient-fetch -T 60 -O "$dest/$fname.part" "$url"); then
-  rm -f "$dest/$fname.part"; return 1
- fi
+ # Use curl for bounded timeouts and TLS verification; do not change DNS or routes.
+ attempt=1
+ while [ "$attempt" -le 3 ]; do
+  rm -f "$dest/$fname.part"
+  echo "Download attempt $attempt/3: $fname"
+  if (ulimit -f "$cap" && curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 120 --output "$dest/$fname.part" "$url"); then
+   break
+  fi
+  rm -f "$dest/$fname.part"
+  [ "$attempt" -lt 3 ] || { echo "Download failed: $fname; check router HTTPS access to github.com and release-assets.githubusercontent.com. No installation performed."; return 1; }
+  attempt=$((attempt+1)); sleep 3
+ done
  actual=$(sha256sum "$dest/$fname.part" | awk '{print $1}')
  if [ "$actual" != "$sha" ]; then echo "SHA256 mismatch: $fname"; rm -f "$dest/$fname.part"; return 1; fi
  mv "$dest/$fname.part" "$dest/$fname"
@@ -198,6 +207,9 @@ worker() {
   [ "$#" -gt 0 ] || return 1
   space || return 1
   if [ "$pm" = apk ]; then
+   for candidate in "$@"; do
+    case "$candidate" in /*.apk) apk verify "$candidate" || { echo "APK trust verification failed: $candidate. Import only a verified publisher public key; no bypass."; return 1; };; esac
+   done
    apk add --simulate "$@" || { echo "Native APK dependency/trust preflight failed"; return 1; }
   else
    opkg --noaction install "$@" || { echo "Native IPK dependency preflight failed"; return 1; }
