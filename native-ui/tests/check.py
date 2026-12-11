@@ -38,7 +38,10 @@ class StaticChecks(unittest.TestCase):
             app, branch, release, arch, target, kernel, mode, name, url, digest = row
             self.assertIn(app, ids)
             self.assertIn(branch, ("24.10", "25.12"))
-            self.assertIn(mode, ("package", "stage"))
+            self.assertIn(mode, ("package", "stage", "key"))
+            if mode == "key":
+                self.assertEqual(branch, "25.12")
+                self.assertEqual(digest, "74a0f487ddc9d387a2ef4c6ab211ecdd6efb23d5fd3537115f15fdf2bb249a37")
             self.assertRegex(name, r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
             self.assertRegex(url, r"^https://(?:github\.com|raw\.githubusercontent\.com)/")
             self.assertRegex(digest, r"^[a-f0-9]{64}$")
