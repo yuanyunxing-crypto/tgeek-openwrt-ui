@@ -150,3 +150,61 @@ body>header .brand.tgeek-has-shared-brand .tgeek-shared-brand{box-sizing:content
 .tg-port-fields>div,.tg-port-logical{display:flex;flex-direction:column;gap:4px}
 .tg-port-detail{border-top:1px solid var(--border-color-medium,#ddd);padding-top:8px}
 .tg-port-logical{margin-top:10px}
+
+/* TGEEK mobile layout: native menu remains the data source and fallback. */
+.tg-mobile-menu,.tg-mobile-shade{display:none}
+@media(max-width:900px){
+ body:not(.tgeek-ready):not(.tgeek-nav-fallback)>header #topmenu{visibility:hidden;animation:tg-native-menu-fallback 0s linear 5s forwards}
+ body.tgeek-ready{padding:0!important;--tg-top:56px}
+ body.tgeek-ready>header{position:sticky;top:0;z-index:800;display:flex;align-items:center;min-height:var(--tg-top);height:auto;padding:6px 12px;margin:0;gap:8px;background:var(--tg-surface);color:var(--tg-text);border-bottom:1px solid var(--tg-line);box-sizing:border-box}
+ body.tgeek-ready>header .brand{display:flex;align-items:center;gap:8px;min-width:0;max-width:65%;font-size:14px;font-weight:500;color:var(--tg-text);text-shadow:none;overflow-wrap:anywhere}
+ body.tgeek-ready>header .brand:before{content:"TGEEK";color:var(--primary-color-high);font-size:12px;font-weight:600;letter-spacing:.05em;border-right:2px solid var(--tg-orange);padding-right:8px}
+ body.tgeek-ready>header .brand .tgeek-shared-brand{max-width:85px;max-height:26px}
+ body.tgeek-ready>header #indicators{margin-left:auto;min-width:0}
+ body.tgeek-ready>header .tgeek-mode,body.tgeek-ready>header .tg-mobile-menu{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:6px;background:transparent;color:var(--tg-text);border:1px solid var(--tg-line);border-radius:5px;box-shadow:none;flex:none}
+ .tg-mobile-menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+ body.tgeek-ready>header #topmenu,body.tgeek-ready>header>.tgeek-rail{display:none!important}
+ body.tgeek-ready.tg-drawer-open>header>.tg-mobile-shade:not([hidden]){display:block;position:fixed;inset:var(--tg-top) 0 0;background:rgba(0,0,0,.32);border:0;border-radius:0;z-index:801}
+ body.tgeek-ready.tg-drawer-open>header>.tgeek-rail{display:flex!important;flex-direction:column;position:fixed;top:var(--tg-top);bottom:0;left:0;width:76px;padding:6px 4px;gap:4px;overflow:auto;background:var(--tg-nav);z-index:803;box-sizing:border-box}
+ body.tgeek-ready.tg-drawer-open>header>.tgeek-rail>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:55px;min-width:0;width:100%;flex:none;border:0;background:transparent;color:var(--tg-muted);font-size:11px;box-shadow:none}
+ body.tgeek-ready.tg-drawer-open>header>.tgeek-rail>button[aria-pressed=true]{background:var(--tg-selected);color:var(--primary-color-high)}
+ .tgeek-rail svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+ body.tgeek-ready.tg-drawer-open>header #topmenu{display:block!important;visibility:visible;position:fixed;top:var(--tg-top);bottom:0;left:76px;width:min(240px,calc(100vw - 76px));box-sizing:border-box;overflow:auto;float:none;margin:0;padding:8px;background:var(--tg-surface);z-index:802}
+ body.tgeek-ready>header #topmenu>li{display:none;float:none;width:100%}
+ body.tgeek-ready>header #topmenu>li.tgeek-open{display:block}
+ body.tgeek-ready>header #topmenu>li.tgeek-category-only>a{display:none!important}
+ body.tgeek-ready>header #topmenu>li.tgeek-open>ul.dropdown-menu{display:block!important;visibility:visible;position:static!important;float:none;width:100%;min-width:0;background:transparent;box-shadow:none;border:0}
+ body.tgeek-ready>header #topmenu a{display:block;white-space:normal;overflow-wrap:anywhere;padding:12px 9px;min-height:44px;box-sizing:border-box;color:var(--tg-text);text-shadow:none}
+ body.tgeek-ready>header #topmenu a.tgeek-current{color:var(--primary-color-high);background:var(--tg-selected);border-radius:4px}
+ body.tgeek-ready #maincontent{width:100%;max-width:none;min-width:0;margin:0;padding:14px 12px;box-sizing:border-box}
+ body.tgeek-ready>footer{width:auto;max-width:none;margin:0 12px 12px;padding:10px 0;overflow-wrap:anywhere}
+ .tgeek-ui-monitor .tgeek-overview-columns,.tgeek-ui-monitor .tgeek-inventory,.tgeek-ui-monitor .tgeek-net-cards{display:grid!important;grid-template-columns:minmax(0,1fr)!important;height:auto!important;min-height:0!important}
+ .tgeek-ui-monitor .tgeek-overview-column{min-width:0;min-height:0;height:auto!important}
+ .tgeek-ui-monitor .tgeek-pve-summary,.tgeek-ui-monitor .tgeek-pve-cores{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .tgeek-ui-monitor .tgeek-box,.tgeek-ui-monitor .tgeek-card{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+ .tgeek-ui-monitor .tgeek-nettop-toolbar button,.tg-topology-advanced button,.tg-port-tile{min-height:44px}
+ .tg-topology-advanced input{flex:1 1 100%;max-width:none;min-width:0;min-height:44px}
+ .tgeek-nettop-fullscreen .tgeek-nettop-toolbar button,.tgeek-nettop-fullscreen .tg-topology-advanced button{min-height:44px}
+ .tgeek-monitor-topology .tgeek-nettop-viewport{min-height:240px;touch-action:pan-x pan-y;overscroll-behavior:contain}
+ .tg-port-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:6px;padding:8px}
+ .tg-port-tile{min-width:0;overflow-wrap:anywhere}
+ .tg-pve-controls label,.tg-pve-controls input{width:100%;min-width:0;box-sizing:border-box}
+ .tgeek-app-center .tgeek-app-controls>input[type=search]{width:100%;min-width:0}
+ .tgeek-app-center .tgeek-app-scroll>.cbi-section{min-width:0!important}
+ .tgeek-app-center .tgeek-app-table>.tr{min-width:0!important;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr)!important;border-bottom:1px solid var(--tg-line);padding:6px 0;align-items:start}
+ .tgeek-app-center .tgeek-app-table>.tr.table-titles{display:none!important}
+ .tgeek-app-center .tgeek-app-table>.tr>.td:nth-child(1){grid-column:1;grid-row:1 / span 4;padding:10px 3px}
+ .tgeek-app-center .tgeek-app-table>.tr>.td:nth-child(2){grid-column:2 / 4;font-weight:500}
+ .tgeek-app-center .tgeek-app-table>.tr>.td:nth-child(3){grid-column:2}
+ .tgeek-app-center .tgeek-app-table>.tr>.td:nth-child(4){grid-column:3}
+ .tgeek-app-center .tgeek-app-table>.tr>.td:nth-child(5),.tgeek-app-center .tgeek-app-table>.tr>.td:nth-child(6){grid-column:2 / 4}
+ .tgeek-app-center .tgeek-app-table>.tr>.td[data-label]:before{content:attr(data-label);display:block;font-size:11px;color:var(--tg-muted);margin-bottom:3px}
+ .tgeek-app-center .tgeek-app-table .btn,.tgeek-app-center .tgeek-app-guide{min-height:36px;display:inline-flex;align-items:center}
+}
+@media(max-width:480px){
+ body.tgeek-ready>header .brand{max-width:49%}
+ body.tgeek-ready>header .tgeek-mode{min-width:36px;font-size:11px}
+ .tgeek-ui-monitor .tgeek-pve-cores{grid-template-columns:minmax(0,1fr)!important}
+ .tg-port-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tgeek-footer-signature{gap:6px}
+}

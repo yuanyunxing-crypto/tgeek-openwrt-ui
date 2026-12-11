@@ -45,13 +45,22 @@
    const parts=new URL(sample.href,location.href).pathname.split('/').filter(Boolean),i=parts.indexOf('admin'),key=i>=0?parts[i+1]:parts[parts.length-1];
    if(sub&&(!route(a.getAttribute('href'))||a.getAttribute('href')==='#'))g.classList.add('tgeek-category-only');
    const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-controls','topmenu');b.appendChild(icon(key));const caption=document.createElement('span');caption.className='tgeek-rail-label';caption.textContent=label;b.appendChild(caption);
-   b.addEventListener('click',()=>{if(!sub){a.click();return}show(g,current===g&&!compact)});
+   b.addEventListener('click',()=>{if(!sub){a.click();return}show(g,desktop.matches&&current===g&&!compact)});
    if(sub&&a.getAttribute('href')==='#')a.addEventListener('click',e=>{if(desktop.matches){e.preventDefault();show(g,false)}});
    buttons.push([g,b]);rail.appendChild(b)
   });
   const appLink=Array.from(menu.querySelectorAll('a[href]')).find(a=>route(a.href)==='admin/system/tgeek-ui');
   if(appLink){const b=document.createElement('button');b.type='button';b.title=zh?'应用中心':'Applications';b.setAttribute('aria-label',b.title);b.appendChild(icon('services'));const s=document.createElement('span');s.className='tgeek-rail-label';s.textContent=b.title;b.appendChild(s);b.addEventListener('click',()=>location.assign(appLink.href));b.setAttribute('aria-pressed',String(path===route(appLink.getAttribute('href'))));rail.insertBefore(b,rail.lastElementChild)}
   header.appendChild(rail);
+  const mobileMenu=document.createElement('button');mobileMenu.type='button';mobileMenu.className='tg-mobile-menu';mobileMenu.setAttribute('aria-label',zh?'打开导航':'Open navigation');mobileMenu.setAttribute('aria-expanded','false');mobileMenu.setAttribute('aria-controls','topmenu');mobileMenu.appendChild(icon('default'));
+  const shade=document.createElement('button');shade.type='button';shade.className='tg-mobile-shade';shade.setAttribute('aria-label',zh?'关闭导航':'Close navigation');shade.hidden=true;
+  function drawer(open){document.body.classList.toggle('tg-drawer-open',open);mobileMenu.setAttribute('aria-expanded',String(open));shade.hidden=!open;if(open)show(current,false)}
+  mobileMenu.addEventListener('click',()=>drawer(!document.body.classList.contains('tg-drawer-open')));
+  shade.addEventListener('click',()=>drawer(false));
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('tg-drawer-open')){drawer(false);mobileMenu.focus()}});
+  desktop.addEventListener('change',()=>drawer(false));
+  menu.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!desktop.matches&&a&&route(a.getAttribute('href')))drawer(false)});
+  header.appendChild(mobileMenu);header.appendChild(shade);
   const mode=document.createElement('button');mode.type='button';mode.className='tgeek-mode';let pref=read('tgeek.color')||'system';if(!['system','dark','light'].includes(pref))pref='system';const media=window.matchMedia('(prefers-color-scheme: dark)');
   function apply(){document.documentElement.setAttribute('data-darkmode',String(pref==='dark'||(pref==='system'&&media.matches)));mode.textContent=zh?({system:'自动',dark:'深色',light:'浅色'})[pref]:({system:'Auto',dark:'Dark',light:'Light'})[pref];mode.setAttribute('aria-label',zh?'切换深浅色模式':'Change color mode')}
   mode.addEventListener('click',()=>{pref=({system:'light',light:'dark',dark:'system'})[pref];save('tgeek.color',pref);apply()});if(media.addEventListener)media.addEventListener('change',apply);header.appendChild(mode);apply();
@@ -60,7 +69,7 @@
  function start(){const menu=document.getElementById('topmenu'),header=document.querySelector('body > header');if(!menu||!header)return;
   document.body.classList.add('tgeek-nav-pending');
   let observer=null,timer=null;
-  function fallback(){document.body.classList.remove('tgeek-nav-pending');document.body.classList.add('tgeek-nav-fallback');header.querySelector('.tgeek-rail')?.remove();header.querySelector('.tgeek-mode')?.remove()}
+  function fallback(){document.body.classList.remove('tgeek-nav-pending');document.body.classList.add('tgeek-nav-fallback');header.querySelector('.tgeek-rail')?.remove();header.querySelector('.tgeek-mode')?.remove();header.querySelector('.tg-mobile-menu')?.remove();header.querySelector('.tg-mobile-shade')?.remove();document.body.classList.remove('tg-drawer-open')}
   function ready(){return menu.children.length>0&&menu.style.display!=='none'&&!!menu.querySelector('li>a')}
   function attempt(){if(!ready())return false;try{init(menu,header);if(!document.body.classList.contains('tgeek-ready'))return false;if(observer)observer.disconnect();if(timer)clearTimeout(timer);return true}catch(e){if(observer)observer.disconnect();if(timer)clearTimeout(timer);fallback();return true}}
   if(attempt())return;

@@ -120,7 +120,7 @@ return view.extend({
     const action=actions(app);
     const actionCell=E('div',{'class':'td'},action);const control={app,box,state,version,mode,action:actionCell};controls.push(control);
     box.addEventListener('change',()=>{if(box.checked){checked.add(id);if(id==='device-routing'&&app.state==='requires')checked.add('nikki')}else{checked.delete(id);if(id==='nikki'&&controls.some(c=>c.app.id==='device-routing'&&c.app.state==='requires'))checked.delete('device-routing')}sync()});
-    control.row=E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td'},mode),E('div',{'class':'td'},state),E('div',{'class':'td','style':'overflow-wrap:anywhere'},version),actionCell]);return control.row;
+    control.row=E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td','data-label':tr('方式','Method')},mode),E('div',{'class':'td','data-label':tr('状态','Status')},state),E('div',{'class':'td','data-label':tr('已安装版本','Installed version'),'style':'overflow-wrap:anywhere'},version),actionCell]);return control.row;
    }).filter(Boolean);
    return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table tgeek-app-table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本','Installed version'),tr('管理','Manage')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
   });

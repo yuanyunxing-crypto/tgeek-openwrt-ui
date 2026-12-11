@@ -21,7 +21,8 @@ return view.extend({
     tail+=e.getBoundingClientRect().height;
    }
    const bottom=window.visualViewport?window.visualViewport.height+window.visualViewport.offsetTop:window.innerHeight;
-   const height=Math.max(320,Math.floor(bottom-bounds.top-Math.min(tail,160)-16));
+   const mobile=window.matchMedia('(max-width:900px)').matches;
+   const height=mobile?Math.max(260,Math.floor((window.visualViewport?.height||window.innerHeight)*.68)):Math.max(320,Math.floor(bottom-bounds.top-Math.min(tail,160)-16));
    if(viewport.style.height!==height+'px')viewport.style.height=height+'px';
   }
   function schedule(){if(!frame)frame=requestAnimationFrame(fitHeight)}
