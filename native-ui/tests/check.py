@@ -1,0 +1,65 @@
+"""Static package and catalog validation; no root access or router changes."""
+import json
+import re
+import subprocess
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+PKGS = ROOT / "packages"
+APP = PKGS / "luci-app-tgeek-ui"
+THEME = PKGS / "luci-theme-tgeek"
+
+class StaticChecks(unittest.TestCase):
+    def test_json(self):
+        for path in PKGS.rglob("*.json"):
+            json.loads(path.read_text())
+
+    def test_shell_syntax(self):
+        for path in (APP / "root/usr/libexec/tgeek-ui-apps", THEME / "root/etc/uci-defaults/91_tgeek-theme"):
+            subprocess.run(["sh", "-n", str(path)], check=True)
+        subprocess.run(["bash", "-n", str(ROOT / "tools/build-sdk.sh")], check=True)
+
+    def test_javascript_syntax(self):
+        for path in PKGS.rglob("*.js"):
+            subprocess.run(["node", "--check", str(path)], check=True)
+
+    def test_manifest(self):
+        directory = APP / "root/usr/share/tgeek-ui"
+        catalog = [line.split("|") for line in (directory / "catalog.tsv").read_text().splitlines()]
+        self.assertEqual(len(catalog), 16)
+        self.assertEqual(len({row[0] for row in catalog}), len(catalog))
+        self.assertTrue(all(len(row) == 6 for row in catalog))
+        ids = {row[0] for row in catalog}
+        assets = [line.split("|") for line in (directory / "assets.tsv").read_text().splitlines()]
+        self.assertEqual(len(assets), len({tuple(row) for row in assets}))
+        for row in assets:
+            self.assertEqual(len(row), 10)
+            app, branch, release, arch, target, kernel, mode, name, url, digest = row
+            self.assertIn(app, ids)
+            self.assertIn(branch, ("24.10", "25.12"))
+            self.assertIn(mode, ("package", "stage"))
+            self.assertRegex(name, r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+            self.assertRegex(url, r"^https://(?:github\.com|raw\.githubusercontent\.com)/")
+            self.assertRegex(digest, r"^[a-f0-9]{64}$")
+            if mode == "package":
+                self.assertTrue(name.endswith(".ipk" if branch == "24.10" else ".apk"))
+            if app == "oaf":
+                self.assertNotIn("*", (release, target, kernel))
+                self.assertEqual(mode, "stage")
+
+    def test_native_boundary(self):
+        self.assertFalse(any(PKGS.rglob("luci.js")))
+        self.assertFalse(any(PKGS.rglob("form.js")))
+        for path in THEME.rglob("*.ut"):
+            self.assertIn("themes/bootstrap/", path.read_text())
+        script = (APP / "root/usr/libexec/tgeek-ui-apps").read_text()
+        self.assertIn("BASE=/tmp/tgeek-apps", script)
+        self.assertIn("NATIVE=/usr/libexec/package-manager-call", script)
+        self.assertNotIn("--allow-untrusted", script)
+        self.assertNotIn("--force-depends", script)
+        self.assertNotIn("eval ", script)
+        self.assertNotIn("uci set", script)
+
+if __name__ == "__main__":
+    unittest.main()

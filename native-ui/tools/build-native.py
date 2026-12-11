@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Native data-only packages. No cross-compiler or Kconfig needed."""
+import argparse, hashlib, io, os, shutil, subprocess, tarfile, tempfile
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
+VERSION="1.0.0"
+DEPS={
+ "luci-theme-tgeek":("luci-base","luci-theme-bootstrap"),
+ "luci-app-tgeek-ui":("luci-base","luci-app-package-manager","uclient-fetch","ca-bundle","jsonfilter","flock"),
+}
+def run(*args):
+ subprocess.run(list(map(str,args)),check=True)
+def hook(name,remove=False):
+ lines=["#!/bin/sh",'[ -z "$IPKG_INSTROOT" ] || exit 0']
+ if remove and name=="luci-theme-tgeek":
+  lines+=['if [ "$(uci -q get luci.main.mediaurlbase)" = /luci-static/tgeek ]; then',' uci set luci.main.mediaurlbase=/luci-static/bootstrap || exit 1','fi','uci -q delete luci.themes.TGEEK || :','uci commit luci || exit 1']
+ elif not remove and name=="luci-theme-tgeek":
+  lines+=['uci -q get luci.themes >/dev/null || exit 1','uci set luci.themes.TGEEK=/luci-static/tgeek || exit 1','uci commit luci || exit 1']
+ lines+=['rm -f /tmp/luci-indexcache.*','rm -rf /tmp/luci-modulecache/','/etc/init.d/rpcd reload 2>/dev/null || :','exit 0']
+ return "\n".join(lines)+"\n"
+def payload(name,dest):
+ src=ROOT/"packages"/name
+ for sub,target in (("root","."),("htdocs","www"),("ucode","usr/share/ucode/luci")):
+  if (src/sub).exists():
+   shutil.copytree(src/sub,dest/target,symlinks=True,dirs_exist_ok=True)
+ # Explicit post-install hook registers the theme; no duplicate boot-time script.
+ (dest/"etc/uci-defaults/91_tgeek-theme").unlink(missing_ok=True)
+ for f in dest.rglob("*.ut"):
+  f.write_text(f.read_text().replace("{# PKG_VERSION #}",VERSION))
+ for f in dest.rglob("*"):
+  if not f.is_symlink():
+   f.chmod(0o755 if f.is_dir() or f.name=="tgeek-ui-apps" else 0o644)
+def archive(root=None,entries=None):
+ buf=io.BytesIO()
+ with tarfile.open(fileobj=buf,mode="w:gz",format=tarfile.GNU_FORMAT) as tf:
+  if root:
+   for f in sorted(root.rglob("*")):
+    info=tf.gettarinfo(str(f),"./"+str(f.relative_to(root)))
+    info.uid=info.gid=0;info.uname=info.gname="root"
+    if info.isfile():
+     with f.open("rb") as data:tf.addfile(info,data)
+    else:tf.addfile(info)
+  else:
+   for name,data,mode in entries:
+    info=tarfile.TarInfo("./"+name);info.uid=info.gid=0;info.uname=info.gname="root";info.mode=mode;info.size=len(data);tf.addfile(info,io.BytesIO(data))
+ return buf.getvalue()
+def ipk(name,dest,out):
+ control=f"Package: {name}\nVersion: {VERSION}-1\nArchitecture: all\nDepends: {', '.join(DEPS[name])}\nSection: luci\nDescription: TGEEK native UI preview\n"
+ entries=[("control",control.encode(),0o644),("postinst",hook(name).encode(),0o755),("prerm",hook(name,True).encode(),0o755)]
+ path=out/f"{name}_{VERSION}-1_all.ipk"
+ path.write_bytes(archive(entries=[("debian-binary",b"2.0\n",0o644),("control.tar.gz",archive(entries=entries),0o644),("data.tar.gz",archive(root=dest),0o644)]))
+ with tarfile.open(path) as tf:
+  assert {m.name.lstrip("./") for m in tf}=={"debian-binary","control.tar.gz","data.tar.gz"}
+def apk_pkg(name,dest,out,apk,key,keys,tmp):
+ metadata=dest/"lib/apk/packages";metadata.mkdir(parents=True)
+ listing=sorted("/"+str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file() or p.is_symlink())
+ (metadata/(name+".list")).write_text("\n".join(listing)+"\n")
+ hooks=[]
+ for event,remove in (("post-install",False),("post-upgrade",False),("pre-deinstall",True)):
+  path=tmp/(event+".sh");path.write_text(hook(name,remove));path.chmod(0o755);hooks+=["--script",event+":"+str(path)]
+ file=out/f"{name}-{VERSION}-r1.apk"
+ run(apk,"mkpkg","--xattrs=no","--files",dest,"--output",file,"--info","name:"+name,"--info","version:"+VERSION+"-r1","--info","arch:noarch","--info","description:TGEEK native UI preview","--info","license:Apache-2.0","--info","depends:"+" ".join(DEPS[name]),*hooks)
+ run(apk,"--allow-untrusted","adbsign","--sign-key",key,file)
+ run(apk,"--keys-dir",keys,"verify",file)
+ dump=subprocess.check_output([apk,"adbdump",str(file)],text=True)
+ if any(l.strip().split(": ",1)[1]!="root" for l in dump.splitlines() if l.strip().startswith(("user: ","group: "))):
+  raise RuntimeError("Non-root package ownership")
+ (out/(file.name+".metadata.txt")).write_text(dump)
+def main():
+ p=argparse.ArgumentParser();p.add_argument("format",choices=["ipk","apk"]);p.add_argument("--apk");p.add_argument("--output",type=Path,required=True);p.add_argument("--key");p.add_argument("--keys");args=p.parse_args()
+ out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
+ if args.format=="apk" and not all((args.apk,args.key,args.keys)):p.error("APK tool and signing keys required")
+ for name in DEPS:
+  with tempfile.TemporaryDirectory() as t:
+   tmp=Path(t);dest=tmp/"payload";dest.mkdir();payload(name,dest)
+   if args.format=="ipk":ipk(name,dest,out)
+   else:apk_pkg(name,dest,out,args.apk,args.key,args.keys,tmp)
+ files=sorted(out.glob("*."+args.format))
+ assert len(files)==2
+ (out/"SHA256SUMS").write_text("".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.name+"\n" for p in files))
+ for f in files:print(f.name,f.stat().st_size)
+if __name__=="__main__":main()

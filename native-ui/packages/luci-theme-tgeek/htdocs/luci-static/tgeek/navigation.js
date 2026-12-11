@@ -1,0 +1,36 @@
+/* Native LuCI menu remains the single source of navigation. */
+(function(){
+ 'use strict';
+ const icons={status:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',system:'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2 2 M16.4 16.4l2 2 M18.4 5.6l-2 2 M7.6 16.4l-2 2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',network:'M12 6v5 M5 11h14 M5 11v6 M19 11v6 M9 3h6v4H9z M2 17h6v4H2z M16 17h6v4h-6z',services:'M3 3h8v8H3z M13 3h8v8h-8z M3 13h8v8H3z M13 13h8v8h-8z',vpn:'M12 3l8 4v5c0 5-3 8-8 10-5-2-8-5-8-10V7z M9 12l2 2 4-4',logout:'M10 4H4v16h6 M14 8l4 4-4 4 M8 12h10',default:'M4 6h16 M4 12h16 M4 18h16'};
+ const desktop=window.matchMedia('(min-width:901px)'),zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh'),ns='http://www.w3.org/2000/svg';
+ function icon(k){const s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',icons[k]||icons.default);s.appendChild(p);return s}
+ function read(k){try{return localStorage.getItem(k)}catch(e){return null}}
+ function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+ function init(menu,header){
+  if(document.body.classList.contains('tgeek-ready'))return;
+  const groups=Array.from(menu.children).filter(g=>g.querySelector(':scope > a'));if(!groups.length)return;
+  const rail=document.createElement('nav');rail.className='tgeek-rail';rail.setAttribute('aria-label',zh?'主导航':'Main navigation');
+  const path=location.pathname.replace(/\/$/,'');let active=groups[0],best=0;
+  groups.forEach(g=>Array.from(g.querySelectorAll('a[href]')).forEach(a=>{
+   if(a.getAttribute('href')==='#')return;const u=new URL(a.href,location.href),p=u.pathname.replace(/\/$/,'');
+   if(u.origin===location.origin&&p&&(path===p||path.startsWith(p+'/'))&&p.length>best){menu.querySelectorAll('.tgeek-current').forEach(e=>{e.classList.remove('tgeek-current');e.removeAttribute('aria-current')});a.classList.add('tgeek-current');a.setAttribute('aria-current','page');active=g;best=p.length}
+  }));
+  let current=active,compact=read('tgeek.nav.compact')==='1';const buttons=[];
+  function show(g,c){current=g;compact=c;groups.forEach(x=>x.classList.toggle('tgeek-open',x===g));buttons.forEach(([x,b])=>b.setAttribute('aria-pressed',String(x===g&&!c)));document.body.classList.toggle('tgeek-compact',c);save('tgeek.nav.compact',c?'1':'0')}
+  groups.forEach(g=>{
+   const a=g.querySelector(':scope > a'),sub=g.querySelector(':scope > ul'),label=a.textContent.trim(),sample=(sub&&sub.querySelector('a[href]'))||a;
+   const parts=new URL(sample.href,location.href).pathname.split('/').filter(Boolean),i=parts.indexOf('admin'),key=i>=0?parts[i+1]:parts[parts.length-1];
+   const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-controls','topmenu');b.appendChild(icon(key));
+   b.addEventListener('click',()=>{if(!sub){a.click();return}show(g,current===g&&!compact)});
+   if(sub)a.addEventListener('click',e=>{if(desktop.matches){e.preventDefault();show(g,true)}});
+   buttons.push([g,b]);rail.appendChild(b)
+  });
+  header.appendChild(rail);
+  const mode=document.createElement('button');mode.type='button';mode.className='tgeek-mode';let pref=read('tgeek.color')||'system';if(!['system','dark','light'].includes(pref))pref='system';const media=window.matchMedia('(prefers-color-scheme: dark)');
+  function apply(){document.documentElement.setAttribute('data-darkmode',String(pref==='dark'||(pref==='system'&&media.matches)));mode.textContent=zh?({system:'自动',dark:'深色',light:'浅色'})[pref]:({system:'Auto',dark:'Dark',light:'Light'})[pref];mode.setAttribute('aria-label',zh?'切换深浅色模式':'Change color mode')}
+  mode.addEventListener('click',()=>{pref=({system:'light',light:'dark',dark:'system'})[pref];save('tgeek.color',pref);apply()});if(media.addEventListener)media.addEventListener('change',apply);header.appendChild(mode);apply();
+  document.body.classList.add('tgeek-ready');show(current,compact)
+ }
+ function start(){const menu=document.getElementById('topmenu'),header=document.querySelector('body > header');if(!menu||!header)return;if(menu.children.length){init(menu,header);return}const o=new MutationObserver(()=>{if(menu.children.length){o.disconnect();init(menu,header)}});o.observe(menu,{childList:true});setTimeout(()=>o.disconnect(),10000)}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start()
+})();

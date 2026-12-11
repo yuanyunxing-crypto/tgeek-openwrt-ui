@@ -1,0 +1,110 @@
+'use strict';
+'require view';
+'require fs';
+'require ui';
+
+const cmd='/usr/libexec/tgeek-ui-apps';
+const zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh');
+const tr=(a,b)=>zh?a:b;
+const names={'device-routing':tr('Nikki 设备分流','Nikki Device Routing'),'mosdns-base':tr('MosDNS 基础版','MosDNS (base)'),terminal:tr('终端 TTYD','Terminal TTYD')};
+const groups=[
+ [tr('TGEEK 套件','TGEEK Suite'),['panel','login','ddns']],
+ [tr('网络与安全','Network & Security'),['nikki','device-routing','mosdns-base','mosdns','firewall-fix','wan-guard','oaf','sqm']],
+ [tr('存储与下载','Storage & Downloads'),['samba','aria2','transmission']],
+ [tr('系统工具','System Tools'),['docker','terminal']]
+];
+const states={ready:tr('可选','Available'),installed:tr('已安装','Installed'),unsupported:tr('不兼容','Unsupported'),partial:tr('部分已安装，请用原生软件包管理','Partial: use native manager'),requires:tr('缺少前置应用','Prerequisite missing')};
+function call(args){return fs.exec_direct(cmd,args,'text',false,true)}
+function parse(data){
+ const result={device:[],apps:[]};
+ String(data).split('\n').forEach(line=>{
+  const p=line.split('|');
+  if(p[0]==='device')result.device=p.slice(1);
+  if(p[0]==='app')result.apps.push({id:p[1],mode:p[2],state:p[3],version:p[4],label:names[p[1]]||p[5]});
+ });
+ if(!result.device.length)throw new Error(String(data).trim()||tr('设备检测失败','Device detection failed'));
+ return result;
+}
+return view.extend({
+ load:function(){return call(['status']).then(parse)},
+ render:function(data){
+  const writable=L.hasViewPermission(),checked=new Set(),controls=[];
+  let busy=false,timer=null,disposed=false;
+  const statusNode=E('p',{'role':'status','aria-live':'polite'},'');
+  const log=E('pre',{'style':'max-height:22em;overflow:auto;white-space:pre-wrap','hidden':true},'');
+  const all=E('input',{type:'checkbox','aria-label':tr('全选','Select all')});
+  const lang=E('input',{type:'checkbox','checked':true});
+  const count=E('span',{},'');
+  const install=E('button',{type:'button','class':'btn cbi-button-action'},tr('安装所选 / 下载暂存','Install / stage selected'));
+  const refresh=E('button',{type:'button','class':'btn'},tr('刷新状态','Refresh status'));
+  function eligible(a){return writable&&a.state==='ready'}
+  function sync(){
+   const enabled=controls.filter(c=>eligible(c.app));
+   controls.forEach(c=>{c.box.disabled=busy||!eligible(c.app);c.box.checked=checked.has(c.app.id)&&eligible(c.app);if(!eligible(c.app))checked.delete(c.app.id)});
+   all.disabled=busy||!enabled.length;all.checked=enabled.length>0&&enabled.every(c=>checked.has(c.app.id));all.indeterminate=!all.checked&&checked.size>0;
+   install.disabled=busy||!writable||checked.size===0;lang.disabled=busy||!writable;
+   count.textContent=tr('已选 ','Selected: ')+checked.size;
+  }
+  function updateApps(){
+   return call(['status']).then(parse).then(d=>{
+    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):tr('校验安装','Verified package')}});
+    sync()
+   }).catch(e=>{statusNode.textContent=e.message});
+  }
+  function refreshJob(){
+   if(timer!==null){clearTimeout(timer);timer=null}
+   return call(['job']).then(value=>{
+    if(disposed)return;
+    const lines=String(value).split('\n'),state=lines.shift(),path=lines.shift()||'';
+    const previous=busy;busy=state==='running';
+    const labels={idle:tr('空闲','Idle'),running:tr('正在处理','Running'),finished:tr('任务完成（暂存项目未安装）','Finished (staged items not installed)'),failed:tr('任务失败，请检查日志','Failed; inspect log'),interrupted:tr('任务中断','Interrupted')};
+    statusNode.textContent=(labels[state]||state)+(path?' · '+path:'');
+    log.textContent=lines.join('\n');log.hidden=!log.textContent;
+    refresh.disabled=false;sync();
+    if(busy&&!disposed)timer=setTimeout(refreshJob,2500);
+    else if(previous)return updateApps();
+   }).catch(e=>{if(!disposed){statusNode.textContent=e.message;busy=false;sync();refresh.disabled=false}});
+  }
+  all.addEventListener('change',()=>{checked.clear();if(all.checked)controls.filter(c=>eligible(c.app)).forEach(c=>checked.add(c.app.id));sync()});
+  refresh.addEventListener('click',()=>{refresh.disabled=true;Promise.all([updateApps(),refreshJob()]).finally(()=>{refresh.disabled=false})});
+  install.addEventListener('click',()=>{
+   if(busy||!writable||!checked.size)return;
+   const selection=controls.filter(c=>checked.has(c.app.id)&&eligible(c.app)).map(c=>c.app);
+   ui.showModal(tr('确认安装任务','Confirm application task'),[
+    E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁、登录插件及未验证的组合包仅校验暂存，不自动执行。','Uses native package management and /tmp. Package hooks may start services. Network patches, login and unverified bundles are staged, not executed.')),
+    E('ul',{},selection.map(a=>E('li',{},a.label+(a.mode==='stage'?tr(' · 仅暂存',' · Stage only'):tr(' · 安装',' · Install'))))),
+    E('div',{'class':'right'},[
+     E('button',{type:'button','class':'btn','click':ui.hideModal},tr('取消','Cancel')),' ',
+     E('button',{type:'button','class':'btn cbi-button-action','click':()=>{
+      ui.hideModal();busy=true;sync();statusNode.textContent=tr('提交任务…','Submitting…');
+      call(['start',lang.checked?'zh-cn':'no-i18n'].concat(selection.map(a=>a.id))).then(v=>{
+       if(!String(v).startsWith('started|'))throw new Error(String(v));
+       checked.clear();return refreshJob()
+      }).catch(e=>{busy=false;sync();statusNode.textContent=e.message;refreshJob()})
+     }},tr('确认','Confirm'))
+    ])
+   ])
+  });
+  const sections=groups.map(([title,ids])=>{
+   const rows=ids.map(id=>{
+    const app=data.apps.find(a=>a.id===id);if(!app)return null;
+    const box=E('input',{type:'checkbox','aria-label':app.label});
+    const state=E('span',{},states[app.state]||app.state);
+    const version=E('span',{},app.version||'—');
+    const mode=E('span',{},app.mode==='stage'?tr('仅暂存','Stage only'):app.mode==='official'?tr('官方源','Official feed'):tr('校验安装','Verified package'));
+    controls.push({app,box,state,version,mode});
+    box.addEventListener('change',()=>{if(box.checked)checked.add(id);else checked.delete(id);sync()});
+    return E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td'},mode),E('div',{'class':'td'},state),E('div',{'class':'td','style':'overflow-wrap:anywhere'},version)]);
+   }).filter(Boolean);
+   return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本','Installed version')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
+  });
+  const top=E('div',{'style':'display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0'},[
+   E('label',{},[all,' ',tr('全选可用项目','Select all available')]),E('label',{},[lang,' ',tr('中文语言包（可用时）','Chinese translations when available')]),count,install,refresh,
+   E('a',{'class':'btn','href':L.url('admin/system/package-manager')},tr('原生软件包管理','Native package manager'))
+  ]);
+  window.addEventListener('pagehide',()=>{disposed=true;if(timer!==null)clearTimeout(timer)},{once:true});
+  sync();refreshJob();
+  return E('div',{},[E('h2',{},tr('应用中心','Applications')),E('p',{},['OpenWrt'].concat(data.device).join(' · ')),E('p',{},tr('安装路径保持原版，第三方安装文件只存放于 /tmp/tgeek-apps。','Native installation paths; third-party downloads are temporary under /tmp/tgeek-apps.')),top].concat(sections,[statusNode,log]));
+ },
+ handleSave:null,handleSaveApply:null,handleReset:null
+});

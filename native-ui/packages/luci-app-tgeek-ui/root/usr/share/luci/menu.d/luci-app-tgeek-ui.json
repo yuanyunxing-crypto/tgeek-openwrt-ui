@@ -1,0 +1,15 @@
+{
+  "admin/system/tgeek-ui": {
+    "title": "TGEEK Applications",
+    "order": 29,
+    "action": {
+      "type": "view",
+      "path": "tgeek-ui/apps"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-tgeek-ui"
+      ]
+    }
+  }
+}

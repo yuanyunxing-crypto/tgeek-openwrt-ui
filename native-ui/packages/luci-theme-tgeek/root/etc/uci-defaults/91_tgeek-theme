@@ -1,0 +1,5 @@
+#!/bin/sh
+uci -q get luci.themes >/dev/null || exit 1
+uci set luci.themes.TGEEK='/luci-static/tgeek' || exit 1
+uci commit luci || exit 1
+exit 0

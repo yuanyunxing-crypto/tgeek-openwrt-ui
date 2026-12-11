@@ -1,0 +1,52 @@
+name: TGEEK Native UI CI
+on:
+  push:
+    branches: [develop/tgeek-ui-v1.0]
+    paths: [native-ui/**, .github/workflows/tgeek-native-ui.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Static source checks
+        run: python3 native-ui/tests/check.py
+      - name: Build OpenWrt 24 IPK
+        run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TGEEK-UI-1.0.0-OpenWrt-24-IPK
+          path: native-ui/dist/24.10/
+          if-no-files-found: error
+      - name: Obtain official OpenWrt APK tool
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fakeroot zstd
+          url=https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -fL --retry 3 "$url" -o "$RUNNER_TEMP/sdk.tar.zst"
+          echo "1864152619092e781fa36a401960c8e9ae42d6a364c44ee5f0b197ca5f3c0fcc  $RUNNER_TEMP/sdk.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$RUNNER_TEMP/sdk.tar.zst" -C "$RUNNER_TEMP/sdk" --strip-components=1
+          test -x "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk"
+          "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --version
+      - name: Build and verify signed OpenWrt 25 APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys" native-ui/dist/25.12
+          umask 077
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/tgeek-preview-private.pem"
+          openssl pkey -in "$RUNNER_TEMP/tgeek-preview-private.pem" -pubout -out "$RUNNER_TEMP/keys/tgeek-ui-preview.pem"
+          umask 022
+          sudo python3 native-ui/tools/build-native.py apk --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --key "$RUNNER_TEMP/tgeek-preview-private.pem" --keys "$RUNNER_TEMP/keys" --output native-ui/dist/25.12
+          sudo chown -R "$(id -u):$(id -g)" native-ui/dist/25.12
+          cp "$RUNNER_TEMP/keys/tgeek-ui-preview.pem" native-ui/dist/25.12/
+          rm -f "$RUNNER_TEMP/tgeek-preview-private.pem"
+          cd native-ui/dist/25.12
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TGEEK-UI-1.0.0-OpenWrt-25-APK
+          path: native-ui/dist/25.12/
+          if-no-files-found: error
