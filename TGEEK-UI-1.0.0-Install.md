@@ -3,9 +3,9 @@
 适用于原版 OpenWrt 24.10.x (IPK) / 25.12.x (APK)，优先在 x86/64 测试路由或 PVE 验证。软件包为架构无关的 UI、脚本，其他架构未实测。无需刷机，不修改原生网络配置或覆盖原版 LuCI 文件。
 
 ## 下载
-- [OpenWrt 24 已生成 IPK 压缩包](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48710449449/artifacts/16484669408)
+- [OpenWrt 24 IPK 安装包（构建成功）](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48716458470/artifacts/16488307003)
 - [新版 IPK / APK 构建及 Artifacts](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48716458470)
-- APK 仅在构建、签名和归档属主校验均成功且 Artifacts 出现后下载。
+- [OpenWrt 25 APK 安装包（构建、签名、属主校验均通过）](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48716458470/artifacts/16488438709)
 - 仓库为私有仓库，需在登录 GitHub 的浏览器下载。不要把 GitHub token 保存到路由器。解压相应 Artifacts，将文件 SCP 上传至 /tmp。不要混用不同构建的 APK 与公钥。
 
 ## 安装前
