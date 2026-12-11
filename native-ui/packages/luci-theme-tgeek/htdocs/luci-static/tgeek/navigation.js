@@ -10,11 +10,30 @@
   if(document.body.classList.contains('tgeek-ready'))return;
   const groups=Array.from(menu.children).filter(g=>g.querySelector(':scope > a'));if(!groups.length)return;
   const rail=document.createElement('nav');rail.className='tgeek-rail';rail.setAttribute('aria-label',zh?'主导航':'Main navigation');
-  const path=location.pathname.replace(/\/$/,'');let active=groups[0],best=0;
+  // Use the native dispatcher request path instead of assuming an absolute URL.
+  function route(value){
+   const u=new URL(value,location.href);
+   if(u.origin!==location.origin)return '';
+   const raw=u.pathname.split('/').filter(Boolean);
+   const i=raw.lastIndexOf('admin');
+   return i>=0?raw.slice(i).join('/'):'';
+  }
+  const request=window.L&&L.env&&Array.isArray(L.env.requestpath)?L.env.requestpath.join('/'):'';
+  const bodyPage=document.body.dataset.page||'';
+  const path=request.startsWith('admin/')?request:route(location.href);
+  let active=null,best=0,activeLink=null;
   groups.forEach(g=>Array.from(g.querySelectorAll('a[href]')).forEach(a=>{
-   if(a.getAttribute('href')==='#')return;const u=new URL(a.href,location.href),p=u.pathname.replace(/\/$/,'');
-   if(u.origin===location.origin&&p&&(path===p||path.startsWith(p+'/'))&&p.length>best){menu.querySelectorAll('.tgeek-current').forEach(e=>{e.classList.remove('tgeek-current');e.removeAttribute('aria-current')});a.classList.add('tgeek-current');a.setAttribute('aria-current','page');active=g;best=p.length}
+   if(a.getAttribute('href')==='#')return;
+   const p=route(a.href);
+   if(p&&(path===p||path.startsWith(p+'/')||bodyPage===p.replace(/\//g,'-')||bodyPage.startsWith(p.replace(/\//g,'-')+'-'))&&p.length>best){
+    active=g;activeLink=a;best=p.length;
+   }
   }));
+  if(!active){
+   const section=path.split('/')[1]||bodyPage.split('-')[1];
+   active=groups.find(g=>Array.from(g.querySelectorAll('a[href]')).some(a=>route(a.href).split('/')[1]===section))||groups[0];
+  }
+  if(activeLink){activeLink.classList.add('tgeek-current');activeLink.setAttribute('aria-current','page')}
   let current=active,compact=false;const buttons=[];
   function show(g,c){current=g;compact=c;groups.forEach(x=>x.classList.toggle('tgeek-open',x===g));buttons.forEach(([x,b])=>b.setAttribute('aria-pressed',String(x===g&&!c)));document.body.classList.toggle('tgeek-compact',c);save('tgeek.nav.compact',c?'1':'0')}
   groups.forEach(g=>{
@@ -22,17 +41,22 @@
    const parts=new URL(sample.href,location.href).pathname.split('/').filter(Boolean),i=parts.indexOf('admin'),key=i>=0?parts[i+1]:parts[parts.length-1];
    const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-controls','topmenu');b.appendChild(icon(key));const caption=document.createElement('span');caption.className='tgeek-rail-label';caption.textContent=label;b.appendChild(caption);
    b.addEventListener('click',()=>{if(!sub){a.click();return}show(g,current===g&&!compact)});
-   if(sub)a.addEventListener('click',e=>{if(desktop.matches){e.preventDefault();show(g,true)}});
+   if(sub&&a.getAttribute('href')==='#')a.addEventListener('click',e=>{if(desktop.matches){e.preventDefault();show(g,false)}});
    buttons.push([g,b]);rail.appendChild(b)
   });
-  const appLink=Array.from(menu.querySelectorAll('a[href]')).find(a=>new URL(a.href,location.href).pathname.replace(/\/$/,'').endsWith('/admin/system/tgeek-ui'));
-  if(appLink){const b=document.createElement('button');b.type='button';b.title=zh?'应用中心':'Applications';b.setAttribute('aria-label',b.title);b.appendChild(icon('services'));const s=document.createElement('span');s.className='tgeek-rail-label';s.textContent=b.title;b.appendChild(s);b.addEventListener('click',()=>location.assign(appLink.href));b.setAttribute('aria-pressed',String(path===new URL(appLink.href).pathname.replace(/\/$/,'')));rail.insertBefore(b,rail.lastElementChild)}
+  const appLink=Array.from(menu.querySelectorAll('a[href]')).find(a=>route(a.href)==='admin/system/tgeek-ui');
+  if(appLink){const b=document.createElement('button');b.type='button';b.title=zh?'应用中心':'Applications';b.setAttribute('aria-label',b.title);b.appendChild(icon('services'));const s=document.createElement('span');s.className='tgeek-rail-label';s.textContent=b.title;b.appendChild(s);b.addEventListener('click',()=>location.assign(appLink.href));b.setAttribute('aria-pressed',String(path===route(appLink.href)));rail.insertBefore(b,rail.lastElementChild)}
   header.appendChild(rail);
   const mode=document.createElement('button');mode.type='button';mode.className='tgeek-mode';let pref=read('tgeek.color')||'system';if(!['system','dark','light'].includes(pref))pref='system';const media=window.matchMedia('(prefers-color-scheme: dark)');
   function apply(){document.documentElement.setAttribute('data-darkmode',String(pref==='dark'||(pref==='system'&&media.matches)));mode.textContent=zh?({system:'自动',dark:'深色',light:'浅色'})[pref]:({system:'Auto',dark:'Dark',light:'Light'})[pref];mode.setAttribute('aria-label',zh?'切换深浅色模式':'Change color mode')}
   mode.addEventListener('click',()=>{pref=({system:'light',light:'dark',dark:'system'})[pref];save('tgeek.color',pref);apply()});if(media.addEventListener)media.addEventListener('change',apply);header.appendChild(mode);apply();
   document.body.classList.add('tgeek-ready');show(current,compact)
  }
- function start(){const menu=document.getElementById('topmenu'),header=document.querySelector('body > header');if(!menu||!header)return;if(menu.children.length){init(menu,header);return}const o=new MutationObserver(()=>{if(menu.children.length){o.disconnect();init(menu,header)}});o.observe(menu,{childList:true});setTimeout(()=>o.disconnect(),10000)}
+ function start(){const menu=document.getElementById('topmenu'),header=document.querySelector('body > header');if(!menu||!header)return;
+  const ready=()=>menu.children.length>0&&menu.style.display!=='none';
+  if(ready()){init(menu,header);return}
+  const o=new MutationObserver(()=>{if(ready()){o.disconnect();init(menu,header)}});
+  o.observe(menu,{childList:true,subtree:true,attributes:true,attributeFilter:['style']});setTimeout(()=>o.disconnect(),10000)
+ }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start()
 })();

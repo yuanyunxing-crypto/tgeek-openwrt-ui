@@ -68,3 +68,15 @@ body.tgeek-ready :focus-visible{outline:2px solid var(--primary-color-high);outl
 .tgeek-ui-monitor .tgeek-dashboard{max-width:none!important;margin:0!important}
 .tgeek-ui-monitor .tgeek-box,.tgeek-ui-monitor .tgeek-inventory,.tgeek-ui-monitor .tgeek-nettop,.tgeek-ui-monitor .tgeek-card{border-radius:6px!important;box-shadow:none!important}
 .tgeek-ui-monitor .tgeek-nettop{border:0;padding:0;margin:0}
+
+/* Keep the rail independent of Bootstrap button appearance and text wrapping. */
+@media(min-width:901px){
+ body.tgeek-ready{--tg-rail:76px;--tg-subnav:190px;--tg-offset:266px}
+ body.tgeek-ready.tgeek-compact{--tg-offset:76px}
+ body.tgeek-ready>header>.tgeek-rail{box-sizing:border-box;padding:8px 5px;align-items:center}
+ body.tgeek-ready>header>.tgeek-rail>button{appearance:none;-webkit-appearance:none;display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:22px auto;justify-items:center;align-content:center;align-items:center;gap:4px;box-sizing:border-box;width:64px;min-width:0;max-width:100%;min-height:56px;height:auto;padding:6px 1px;border:0;box-shadow:none;word-break:normal;white-space:nowrap;font-weight:400;line-height:1.2}
+ body.tgeek-ready>header>.tgeek-rail>button>svg{display:block;width:21px;height:21px;min-width:21px;flex:none}
+ body.tgeek-ready>header>.tgeek-rail>button>.tgeek-rail-label{display:block;width:100%;max-width:100%;white-space:nowrap;word-break:keep-all;overflow-wrap:normal;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:11px;line-height:15px}
+ body.tgeek-ready>header #topmenu{box-sizing:border-box}
+ body.tgeek-ready>header #topmenu>li.tgeek-open>ul.dropdown-menu{display:block;visibility:visible;min-width:0}
+}
