@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Extract only allowlisted package files from digest-pinned release archives."""
-import sys, re, tarfile, shutil
+import sys, re, tarfile, shutil, subprocess, io
 from pathlib import Path, PurePosixPath
 def main():
     source, dest, app, ext, locale = sys.argv[1:]
@@ -25,4 +25,37 @@ def main():
     if not set(names).issubset(found):raise ValueError("Missing package(s): "+str(set(names)-set(found)))
     for pkg in allowed:
         if pkg in found:print(found[pkg])
-if __name__=="__main__":main()
+def kernel_check():
+    pm,kernel,directory=sys.argv[2:]
+    ext="apk" if pm=="apk" else "ipk"
+    files=list(Path(directory).glob("kmod-oaf*."+ext))
+    if len(files)!=1:raise ValueError("Missing or ambiguous OAF kernel module")
+    if pm=="apk":
+        metadata=subprocess.check_output(["apk","adbdump",str(files[0])],text=True)
+        required=re.findall(r"\bkernel\s*=\s*([^\s,\]'\"#]+)",metadata)
+        installed=subprocess.check_output(["apk","list","--installed","--manifest","kernel"],text=True).strip().split()[1:]
+    else:
+        raw=files[0].read_bytes()
+        if raw.startswith(b"!<arch>\n"):
+            offset=8
+            while offset+60<=len(raw):
+                header=raw[offset:offset+60]; length=int(header[48:58])
+                if header[:16].decode().strip().rstrip("/")=="control.tar.gz":
+                    data=raw[offset+60:offset+60+length];break
+                offset+=60+length+length%2
+            else:raise ValueError("No IPK control archive")
+        else:
+            with tarfile.open(files[0]) as outer:
+                member=next(m for m in outer if m.name.lstrip("./")=="control.tar.gz")
+                data=outer.extractfile(member).read()
+        with tarfile.open(fileobj=io.BytesIO(data)) as inner:
+            member=next(m for m in inner if m.name.lstrip("./")=="control")
+            metadata=inner.extractfile(member).read().decode()
+        required=re.findall(r"\bkernel\s*\(=\s*([^ )]+)\)",metadata)
+        installed=re.findall(r"^Version: (\S+)$",subprocess.check_output(["opkg","status","kernel"],text=True),re.M)
+    if len(required)!=1 or required!=installed or not required[0].startswith(kernel):
+        raise ValueError("OAF kernel ABI mismatch; no forced installation")
+    print("OAF kernel ABI verified: "+required[0])
+if __name__=="__main__":
+    if len(sys.argv)>1 and sys.argv[1]=="--kernel":kernel_check()
+    else:main()

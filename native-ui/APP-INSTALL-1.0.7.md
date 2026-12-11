@@ -11,3 +11,17 @@
 - [yuanyunxing-crypto/tgeek-nikki-device-routing](https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing)
 
 实际下载地址及固定摘要见 [assets.tsv](packages/luci-app-tgeek-ui/root/usr/share/tgeek-ui/assets.tsv)。未实机验证；不保证不同 ABI 的 OAF 可安装。
+
+## 固定版本下载与安装方法
+
+| 应用 | 对应下载 | 原版教程 / 安装行为 |
+|---|---|---|
+| Nikki 1.26.2 | [Release](https://github.com/nikkinikki-org/OpenWrt-nikki/releases/tag/v1.26.2) | [原版教程](https://github.com/nikkinikki-org/OpenWrt-nikki#install--update)；自动提取 mihomo-meta、nikki、luci-app-nikki，中文语言包按需 |
+| OAF | [25.12 v7.0.2](https://github.com/destan19/OpenAppFilter/releases/tag/v7.0.2) / [24.10 v6.1.7](https://github.com/destan19/OpenAppFilter/releases/tag/v6.1.7) | kmod-oaf、appfilter、luci-app-oaf；检查已安装 kernel 的完整 ABI |
+| TGEEK DDNS | [v0.3.2-1](https://github.com/yuanyunxing-crypto/tgeek-ddns-openwrt/releases/tag/v0.3.2-1) | [安装说明](https://github.com/yuanyunxing-crypto/tgeek-ddns-openwrt/blob/main/TGEEK-DDNS-0.3.2-r4-Install.md)；保留依赖 |
+| DiskMan | [v0.2.11-r3](https://github.com/yuanyunxing-crypto/luci-app-diskman/releases/tag/v0.2.11-r3) | [教程](https://github.com/yuanyunxing-crypto/luci-app-diskman#公钥是否必需)；目前只提供 25.12 x86_64 APK，24 不显示可安装 |
+| TGEEK Login | [V1.2.9](https://github.com/yuanyunxing-crypto/luci-app-tgeek-login/releases/tag/V1.2.9) | [原仓库](https://github.com/yuanyunxing-crypto/luci-app-tgeek-login)；不重置已有配置 |
+| WAN Guard | [v1.3.0](https://github.com/yuanyunxing-crypto/TGEEK-WAN-Guard-V1.2.1/releases/tag/v1.3.0) | [原仓库](https://github.com/yuanyunxing-crypto/TGEEK-WAN-Guard-V1.2.1)；按系统选 IPK/APK |
+| Nikki 设备分流 | [release 目录](https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing/tree/main/release) | [安装教程](https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing#安装)；Nikki 未安装时加入依赖，25 使用无签名 APK |
+
+在应用中心选中应用后确认安装，不再需要手工解包或导入各应用公钥。官方软件源单独通过原生软件包管理器安装；第三方 APK 的本次事务使用 --allow-untrusted（其依赖解析也在该事务中），仍要求所有本地发布文件的固定 SHA256 一致。不能将签名例外视为等价的发布者认证。不会改写系统软件源、网络配置或禁用全局签名检查。OAF ABI 不一致则拒绝安装。安装脚本可能启动服务，测试机先行。

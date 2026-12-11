@@ -7,6 +7,15 @@
 const menuTree=()=>ui.menu.load();
 const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/mosdns/i,mosdns:/mosdns/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,terminal:/ttyd/i,diskman:/diskman/i};
 function links(tree){const out=[];function walk(node,path){if(!node||typeof node!=='object')return;if(path.length>=3&&path[0]==='admin'&&node.action&&['view','template','form','cbi'].includes(node.action.type))out.push({path:path.join('/'),title:node.title||path[path.length-1]});Object.entries(node.children||{}).forEach(([k,v])=>walk(v,path.concat(k)))}walk(tree,[]);return out}
+const sourceDocs={
+ nikki:'https://github.com/nikkinikki-org/OpenWrt-nikki#install--update',
+ 'device-routing':'https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing#安装',
+ oaf:'https://github.com/destan19/OpenAppFilter/releases',
+ ddns:'https://github.com/yuanyunxing-crypto/tgeek-ddns-openwrt/blob/main/TGEEK-DDNS-0.3.2-r4-Install.md',
+ diskman:'https://github.com/yuanyunxing-crypto/luci-app-diskman#公钥是否必需',
+ login:'https://github.com/yuanyunxing-crypto/luci-app-tgeek-login/releases/tag/V1.2.9',
+ 'wan-guard':'https://github.com/yuanyunxing-crypto/TGEEK-WAN-Guard-V1.2.1/releases/tag/v1.3.0'
+};
 const cmd='/usr/libexec/tgeek-ui-apps';
 const zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh');
 const tr=(a,b)=>zh?a:b;
@@ -35,6 +44,12 @@ return view.extend({
   const writable=L.hasViewPermission(),checked=new Set(),controls=[];
   const search=E('input',{type:'search',placeholder:tr('搜索应用','Search applications'),'aria-label':tr('搜索应用','Search applications')});
   const openApp=a=>{const pattern=aliases[a.id];return pattern&&(data.links||[]).find(m=>pattern.test(m.path)&&!(a.id==='nikki'&&aliases['device-routing'].test(m.path)))};
+  function actions(a){
+   const target=openApp(a),href=sourceDocs[a.id],items=[];
+   if(target&&a.state==='installed')items.push(E('a',{class:'btn tgeek-app-open',href:L.url(...target.path.split('/'))},tr('打开','Open')));
+   if(href)items.push(E('a',{class:'tgeek-app-guide',href,target:'_blank',rel:'noopener noreferrer'},tr('教程','Guide')));
+   return items.length?items:[E('span',{},'—')];
+  }
   let busy=false,timer=null,disposed=false;
   const statusNode=E('p',{'role':'status','aria-live':'polite'},'');
   const log=E('pre',{'style':'max-height:22em;overflow:auto;white-space:pre-wrap','hidden':true},'');
@@ -43,7 +58,7 @@ return view.extend({
   const count=E('span',{},'');
   const install=E('button',{type:'button','class':'btn cbi-button-action'},tr('安装所选 / 下载暂存','Install / stage selected'));
   const refresh=E('button',{type:'button','class':'btn'},tr('刷新状态','Refresh status'));
-  function eligible(a){return writable&&(a.state==='ready'||(a.id==='device-routing'&&a.state==='requires'&&(checked.has('nikki')||data.apps.some(x=>x.id==='nikki'&&x.state==='installed'))))}
+  function eligible(a){return writable&&(a.state==='ready'||(a.id==='device-routing'&&a.state==='requires'&&data.apps.some(x=>x.id==='nikki'&&(x.state==='ready'||x.state==='installed'))))}
   function sync(){
    const enabled=controls.filter(c=>eligible(c.app)&&c.app.mode!=='stage');
    controls.forEach(c=>{c.box.disabled=busy||!eligible(c.app);c.box.checked=checked.has(c.app.id)&&eligible(c.app);if(!eligible(c.app))checked.delete(c.app.id)});
@@ -52,8 +67,8 @@ return view.extend({
    count.textContent=tr('已选 ','Selected: ')+checked.size;
   }
   function updateApps(){
-   return Promise.all([call(['status']).then(parse),menuTree().catch(()=>({}))]).then(([d,m])=>{data.links=links(m);
-    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):tr('直接安装','Direct install');const target=openApp(a);c.action.replaceChildren(target?E('a',{'class':'btn tgeek-app-open','href':L.url(...target.path.split('/'))},tr('打开','Open')):E('span',{},'—'))}});
+   return Promise.all([call(['status']).then(parse),menuTree().catch(()=>({}))]).then(([d,m])=>{data.links=links(m);data.apps=d.apps;
+    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):tr('直接安装','Direct install');c.action.replaceChildren(...actions(a))}});
     sync()
    }).catch(e=>{statusNode.textContent=e.message});
   }
@@ -98,9 +113,9 @@ return view.extend({
     const state=E('span',{},states[app.state]||app.state);
     const version=E('span',{},app.version||'—');
     const mode=E('span',{},app.mode==='stage'?tr('仅暂存','Stage only'):app.mode==='official'?tr('官方源','Official feed'):tr('直接安装','Direct install'));
-    const target=openApp(app);const action=target?E('a',{'class':'btn tgeek-app-open','href':L.url(...target.path.split('/'))},tr('打开','Open')):E('span',{},'—');
+    const action=actions(app);
     const actionCell=E('div',{'class':'td'},action);const control={app,box,state,version,mode,action:actionCell};controls.push(control);
-    box.addEventListener('change',()=>{if(box.checked)checked.add(id);else checked.delete(id);sync()});
+    box.addEventListener('change',()=>{if(box.checked){checked.add(id);if(id==='device-routing'&&app.state==='requires')checked.add('nikki')}else{checked.delete(id);if(id==='nikki'&&controls.some(c=>c.app.id==='device-routing'&&c.app.state==='requires'))checked.delete('device-routing')}sync()});
     control.row=E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td'},mode),E('div',{'class':'td'},state),E('div',{'class':'td','style':'overflow-wrap:anywhere'},version),actionCell]);return control.row;
    }).filter(Boolean);
    return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table tgeek-app-table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本','Installed version'),tr('管理','Manage')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
@@ -112,7 +127,7 @@ return view.extend({
   ]);
   window.addEventListener('pagehide',()=>{disposed=true;if(timer!==null)clearTimeout(timer)},{once:true});
   sync();refreshJob();
-  return E('div',{class:'tgeek-app-center'},[E('style',{},".tgeek-app-center .tgeek-app-table{display:block;width:100%;overflow-x:auto}\n.tgeek-app-center .tgeek-app-table>.tr{display:grid;grid-template-columns:36px minmax(150px,23fr) minmax(94px,13fr) minmax(112px,14fr) minmax(200px,40fr) minmax(76px,10fr);min-width:760px;align-items:center}\n.tgeek-app-center .tgeek-app-table>.tr>.td,.tgeek-app-center .tgeek-app-table>.tr>.th{display:block;box-sizing:border-box;min-width:0;width:auto!important;overflow-wrap:anywhere;padding:9px 8px;text-align:left}\n.tgeek-app-center .tgeek-app-table>.tr>div:last-child{text-align:left}\n.tgeek-app-center .tgeek-app-table>.tr>div:first-child{padding-left:8px}\n.tgeek-app-center .tgeek-app-table>.tr.table-titles{background:var(--background-color-medium,#f5f7fa)}\n"),E('h2',{},tr('应用中心','Applications')),E('p',{},['OpenWrt'].concat(data.device).join(' · ')),E('p',{},tr('硬件监控和拓扑已内嵌。安装路径保持原版，第三方安装文件只存放于 /tmp/tgeek-apps。','Native installation paths; third-party downloads are temporary under /tmp/tgeek-apps.')),top].concat(sections,[statusNode,log]));
+  return E('div',{class:'tgeek-app-center'},[E('style',{},".tgeek-app-center .tgeek-app-scroll{overflow-x:auto;max-width:100%}.tgeek-app-center .tgeek-app-scroll>.cbi-section{min-width:800px}.tgeek-app-center .tgeek-app-table{display:block;width:100%;overflow:visible}\n.tgeek-app-center .tgeek-app-table>.tr{display:grid;grid-template-columns:36px minmax(150px,23fr) minmax(94px,13fr) minmax(112px,14fr) minmax(200px,40fr) minmax(112px,10fr);min-width:800px;align-items:center}\n.tgeek-app-center .tgeek-app-table>.tr>.td,.tgeek-app-center .tgeek-app-table>.tr>.th{display:block;box-sizing:border-box;min-width:0;width:auto!important;overflow-wrap:anywhere;padding:9px 8px;text-align:left}\n.tgeek-app-center .tgeek-app-table>.tr>div:last-child{text-align:left}.tgeek-app-center .tgeek-app-guide{display:inline-block;margin:0 0 0 6px;white-space:nowrap;font-size:12px}\n.tgeek-app-center .tgeek-app-table>.tr>div:first-child{padding-left:8px}\n.tgeek-app-center .tgeek-app-table>.tr.table-titles{background:var(--background-color-medium,#f5f7fa)}\n"),E('h2',{},tr('应用中心','Applications')),E('p',{},['OpenWrt'].concat(data.device).join(' · ')),E('p',{},tr('硬件监控和拓扑已内嵌。安装路径保持原版，第三方安装文件只存放于 /tmp/tgeek-apps。','Native installation paths; third-party downloads are temporary under /tmp/tgeek-apps.')),top,E('div',{class:'tgeek-app-scroll'},sections),statusNode,log]);
  },
  handleSave:null,handleSaveApply:null,handleReset:null
 });

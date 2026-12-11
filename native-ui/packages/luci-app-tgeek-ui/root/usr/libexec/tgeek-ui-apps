@@ -192,6 +192,11 @@ worker() {
    elif [ "$kind" != stage ]; then return 1
    fi
   done <"$dir/assets.tsv"
+  if [ "$id" = oaf ]; then
+   # Native dependency metadata must match the currently installed kernel ABI.
+   # Do not allow the solver to upgrade the kernel to satisfy this package.
+   python3 /usr/libexec/tgeek-ui-unpack.py --kernel "$pm" "$kernel" "$dir" || return 1
+  fi
   if [ "$mode" != stage ]; then printf '%s\n' "$dir" >>"$job/package.dirs"; else echo "Verified, staged only (no script executed): $dir"; fi
  done
  if [ -s "$job/thirdparty.args" ] || [ -s "$job/official.args" ]; then
@@ -248,6 +253,14 @@ start() {
  locale=$1; shift
  case "$locale" in zh-cn|no-i18n) ;; *) fail "Invalid language option";; esac
  device; load_installed
+ # Automatically include the explicitly approved prerequisite if it is missing.
+ case " $* " in
+  *" device-routing "*)
+   if [ -z "$(version luci-app-nikki)" ]; then
+    case " $* " in *" nikki "*) ;; *) set -- nikki "$@";; esac
+   fi
+   ;;
+ esac
  selection_ids="$*"
  seen=" "
  for selected in "$@"; do
