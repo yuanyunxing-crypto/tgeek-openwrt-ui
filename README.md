@@ -1,17 +1,20 @@
-# TGEEK UI V1.0.0 Preview
+# TGEEK UI V1.0.2 Preview
 
-独立原生 OpenWrt LuCI 极简主题及应用中心。当前唯一维护版本为 V1.0.0 Preview，旧 COMPLETE 方案不再使用。
+当前开发测试版：V1.0.2。原生 LuCI 极简主题与一体化监控、应用中心；内嵌 TGEEK Panel r50，不再需要单独安装监控面板。
 
-## 下载与安装
-- [OpenWrt 24.10 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48716458470/artifacts/16488307003)
-- [OpenWrt 25.12 APK（含公钥）](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48716458470/artifacts/16488438709)
-- [完整安装文档](TGEEK-UI-1.0.0-Install.md)
-- [成功构建记录](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48716458470)
+## 安装与下载
 
-私有仓库需登录下载。两个系统的安装包已构建成功；实机测试尚未完成。下载文件放在 /tmp，保持原生安装路径及软件包管理机制。
+- **[V1.0.2 在线安装及迁移说明](TGEEK-UI-1.0.2-Install.md)**
+- [OpenWrt 25 APK 已验证构建产物](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48723277386/artifacts/16492070643)
+- [OpenWrt 24 IPK 已验证构建产物](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48723277386/artifacts/16490668621)
+- [成功构建日志](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48723277386)
 
-## 源码
-- [独立主题与应用中心](native-ui/)
-- [开发规范](design/TGEEK-UI-V1.0-SPEC.md)
+## 功能
+- 系统 → 硬件监控：CPU、内存、温度、磁盘及 PVE。
+- 网络 → 网络拓扑、终端设备、物理端口、网络流量。
+- 系统 → 应用中心：保留原生软件包管理和配套应用。部分第三方应用仅暂存，直接安装尚待完善。
+- 原生 LuCI 配置功能保留，不覆盖原生系统文件。
 
-不绑定 TGEEK Panel，不覆盖原生 LuCI，不新增常驻采集。第三方高风险安装脚本仅校验暂存。以安装文档为准。
+已安装独立 Panel 的设备须先按文档备份和迁移，不能强制覆盖。构建已通过，实机兼容性仍待验证。
+
+[源码](native-ui/) · [设计规范](design/TGEEK-UI-V1.0-SPEC.md) · [整合说明](native-ui/INTEGRATION.md)

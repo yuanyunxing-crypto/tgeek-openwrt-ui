@@ -1,0 +1,51 @@
+name: Publish verified TGEEK UI 1.0.2 Preview
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-preview-1.0.2.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: tgeek-publish-preview-1.0.2
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Retrieve previously validated exact artifacts
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipk" "$RUNNER_TEMP/apk"
+          gh run download 48723277386 --repo "$GITHUB_REPOSITORY" --name TGEEK-UI-1.0.2-OpenWrt-24-IPK --dir "$RUNNER_TEMP/ipk"
+          gh run download 48723277386 --repo "$GITHUB_REPOSITORY" --name TGEEK-UI-1.0.2-OpenWrt-25-APK --dir "$RUNNER_TEMP/apk"
+          cd "$RUNNER_TEMP/ipk"
+          printf '%s\n' '632f8065607e5e4898590d4245f4da8c1b8079182ccba6e9a2e888fdb88cc00b  luci-theme-tgeek_1.0.2-1_all.ipk' 'ac991e54d3036b3982b7c4097a3df3de12a8e3da2a41f7036502573ffbfbcf97  luci-app-tgeek-ui_1.0.2-1_all.ipk' | sha256sum -c -
+          cd "$RUNNER_TEMP/apk"
+          printf '%s\n' 'f5f5b9982b7872bff78bb13b2725d5cfeb0c48264038d09bb2f0e3c9770db6ee  luci-theme-tgeek-1.0.2-r1.apk' 'b07780b150d11482f5155ef145330ef051f53097471819f92657682d9214d696  luci-app-tgeek-ui-1.0.2-r1.apk' '15667cec020abe44198f7296e2b1c2b18e9f756a17f1d5e94e2edf61c7191c32  tgeek-ui-preview.pem' | sha256sum -c -
+      - name: Publish fixed package directory to main
+        run: |
+          mkdir -p release/v1.0.2/ipk release/v1.0.2/apk
+          cp "$RUNNER_TEMP/ipk/"*.ipk "$RUNNER_TEMP/ipk/SHA256SUMS" release/v1.0.2/ipk/
+          cp "$RUNNER_TEMP/apk/"*.apk "$RUNNER_TEMP/apk/SHA256SUMS" "$RUNNER_TEMP/apk/tgeek-ui-preview.pem" release/v1.0.2/apk/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add release/v1.0.2
+          if ! git diff --cached --quiet; then
+            git commit -m 'release: publish verified TGEEK UI 1.0.2 IPK and signed APK'
+            git push origin HEAD:main
+          fi
+      - name: Publish GitHub prerelease
+        run: |
+          tag=v1.0.2-preview
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target 52131d5ebc960c649ee2c1cab4a4b75e93defe2b --prerelease --title "TGEEK UI V1.0.2 Preview" --notes "Embedded Panel r50, native System and Network menu integration. Both package formats built and verified; router testing pending. Third-party script bundles still require further integration."
+          fi
+          cp release/v1.0.2/ipk/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-IPK"
+          cp release/v1.0.2/apk/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-APK"
+          gh release upload "$tag" release/v1.0.2/ipk/*.ipk release/v1.0.2/apk/*.apk release/v1.0.2/apk/tgeek-ui-preview.pem "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.0.2-Install.md --clobber
