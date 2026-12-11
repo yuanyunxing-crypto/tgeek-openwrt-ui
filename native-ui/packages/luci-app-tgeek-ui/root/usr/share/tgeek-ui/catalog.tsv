@@ -1,15 +1,16 @@
 login|package|luci-app-tgeek-login|-|-|TGEEK Login
-nikki|stage|luci-app-nikki|-|-|Nikki
+nikki|bundle|mihomo-meta nikki luci-app-nikki|-|-|Nikki
 device-routing|package|luci-app-tgeek-nikki|-|luci-app-nikki|Nikki Device Routing
-mosdns-base|stage|mosdns luci-app-mosdns|-|-|MosDNS (base)
+mosdns-base|bundle|mosdns geo2txt v2ray-geoip v2ray-geosite luci-app-mosdns|-|-|MosDNS (base)
 mosdns|stage|-|-|-|TGEEK MosDNS
 ddns|package|luci-app-tgeekddns|-|-|TGEEK DDNS
 firewall-fix|stage|-|-|-|Firewall Fix
 wan-guard|package|tgeek-wan-guard luci-app-tgeek-wan-guard|-|-|WAN Guard
-oaf|stage|kmod-oaf appfilter luci-app-oaf|-|-|OAF
+oaf|bundle|kmod-oaf appfilter luci-app-oaf|-|-|OAF
 docker|official|docker dockerd luci-app-dockerman|luci-i18n-dockerman-zh-cn|-|Docker
 aria2|official|luci-app-aria2|luci-i18n-aria2-zh-cn|-|Aria2
 samba|official|luci-app-samba4|luci-i18n-samba4-zh-cn|-|Samba 4
 transmission|official|luci-app-transmission transmission-web|luci-i18n-transmission-zh-cn|-|Transmission
 sqm|official|luci-app-sqm|luci-i18n-sqm-zh-cn|-|SQM
 terminal|official|luci-app-ttyd|luci-i18n-ttyd-zh-cn|-|Terminal TTYD
+diskman|package|luci-app-diskman|-|-|DiskMan

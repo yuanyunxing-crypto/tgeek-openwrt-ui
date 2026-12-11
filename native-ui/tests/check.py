@@ -27,7 +27,7 @@ class StaticChecks(unittest.TestCase):
     def test_manifest(self):
         directory = APP / "root/usr/share/tgeek-ui"
         catalog = [line.split("|") for line in (directory / "catalog.tsv").read_text().splitlines()]
-        self.assertEqual(len(catalog), 15)
+        self.assertEqual(len(catalog), 16)
         self.assertEqual(len({row[0] for row in catalog}), len(catalog))
         self.assertTrue(all(len(row) == 6 for row in catalog))
         ids = {row[0] for row in catalog}
@@ -38,7 +38,7 @@ class StaticChecks(unittest.TestCase):
             app, branch, release, arch, target, kernel, mode, name, url, digest = row
             self.assertIn(app, ids)
             self.assertIn(branch, ("24.10", "25.12"))
-            self.assertIn(mode, ("package", "stage", "key"))
+            self.assertIn(mode, ("package", "stage", "key", "bundle"))
             if mode == "key":
                 self.assertEqual(branch, "25.12")
                 self.assertEqual(digest, "74a0f487ddc9d387a2ef4c6ab211ecdd6efb23d5fd3537115f15fdf2bb249a37")
@@ -49,7 +49,7 @@ class StaticChecks(unittest.TestCase):
                 self.assertTrue(name.endswith(".ipk" if branch == "24.10" else ".apk"))
             if app == "oaf":
                 self.assertNotIn("*", (release, target, kernel))
-                self.assertEqual(mode, "stage")
+                self.assertIn(mode, ("bundle", "package"))
 
     def test_native_boundary(self):
         self.assertFalse(any(PKGS.rglob("luci.js")))
@@ -59,7 +59,8 @@ class StaticChecks(unittest.TestCase):
         script = (APP / "root/usr/libexec/tgeek-ui-apps").read_text()
         self.assertIn("BASE=/tmp/tgeek-apps", script)
         self.assertIn("NATIVE=/usr/libexec/package-manager-call", script)
-        self.assertNotIn("--allow-untrusted", script)
+        self.assertEqual(script.count("apk add --allow-untrusted"), 2)
+        self.assertNotIn("--force-depends", script)
         self.assertNotIn("--force-depends", script)
         self.assertNotIn("eval ", script)
         self.assertNotIn("uci set", script)

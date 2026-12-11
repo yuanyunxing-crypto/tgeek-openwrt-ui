@@ -5,17 +5,17 @@
 
 // Discover permitted native menu links; never invent plugin routes.
 const menuTree=()=>ui.menu.load();
-const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/mosdns/i,mosdns:/mosdns/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,terminal:/ttyd/i};
+const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/mosdns/i,mosdns:/mosdns/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,terminal:/ttyd/i,diskman:/diskman/i};
 function links(tree){const out=[];function walk(node,path){if(!node||typeof node!=='object')return;if(path.length>=3&&path[0]==='admin'&&node.action&&['view','template','form','cbi'].includes(node.action.type))out.push({path:path.join('/'),title:node.title||path[path.length-1]});Object.entries(node.children||{}).forEach(([k,v])=>walk(v,path.concat(k)))}walk(tree,[]);return out}
 const cmd='/usr/libexec/tgeek-ui-apps';
 const zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh');
 const tr=(a,b)=>zh?a:b;
-const names={'device-routing':tr('Nikki 设备分流','Nikki Device Routing'),'mosdns-base':tr('MosDNS 基础版','MosDNS (base)'),terminal:tr('终端 TTYD','Terminal TTYD')};
+const names={diskman:tr('磁盘管理 DiskMan','DiskMan'),'device-routing':tr('Nikki 设备分流','Nikki Device Routing'),'mosdns-base':tr('MosDNS 基础版','MosDNS (base)'),terminal:tr('终端 TTYD','Terminal TTYD')};
 const groups=[
  [tr('TGEEK 套件','TGEEK Suite'),['login','ddns']],
  [tr('网络与安全','Network & Security'),['nikki','device-routing','mosdns-base','mosdns','firewall-fix','wan-guard','oaf','sqm']],
  [tr('存储与下载','Storage & Downloads'),['samba','aria2','transmission']],
- [tr('系统工具','System Tools'),['docker','terminal']]
+ [tr('系统工具','System Tools'),['docker','diskman','terminal']]
 ];
 const states={ready:tr('可选','Available'),installed:tr('已安装','Installed'),unsupported:tr('不兼容','Unsupported'),partial:tr('部分已安装，请用原生软件包管理','Partial: use native manager'),requires:tr('缺少前置应用','Prerequisite missing')};
 function call(args){return fs.exec_direct(cmd,args,'text',false,true)}
@@ -43,7 +43,7 @@ return view.extend({
   const count=E('span',{},'');
   const install=E('button',{type:'button','class':'btn cbi-button-action'},tr('安装所选 / 下载暂存','Install / stage selected'));
   const refresh=E('button',{type:'button','class':'btn'},tr('刷新状态','Refresh status'));
-  function eligible(a){return writable&&a.state==='ready'}
+  function eligible(a){return writable&&(a.state==='ready'||(a.id==='device-routing'&&a.state==='requires'&&(checked.has('nikki')||data.apps.some(x=>x.id==='nikki'&&x.state==='installed'))))}
   function sync(){
    const enabled=controls.filter(c=>eligible(c.app)&&c.app.mode!=='stage');
    controls.forEach(c=>{c.box.disabled=busy||!eligible(c.app);c.box.checked=checked.has(c.app.id)&&eligible(c.app);if(!eligible(c.app))checked.delete(c.app.id)});
@@ -53,7 +53,7 @@ return view.extend({
   }
   function updateApps(){
    return Promise.all([call(['status']).then(parse),menuTree().catch(()=>({}))]).then(([d,m])=>{data.links=links(m);
-    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):tr('校验安装','Verified package');const target=openApp(a);c.action.replaceChildren(target?E('a',{'class':'btn tgeek-app-open','href':L.url(...target.path.split('/'))},tr('打开','Open')):E('span',{},'—'))}});
+    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):tr('直接安装','Direct install');const target=openApp(a);c.action.replaceChildren(target?E('a',{'class':'btn tgeek-app-open','href':L.url(...target.path.split('/'))},tr('打开','Open')):E('span',{},'—'))}});
     sync()
    }).catch(e=>{statusNode.textContent=e.message});
   }
@@ -77,7 +77,7 @@ return view.extend({
    if(busy||!writable||!checked.size)return;
    const selection=controls.filter(c=>checked.has(c.app.id)&&eligible(c.app)).map(c=>c.app);
    ui.showModal(tr('确认安装任务','Confirm application task'),[
-    E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁和未验证组合包仅校验暂存，不自动执行。APK 必须通过签名验证。','Uses native package management and /tmp. Package hooks may start services. Network patches and unverified bundles are staged, not executed. APK signatures must verify.')),
+    E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁和未验证组合包仅校验暂存，不自动执行。第三方 APK 默认单次免签名安装，仍校验固定 SHA256；官方源保持原生验证。','Uses native package management and /tmp. Package hooks may start services. Network patches and unverified bundles are staged, not executed. Third-party APKs use a per-command signature exception after pinned SHA256 verification; official feeds retain native verification.')),
     E('ul',{},selection.map(a=>E('li',{},a.label+(a.mode==='stage'?tr(' · 仅暂存',' · Stage only'):tr(' · 安装',' · Install'))))),
     E('div',{'class':'right'},[
      E('button',{type:'button','class':'btn','click':ui.hideModal},tr('取消','Cancel')),' ',
@@ -97,13 +97,13 @@ return view.extend({
     const box=E('input',{type:'checkbox','aria-label':app.label});
     const state=E('span',{},states[app.state]||app.state);
     const version=E('span',{},app.version||'—');
-    const mode=E('span',{},app.mode==='stage'?tr('仅暂存','Stage only'):app.mode==='official'?tr('官方源','Official feed'):tr('校验安装','Verified package'));
+    const mode=E('span',{},app.mode==='stage'?tr('仅暂存','Stage only'):app.mode==='official'?tr('官方源','Official feed'):tr('直接安装','Direct install'));
     const target=openApp(app);const action=target?E('a',{'class':'btn tgeek-app-open','href':L.url(...target.path.split('/'))},tr('打开','Open')):E('span',{},'—');
     const actionCell=E('div',{'class':'td'},action);const control={app,box,state,version,mode,action:actionCell};controls.push(control);
     box.addEventListener('change',()=>{if(box.checked)checked.add(id);else checked.delete(id);sync()});
     control.row=E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td'},mode),E('div',{'class':'td'},state),E('div',{'class':'td','style':'overflow-wrap:anywhere'},version),actionCell]);return control.row;
    }).filter(Boolean);
-   return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本','Installed version'),tr('管理','Manage')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
+   return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table tgeek-app-table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本','Installed version'),tr('管理','Manage')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
   });
   search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();controls.forEach(c=>{c.row.style.display=(c.app.label+' '+c.app.id).toLowerCase().includes(q)?'':'none'})});
   const top=E('div',{'class':'tgeek-app-controls','style':'display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0'},[search,
@@ -112,7 +112,7 @@ return view.extend({
   ]);
   window.addEventListener('pagehide',()=>{disposed=true;if(timer!==null)clearTimeout(timer)},{once:true});
   sync();refreshJob();
-  return E('div',{},[E('h2',{},tr('应用中心','Applications')),E('p',{},['OpenWrt'].concat(data.device).join(' · ')),E('p',{},tr('硬件监控和拓扑已内嵌。安装路径保持原版，第三方安装文件只存放于 /tmp/tgeek-apps。','Native installation paths; third-party downloads are temporary under /tmp/tgeek-apps.')),top].concat(sections,[statusNode,log]));
+  return E('div',{class:'tgeek-app-center'},[E('style',{},".tgeek-app-center .tgeek-app-table{display:block;width:100%;overflow-x:auto}\n.tgeek-app-center .tgeek-app-table>.tr{display:grid;grid-template-columns:36px minmax(150px,23fr) minmax(94px,13fr) minmax(112px,14fr) minmax(200px,40fr) minmax(76px,10fr);min-width:760px;align-items:center}\n.tgeek-app-center .tgeek-app-table>.tr>.td,.tgeek-app-center .tgeek-app-table>.tr>.th{display:block;box-sizing:border-box;min-width:0;width:auto!important;overflow-wrap:anywhere;padding:9px 8px;text-align:left}\n.tgeek-app-center .tgeek-app-table>.tr>div:last-child{text-align:left}\n.tgeek-app-center .tgeek-app-table>.tr>div:first-child{padding-left:8px}\n.tgeek-app-center .tgeek-app-table>.tr.table-titles{background:var(--background-color-medium,#f5f7fa)}\n"),E('h2',{},tr('应用中心','Applications')),E('p',{},['OpenWrt'].concat(data.device).join(' · ')),E('p',{},tr('硬件监控和拓扑已内嵌。安装路径保持原版，第三方安装文件只存放于 /tmp/tgeek-apps。','Native installation paths; third-party downloads are temporary under /tmp/tgeek-apps.')),top].concat(sections,[statusNode,log]));
  },
  handleSave:null,handleSaveApply:null,handleReset:null
 });

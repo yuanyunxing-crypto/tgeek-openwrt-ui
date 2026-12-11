@@ -60,9 +60,13 @@ classify() {
  if [ "$mode" != official ]; then
   matches=$(matching "$id")
   if [ -z "$matches" ]; then state=unsupported; return; fi
-  if printf '%s\n' "$matches" | grep -q '|stage|'; then mode=stage; else mode=package; fi
-  if [ "$mode" = package ] && [ "$present" -gt 0 ]; then state=partial; return; fi
-  if [ "$mode" = package ] && [ "$requires" != - ] && [ -z "$(version "$requires")" ]; then state=requires; return; fi
+  if printf '%s\n' "$matches" | grep -q '|stage|'; then mode=stage; elif printf '%s\n' "$matches" | grep -q '|bundle|'; then mode=bundle; else mode=package; fi
+  if [ "$mode" != stage ] && [ "$present" -gt 0 ]; then state=partial; return; fi
+  if [ "$mode" != stage ] && [ "$requires" != - ] && [ -z "$(version "$requires")" ]; then
+   # A selected Nikki bundle can satisfy the device-routing prerequisite.
+   case " ${selection_ids:-} " in *" nikki "*) [ "$id" = device-routing ] || state=requires;; *) state=requires;; esac
+   [ "$state" = ready ] || return
+  fi
  fi
 }
 status() {
@@ -161,7 +165,8 @@ worker() {
  : >"$job/official.args" || return 1
  : >"$job/i18n.args" || return 1
  : >"$job/package.dirs" || return 1
- : >"$job/keys.args" || return 1
+ selection_ids="$*"
+ : >"$job/thirdparty.args" || return 1
  for selected in "$@"; do
   classify "$(getrow "$selected")"
   [ "$state" = ready ] || { echo "Cannot process $id: $state"; return 1; }
@@ -178,20 +183,18 @@ worker() {
   [ -s "$dir/assets.tsv" ] || return 1
   while IFS='|' read -r ai ab ar aa at ak kind fname url sha; do
    fetch_asset "$fname" "$url" "$sha" "$dir" || return 1
-   if [ "$kind" = key ]; then
-    [ "$pm" = apk ] && [ "$sha" = "74a0f487ddc9d387a2ef4c6ab211ecdd6efb23d5fd3537115f15fdf2bb249a37" ] || return 1
-    printf '%s\n' "$dir/$fname" >>"$job/keys.args"
-    continue
-   fi
-   if [ "$mode" = package ]; then
-    [ "$kind" = package ] || return 1
+   if [ "$kind" = bundle ]; then
+    python3 /usr/libexec/tgeek-ui-unpack.py "$dir/$fname" "$dir" "$id" "$ext" "$locale" >>"$job/thirdparty.args" || return 1
+   elif [ "$kind" = package ]; then
     case "$fname" in *."$ext") ;; *) echo "Wrong package format"; return 1;; esac
-    printf '%s\n' "$dir/$fname" >>"$job/install.args"
+    case "$fname" in luci-i18n-*) [ "$locale" = zh-cn ] || continue;; esac
+    printf '%s\n' "$dir/$fname" >>"$job/thirdparty.args"
+   elif [ "$kind" != stage ]; then return 1
    fi
   done <"$dir/assets.tsv"
-  if [ "$mode" = package ]; then printf '%s\n' "$dir" >>"$job/package.dirs"; else echo "Verified, staged only (no script executed): $dir"; fi
+  if [ "$mode" != stage ]; then printf '%s\n' "$dir" >>"$job/package.dirs"; else echo "Verified, staged only (no script executed): $dir"; fi
  done
- if [ -s "$job/install.args" ] || [ -s "$job/official.args" ]; then
+ if [ -s "$job/thirdparty.args" ] || [ -s "$job/official.args" ]; then
   echo "Refresh native package indexes"
   native update || { echo "Package index update failed"; return 1; }
   while IFS= read -r pkg; do
@@ -210,50 +213,42 @@ worker() {
   overlay_space || return 1
   set --
   while IFS= read -r arg; do set -- "$@" "$arg"; done <"$job/install.args"
-  [ "$#" -gt 0 ] || return 1
   space || return 1
-  if [ "$pm" = apk ]; then
-   # All publisher keys are digest-pinned. Verify each candidate using a
-   # temporary keyring before changing the device trust store.
-   mkdir "$job/trusted-keys" || return 1
-   for key in /etc/apk/keys/*; do
-    [ -f "$key" ] || continue
-    cp "$key" "$job/trusted-keys/" || return 1
-   done
-   while IFS= read -r key; do
-    [ -f "$key" ] || return 1
-    cp "$key" "$job/trusted-keys/tgeek-app-publisher.pem" || return 1
-   done <"$job/keys.args"
-   for candidate in "$@"; do
-    case "$candidate" in /*.apk) apk --keys-dir "$job/trusted-keys" verify "$candidate" || { echo "APK trust verification failed: $candidate. Import only a verified publisher public key; no bypass."; return 1; };; esac
-   done
-   apk --keys-dir "$job/trusted-keys" add --simulate "$@" || { echo "Native APK dependency/trust preflight failed"; return 1; }
-  else
-   opkg --noaction install "$@" || { echo "Native IPK dependency preflight failed"; return 1; }
+  # Keep official-only jobs on the native signed package-manager path.
+  if [ "$#" -gt 0 ]; then
+   if [ "$pm" = apk ]; then apk add --simulate "$@" || return 1
+   else opkg --noaction install "$@" || return 1; fi
+   native install "$@" || return 1
   fi
-  if [ "$pm" = apk ] && [ -s "$job/keys.args" ]; then
-   mkdir -p /etc/apk/keys || return 1
-   cp "$job/trusted-keys/tgeek-app-publisher.pem" /etc/apk/keys/tgeek-app-publisher.pem || return 1
-   chmod 644 /etc/apk/keys/tgeek-app-publisher.pem || return 1
+  set --
+  while IFS= read -r arg; do set -- "$@" "$arg"; done <"$job/thirdparty.args"
+  if [ "$#" -gt 0 ]; then
+   # Scoped exception requested by administrator: only pinned local assets,
+   # never a persistent change to repositories or signature configuration.
+   if [ "$pm" = apk ]; then
+    apk add --allow-untrusted --simulate "$@" || { echo "APK dependency/kernel ABI preflight failed"; return 1; }
+    apk add --allow-untrusted "$@" || { echo "Third-party APK installation failed"; return 1; }
+   else
+    opkg --noaction install "$@" || { echo "IPK dependency/kernel ABI preflight failed"; return 1; }
+    opkg install "$@" || return 1
+   fi
   fi
-  echo "Install using native LuCI package manager"
-  native install "$@" || { echo "Install failed; some packages may already have been changed"; return 1; }
   # Only remove successful, task-owned direct package downloads.
   while IFS= read -r dir; do
    case "$dir" in "$job/"*) rm -rf "$dir";; esac
   done <"$job/package.dirs"
  fi
- rm -f "$job/install.args" "$job/official.args" "$job/i18n.args" "$job/package.dirs" "$job/keys.args"
- [ ! -d "$job/trusted-keys" ] || rm -rf "$job/trusted-keys"
+ rm -f "$job/install.args" "$job/official.args" "$job/i18n.args" "$job/package.dirs" "$job/thirdparty.args"
  echo "Finished. Staged assets, if any, remain under $job until reboot or manual removal."
  return 0
 }
 start() {
  [ "$(id -u)" = 0 ] || fail "Administrator required"
- [ "$#" -ge 2 ] && [ "$#" -le 17 ] || fail "Invalid selection"
+ [ "$#" -ge 2 ] && [ "$#" -le 18 ] || fail "Invalid selection"
  locale=$1; shift
  case "$locale" in zh-cn|no-i18n) ;; *) fail "Invalid language option";; esac
  device; load_installed
+ selection_ids="$*"
  seen=" "
  for selected in "$@"; do
   case "$selected" in ''|*[!a-z0-9-]*) fail "Invalid app id";; esac
