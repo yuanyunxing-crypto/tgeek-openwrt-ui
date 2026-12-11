@@ -1,0 +1,5 @@
+{# TGEEK UI: use the installed native Bootstrap template. #}
+{% include('themes/bootstrap/header') %}
+{% if (!blank_page): %}
+<script defer src="{{ media }}/navigation.js?v={# PKG_VERSION #}"></script>
+{% endif %}
