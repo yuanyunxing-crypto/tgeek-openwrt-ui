@@ -24,8 +24,10 @@ printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
 mkdir sdk
 tar --zstd -xf "$archive" -C sdk --strip-components=1
 cd sdk
-./scripts/feeds update -a
-./scripts/feeds install -a
+./scripts/feeds update luci
+# SDK already contains package dependency metadata; only fetch LuCI build include.
+# Avoid installing all feeds, which duplicates SDK metadata and triggers Kconfig recursion.
+
 mkdir -p package/tgeek-native
 cp -a "$root/packages/." package/tgeek-native/
 printf 'CONFIG_PACKAGE_luci-theme-tgeek=m\nCONFIG_PACKAGE_luci-app-tgeek-ui=m\n' >> .config
