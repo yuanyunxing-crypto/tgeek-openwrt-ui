@@ -112,3 +112,17 @@ body>header .brand .tgeek-shared-brand{display:block;width:auto;height:auto;max-
 .tgeek-monitor-topology .tgeek-nettop:not(.tgeek-nettop-fullscreen .tgeek-nettop){border:0!important;padding:0!important;margin:0!important;max-width:none!important}
 .tgeek-monitor-topology .tgeek-nettop-viewport{width:100%!important;max-width:none!important;min-width:0;scrollbar-gutter:auto!important}
 .tgeek-monitor-topology .tgeek-nettop-content{width:100%!important;max-width:none!important;min-width:0}
+
+/* First paint: prevent native desktop menu flash while its asynchronous tree loads.
+ * Visibility (not display) leaves native LuCI initialization unaffected.
+ * CSS-only escape hatch restores the native menu if the JS asset cannot load. */
+@keyframes tg-native-menu-fallback{to{visibility:visible}}
+@media(min-width:901px){
+ body:not(.tgeek-ready):not(.tgeek-nav-fallback)>header #topmenu{visibility:hidden;animation:tg-native-menu-fallback 0s linear 5s forwards}
+ body:not(.tgeek-ready):not(.tgeek-nav-fallback)>header:has(#topmenu){min-height:44px;height:44px;box-sizing:border-box}
+ body.tgeek-nav-pending:not(.tgeek-nav-fallback) #maincontent{box-sizing:border-box;width:calc(100% - 314px);max-width:none;min-width:0;margin:22px 24px 20px 290px}
+ body.tgeek-nav-pending:not(.tgeek-nav-fallback)>footer{width:calc(100% - 314px);max-width:none;margin-left:290px}
+ body.tgeek-ready>header #topmenu{visibility:visible;animation:none}
+}
+/* The orange divider belongs to the header brand, not to the default wordmark. */
+body>header .brand.tgeek-has-shared-brand .tgeek-shared-brand{box-sizing:content-box;border-right:2px solid #F58025;padding-right:10px;border-radius:0}

@@ -55,13 +55,20 @@
   const mode=document.createElement('button');mode.type='button';mode.className='tgeek-mode';let pref=read('tgeek.color')||'system';if(!['system','dark','light'].includes(pref))pref='system';const media=window.matchMedia('(prefers-color-scheme: dark)');
   function apply(){document.documentElement.setAttribute('data-darkmode',String(pref==='dark'||(pref==='system'&&media.matches)));mode.textContent=zh?({system:'自动',dark:'深色',light:'浅色'})[pref]:({system:'Auto',dark:'Dark',light:'Light'})[pref];mode.setAttribute('aria-label',zh?'切换深浅色模式':'Change color mode')}
   mode.addEventListener('click',()=>{pref=({system:'light',light:'dark',dark:'system'})[pref];save('tgeek.color',pref);apply()});if(media.addEventListener)media.addEventListener('change',apply);header.appendChild(mode);apply();
-  document.body.classList.add('tgeek-ready');show(current,compact)
+  show(current,compact);document.body.classList.remove('tgeek-nav-pending','tgeek-nav-fallback');document.body.classList.add('tgeek-ready')
  }
  function start(){const menu=document.getElementById('topmenu'),header=document.querySelector('body > header');if(!menu||!header)return;
-  const ready=()=>menu.children.length>0&&menu.style.display!=='none';
-  if(ready()){init(menu,header);return}
-  const o=new MutationObserver(()=>{if(ready()){o.disconnect();init(menu,header)}});
-  o.observe(menu,{childList:true,subtree:true,attributes:true,attributeFilter:['style']});setTimeout(()=>o.disconnect(),10000)
+  document.body.classList.add('tgeek-nav-pending');
+  let observer=null,timer=null;
+  function fallback(){document.body.classList.remove('tgeek-nav-pending');document.body.classList.add('tgeek-nav-fallback');header.querySelector('.tgeek-rail')?.remove();header.querySelector('.tgeek-mode')?.remove()}
+  function ready(){return menu.children.length>0&&menu.style.display!=='none'&&!!menu.querySelector('li>a')}
+  function attempt(){if(!ready())return false;try{init(menu,header);if(!document.body.classList.contains('tgeek-ready'))return false;if(observer)observer.disconnect();if(timer)clearTimeout(timer);return true}catch(e){if(observer)observer.disconnect();if(timer)clearTimeout(timer);fallback();return true}}
+  if(attempt())return;
+  observer=new MutationObserver(attempt);
+  observer.observe(menu,{childList:true,subtree:true,attributes:true,attributeFilter:['style','href']});
+  timer=setTimeout(()=>{if(!document.body.classList.contains('tgeek-ready'))fallback()},4500);
  }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start()
+ // Deferred script runs after HTML parsing; attach immediately rather than waiting
+ // for other DOMContentLoaded handlers or hardware/data requests.
+ start();
 })();
