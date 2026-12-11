@@ -1,7 +1,7 @@
 {
-  "admin/system/tgeek-hardware": {
-    "title": "硬件监控",
-    "order": 2,
+  "admin/status/tgeek-home": {
+    "title": "系统总览",
+    "order": 0,
     "action": {
       "type": "view",
       "path": "tgeek-ui/hardware"

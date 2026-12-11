@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, hashlib, pathlib, tarfile, shutil
+import argparse, hashlib, pathlib, tarfile, shutil, json
 EXPECTED="3b8c3dca4d7c450e4d614fd1f3257125ece7345e7bd017b46fa8768e596d3872"
 def main():
  p=argparse.ArgumentParser();p.add_argument("archive",type=pathlib.Path);p.add_argument("output",type=pathlib.Path);a=p.parse_args()
@@ -32,9 +32,27 @@ def main():
           '.tgeek-monitor-devices .tgeek-inventory,.tgeek-monitor-devices .tgeek-overview-column:first-child{display:none!important}'+
           '.tgeek-monitor-ports .tgeek-inventory,.tgeek-monitor-ports .tgeek-overview-column:last-child,.tgeek-monitor-ports .tgeek-overview-column:first-child>.tgeek-box:not(.tgeek-nic-hardware):not(.tgeek-network-live){display:none!important}.tgeek-monitor-ports .tgeek-nic-hardware{order:-1}';
         const root = E('div', {class:'tgeek-dashboard tgeek-layout-compact'}, [E('style', {}, css+scoped), inventoryNode, slot, extras]);""")
+ replace("const slot = E('div', {}, [panel.render(data[0], data[1], true)]);","const slot = E('div', {}, [panel.render(data[0], data[1], true)]);")
+ replace("return panel.loadInitial().then(result => [result, {}]);","return Promise.all([panel.loadInitial(),panel.loadPveSample()]).then(([result,pve]) => [{...result,pveInitial:pve}, {}]);")
+ replace("panel.diskDetails(data[0])","panel.diskDetails(data[0].pveInitial && data[0].pveInitial.ok ? {output:data[0].pveInitial.output,stale:false} : data[0])")
  dashboard.write_text(s)
+ acl=a.output/"usr/share/rpcd/acl.d/tgeek-panel.json"
+ grants=json.loads(acl.read_text())
+ grants["tgeek-panel"]["read"]["ubus"]["tgeek-pve-pair"]=["sample"]
+ acl.write_text(json.dumps(grants,indent=2)+"\n")
  panel=a.output/"www/luci-static/resources/tgeek/panel.js"
  q=panel.read_text()
+ def pp(old,new):
+  nonlocal q
+  if q.count(old)!=1:raise ValueError("PVE integration anchor missing: "+old[:100])
+  q=q.replace(old,new)
+ pp("'require fs';","'require fs';\n'require rpc';")
+ pp("const readPve = '/usr/libexec/tgeek-panel-pve';","const readPve = '/usr/libexec/tgeek-panel-pve';\nconst pveSample = rpc.declare({object:'tgeek-pve-pair',method:'sample',expect:{'':{}}});")
+ pp("    loadInitial() {","    loadPveSample() { return pveSample().catch(()=>({ok:false,state:'rpc-failed',output:''})); },\n    loadInitial() {")
+ pp("const pveNodes = pvePanel(stale ? null : output, this.pveTrend, now);","const initialPve = result && result.pveInitial;\n        const pveNodes = pvePanel(initialPve && initialPve.ok ? initialPve.output : stale ? null : output, this.pveTrend, now);")
+ pp("return fs.exec(readPve, []).then(response => {\n                    const latest = response && response.code === 0 ? (response.stdout || '') : '';","return this.loadPveSample().then(response => {\n                    const latest = response && response.ok ? (response.output || '') : '';\n                    root.dispatchEvent(new CustomEvent('tgeek-pve-sample',{bubbles:true,detail:{state:response.state,host:response.host,at:Date.now()}}));")
+ pp("if (updated.length && current) {\n                        current.replaceWith(updated[0]);","if (updated.length) {\n                        if(current) current.replaceWith(updated[0]);\n                        else {const col=root.querySelector('.tgeek-overview-column'); if(col)col.prepend(updated[0]);}")
+ pp("this.rootNode = root;\n        this.startRateHeartbeat(root);","this.rootNode = root;\n        if(this.pveCpuPoll){poll.remove(this.pveCpuPoll);this.pveCpuPoll=null;}\n        this.startRateHeartbeat(root);")
  anchor="const diskTemperatureNode = this.diskTemperatureNode;"
  if q.count(anchor)!=1:raise ValueError("PVE port update anchor missing")
  q=q.replace(anchor,"""// Keep host ports separate from guest NICs, in the physical port page.

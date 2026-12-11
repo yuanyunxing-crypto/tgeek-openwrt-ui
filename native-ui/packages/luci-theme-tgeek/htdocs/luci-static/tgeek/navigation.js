@@ -22,7 +22,7 @@
   const request=window.L&&L.env&&Array.isArray(L.env.requestpath)?L.env.requestpath.join('/'):'';
   const bodyPage=document.body.dataset.page||'';
   const path=request.startsWith('admin/')?request:route(location.href);
-  const hardware=Array.from(menu.querySelectorAll('a[href]')).find(a=>route(a.getAttribute('href'))==='admin/system/tgeek-hardware');
+  const hardware=Array.from(menu.querySelectorAll('a[href]')).find(a=>route(a.getAttribute('href'))==='admin/status/tgeek-home');
   const entry=location.pathname.replace(/\/$/,'');
   if(hardware&&(/\/cgi-bin\/luci(?:\/admin)?$/.test(entry))&&!location.search&&!location.hash){location.replace(hardware.href);return}
   let active=null,best=0,activeLink=null;

@@ -5,6 +5,19 @@ def uci(key):
     return p.stdout.strip()
 def status():
     return {"enabled":uci("pve_enabled")=="1","url":uci("pve_url"),"configured":len(uci("pve_token"))>=32}
+def sample():
+    cfg=status()
+    if not cfg["enabled"] or not cfg["configured"]:
+        return {"ok":False,"state":"disabled","output":""}
+    try:
+        result=subprocess.run(["/usr/libexec/tgeek-panel-pve"],capture_output=True,text=True,timeout=7)
+        output=result.stdout
+        line=next((x for x in output.splitlines() if x.startswith("TGEEK_PVE\t")),"")
+        metrics=json.loads(line.split("\t",1)[1])
+        if result.returncode or not isinstance(metrics.get("host"),str) or not (isinstance(metrics.get("sensors"),str) or isinstance(metrics.get("temperatures"),dict)):raise ValueError()
+        return {"ok":True,"state":"connected","output":output,"host":metrics["host"]}
+    except Exception:
+        return {"ok":False,"state":"failed","output":"","error":"宿主采集失败，请检查 Exporter、来源 IP 和 Token"}
 def pair(data):
     code=data.get("code","")
     if not isinstance(code,str):raise ValueError()
@@ -35,10 +48,11 @@ def pair(data):
     return {"ok":True,"url":url,"host":metrics["host"],"cpu":isinstance(metrics.get("cpu"),dict),"ports":len(metrics.get("ports",[])) if isinstance(metrics.get("ports"),list) else 0}
 def main():
     if len(sys.argv)==2 and sys.argv[1]=="list":
-        print(json.dumps({"status":{},"pair":{"code":"","host":"","port":"","token":""},"disable":{}}));return
+        print(json.dumps({"status":{},"sample":{},"pair":{"code":"","host":"","port":"","token":""},"disable":{}}));return
     if len(sys.argv)!=3 or sys.argv[1]!="call":raise ValueError()
     method=sys.argv[2]
     if method=="status":result=status()
+    elif method=="sample":result=sample()
     else:
         os.umask(0o077)
         with open("/var/lock/tgeek-pve-pair.lock","a") as lock:
