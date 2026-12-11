@@ -126,3 +126,8 @@ body>header .brand .tgeek-shared-brand{display:block;width:auto;height:auto;max-
 }
 /* The orange divider belongs to the header brand, not to the default wordmark. */
 body>header .brand.tgeek-has-shared-brand .tgeek-shared-brand{box-sizing:content-box;border-right:2px solid #F58025;padding-right:10px;border-radius:0}
+
+/* Global footer signature, independent of navigation initialization. */
+.tgeek-footer-signature{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 6px;font-size:12px;line-height:1.6;font-weight:400}
+.tgeek-footer-signature .tgeek-footer-brand{color:var(--primary-color-high,#2D5092);font-weight:500;border-right:2px solid #F58025;padding-right:10px}
+.tgeek-footer-signature .tgeek-footer-version{color:var(--text-color-medium,#64748b);font-variant-numeric:tabular-nums}
