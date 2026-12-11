@@ -9,8 +9,15 @@ def pair(data):
     code=data.get("code","")
     if not isinstance(code,str):raise ValueError()
     m=re.fullmatch(r"TGEEK-PVE1\|([0-9.]+)\|([0-9]{1,5})\|([A-Za-z0-9_=-]{32,128})",code.strip())
-    if not m:raise ValueError()
-    host,port,token=m.groups()
+    if code.strip():
+        if not m:raise ValueError()
+        host,port,token=m.groups()
+    else:
+        host=str(data.get("host","")).strip()
+        port=str(data.get("port","18765")).strip()
+        token=str(data.get("token","")).strip()
+        if not token and uci("pve_url")=="http://"+host+":"+port+"/metrics":token=uci("pve_token")
+        if not re.fullmatch(r"[A-Za-z0-9_=-]{32,128}",token) or not re.fullmatch(r"[0-9]{1,5}",port):raise ValueError()
     addr=ipaddress.IPv4Address(host)
     if not any(addr in ipaddress.IPv4Network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")):raise ValueError()
     if not 1<=int(port)<=65535:raise ValueError()
@@ -23,12 +30,12 @@ def pair(data):
         raw=res.read(2097153)
     if len(raw)>2097152:raise ValueError()
     metrics=json.loads(raw)
-    if not isinstance(metrics,dict) or not isinstance(metrics.get("host"),dict):raise ValueError()
+    if not isinstance(metrics,dict) or not isinstance(metrics.get("host"),str) or not (isinstance(metrics.get("sensors"),str) or isinstance(metrics.get("temperatures"),dict)):raise ValueError()
     subprocess.run(["sh","/usr/share/tgeek-panel/configure-pve.sh","enable",host,port,token],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    return {"ok":True,"url":url}
+    return {"ok":True,"url":url,"host":metrics["host"],"cpu":isinstance(metrics.get("cpu"),dict),"ports":len(metrics.get("ports",[])) if isinstance(metrics.get("ports"),list) else 0}
 def main():
     if len(sys.argv)==2 and sys.argv[1]=="list":
-        print(json.dumps({"status":{},"pair":{"code":""},"disable":{}}));return
+        print(json.dumps({"status":{},"pair":{"code":"","host":"","port":"","token":""},"disable":{}}));return
     if len(sys.argv)!=3 or sys.argv[1]!="call":raise ValueError()
     method=sys.argv[2]
     if method=="status":result=status()

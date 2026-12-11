@@ -5,3 +5,5 @@
 MosDNS 默认 gh-proxy 下载，失败回退直连；强制包含中文语言包。已完整安装基础组件的设备仅补中文包，不重装 DNS 核心。
 
 Nikki 改用上游 feed.sh 等效的限定操作：官方 pages.dev 软件源、官方公钥、独立订阅文件、nikki / luci-app-nikki / luci-i18n-nikki-zh-cn。已有完整 Nikki 仅补中文包；动态订阅使用官方验签，不将本地 APK 的免签名例外扩大到网络索引。用户确认安装后才添加订阅，不覆盖其他源。原始 feed.sh 的 gh-proxy 下载命令见应用文档。
+
+PVE 兼容修复：原 schema host 为字符串而非对象，配对验证改为原版契约；新增手动 IP/端口/Token，Token 保存后不回传，原物理端口页补上宿主网卡异步更新。

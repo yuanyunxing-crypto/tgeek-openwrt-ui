@@ -99,3 +99,5 @@ body.tgeek-ready :focus-visible{outline:2px solid var(--primary-color-high);outl
 }
 
 @media(min-width:901px){body.tgeek-ready>header #topmenu>li.tgeek-category-only>a{display:none!important}body.tgeek-ready>header #topmenu>li.tgeek-category-only>ul.dropdown-menu{margin-top:0}}
+
+.tgeek-ui-monitor:not(.tgeek-monitor-ports) .tgeek-pve-host-ports,.tgeek-pve-host-ports:empty{display:none!important}

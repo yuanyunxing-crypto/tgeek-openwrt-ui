@@ -34,6 +34,23 @@ def main():
           '.tgeek-monitor-traffic .tgeek-inventory,.tgeek-monitor-traffic .tgeek-overview-column:last-child,.tgeek-monitor-traffic .tgeek-overview-column:first-child>.tgeek-box:not(.tgeek-network-live){display:none!important}';
         const root = E('div', {class:'tgeek-dashboard tgeek-layout-compact'}, [E('style', {}, css+scoped), inventoryNode, slot, extras]);""")
  dashboard.write_text(s)
+ panel=a.output/"www/luci-static/resources/tgeek/panel.js"
+ q=panel.read_text()
+ anchor="const diskTemperatureNode = this.diskTemperatureNode;"
+ if q.count(anchor)!=1:raise ValueError("PVE port update anchor missing")
+ q=q.replace(anchor,"""// Keep host ports separate from guest NICs, in the physical port page.
+                    const hostPorts = root.querySelector('.tgeek-pve-host-ports');
+                    if (hostPorts) {
+                        const ports = Array.isArray(data.ports) ? data.ports : [];
+                        hostPorts.replaceChildren(E('h3', {}, 'PVE 宿主物理网卡 · '+data.host), ...ports.map(p => E('div',{class:'tgeek-nic-row'},[E('strong',{},p.name),E('span',{},(p.carrier===true||p.carrier===1||p.carrier==='1'?'已连接':'未连接')+' · '+(Number(p.speed)>0?p.speed+' Mbps':'速率未提供')+' · '+(p.duplex==='full'?'全双工':p.duplex==='half'?'半双工':'双工未提供'))])), ...(ports.length?[]:[E('p',{},'宿主未返回物理网卡数据')]));
+                    }
+                    const diskTemperatureNode = this.diskTemperatureNode;""")
+ anchor="this.rootNode = root;"
+ if q.count(anchor)!=1:raise ValueError("PVE root anchor missing")
+ q=q.replace(anchor,"""root.appendChild(E('section',{class:'tgeek-box tgeek-pve-host-ports'},[]));
+        this.rootNode = root;""")
+ panel.write_text(q)
+
  # The standalone topology now fits the actual LuCI content viewport, not the
  # old dashboard's compact card or the entire browser width.
  topology=a.output/"www/luci-static/resources/tgeek/topology.js"
