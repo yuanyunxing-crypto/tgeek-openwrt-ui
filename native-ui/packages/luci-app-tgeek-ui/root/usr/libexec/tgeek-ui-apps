@@ -59,6 +59,7 @@ classify() {
  if [ "$count" -gt 0 ] && [ "$present" -eq "$count" ]; then
   if { [ "$id" = mosdns-base ] && [ -z "$(version luci-i18n-mosdns-zh-cn)" ]; } || { [ "$id" = nikki ] && [ -z "$(version luci-i18n-nikki-zh-cn)" ]; }; then state=ready; else state=installed; return; fi
  fi
+ if [ "$id" = firewall-fix ] && [ "$branch" = 25.12 ] && [ -x /usr/libexec/tgeek-docker-fw-v112/repair.sh ] && sh /usr/libexec/tgeek-docker-fw-v112/repair.sh verify >/dev/null 2>&1; then mode=script; state=installed; versions=" V1.1.3-compatible (verified)"; return; fi
  if [ "$id" = nikki ]; then
   matches=$(matching "$id"); [ -n "$matches" ] || { state=unsupported; return; }
   mode=feed; return
@@ -66,7 +67,7 @@ classify() {
  if [ "$mode" != official ]; then
   matches=$(matching "$id")
   if [ -z "$matches" ]; then state=unsupported; return; fi
-  if printf '%s\n' "$matches" | grep -q '|stage|'; then mode=stage; elif printf '%s\n' "$matches" | grep -q '|bundle|'; then mode=bundle; else mode=package; fi
+  if printf '%s\n' "$matches" | grep -q '|stage|'; then mode=stage; elif printf '%s\n' "$matches" | grep -q '|bundle|'; then mode=bundle; elif printf '%s\n' "$matches" | grep -q '|script|'; then mode=script; else mode=package; fi
   if [ "$mode" != stage ] && [ "$present" -gt 0 ] && ! { [ "$id" = mosdns-base ] && [ "$present" -eq "$count" ]; }; then state=partial; return; fi
   if [ "$mode" != stage ] && [ "$requires" != - ] && [ -z "$(version "$requires")" ]; then
    # A selected Nikki bundle can satisfy the device-routing prerequisite.
@@ -206,6 +207,10 @@ worker() {
     case "$fname" in *."$ext") ;; *) echo "Wrong package format"; return 1;; esac
     case "$fname" in luci-i18n-*) [ "$locale" = zh-cn ] || continue;; esac
     printf '%s\n' "$dir/$fname" >>"$job/thirdparty.args"
+   elif [ "$kind" = script ]; then
+    [ "$id" = firewall-fix ] && [ "$#" -eq 1 ] || { echo "Select Firewall Fix alone in a LAN maintenance window"; return 1; }
+    overlay_space || return 1
+    python3 /usr/libexec/tgeek-ui-firewall.py "$dir/$fname" "$dir" || return 1
    elif [ "$kind" != stage ]; then return 1
    fi
   done <"$dir/assets.tsv"
@@ -214,6 +219,7 @@ worker() {
    # Do not allow the solver to upgrade the kernel to satisfy this package.
    python3 /usr/libexec/tgeek-ui-unpack.py --kernel "$pm" "$kernel" "$dir" || return 1
   fi
+  if [ "$mode" = script ]; then echo "Firewall Fix installation verified"; continue; fi
   if [ "$mode" != stage ]; then printf '%s\n' "$dir" >>"$job/package.dirs"; else echo "Verified, staged only (no script executed): $dir"; fi
  done
  if [ -s "$job/nikki-feed.args" ]; then

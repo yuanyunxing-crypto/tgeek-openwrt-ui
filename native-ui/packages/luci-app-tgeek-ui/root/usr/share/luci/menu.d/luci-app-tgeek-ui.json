@@ -63,5 +63,18 @@
         "luci-app-tgeek-ui"
       ]
     }
+  },
+  "admin/system/tgeek-branding": {
+    "title": "UI 品牌设置",
+    "order": 30,
+    "action": {
+      "type": "view",
+      "path": "tgeek-ui/branding"
+    },
+    "depends": {
+      "acl": [
+        "tgeek-ui-brand"
+      ]
+    }
   }
 }

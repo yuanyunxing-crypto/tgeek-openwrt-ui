@@ -8,6 +8,7 @@ const menuTree=()=>ui.menu.load();
 const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/mosdns/i,mosdns:/mosdns/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,terminal:/ttyd/i,diskman:/diskman/i};
 function links(tree){const out=[];function walk(node,path){if(!node||typeof node!=='object')return;if(path.length>=3&&path[0]==='admin'&&node.action&&['view','template','form','cbi'].includes(node.action.type))out.push({path:path.join('/'),title:node.title||path[path.length-1]});Object.entries(node.children||{}).forEach(([k,v])=>walk(v,path.concat(k)))}walk(tree,[]);return out}
 const sourceDocs={
+ 'firewall-fix':'https://github.com/yuanyunxing-crypto/TGEEK-Firewall-Fix/releases',
  'mosdns-base':'https://github.com/sbwml/luci-app-mosdns#how-to-install-prebuilt-packages',
  nikki:'https://github.com/nikkinikki-org/OpenWrt-nikki#install--update',
  'device-routing':'https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing#安装',
@@ -61,7 +62,7 @@ return view.extend({
   const refresh=E('button',{type:'button','class':'btn'},tr('刷新状态','Refresh status'));
   function eligible(a){return writable&&(a.state==='ready'||(a.id==='device-routing'&&a.state==='requires'&&data.apps.some(x=>x.id==='nikki'&&(x.state==='ready'||x.state==='installed'))))}
   function sync(){
-   const enabled=controls.filter(c=>eligible(c.app)&&c.app.mode!=='stage');
+   const enabled=controls.filter(c=>eligible(c.app)&&c.app.mode!=='stage'&&c.app.mode!=='script');
    controls.forEach(c=>{c.box.disabled=busy||!eligible(c.app);c.box.checked=checked.has(c.app.id)&&eligible(c.app);if(!eligible(c.app))checked.delete(c.app.id)});
    all.disabled=busy||!enabled.length;all.checked=enabled.length>0&&enabled.every(c=>checked.has(c.app.id));all.indeterminate=!all.checked&&checked.size>0;
    install.disabled=busy||!writable||checked.size===0;lang.disabled=busy||!writable;
@@ -87,13 +88,15 @@ return view.extend({
     else if(previous)return updateApps();
    }).catch(e=>{if(!disposed){statusNode.textContent=e.message;busy=false;sync();refresh.disabled=false}});
   }
-  all.addEventListener('change',()=>{checked.clear();if(all.checked)controls.filter(c=>eligible(c.app)&&c.app.mode!=='stage').forEach(c=>checked.add(c.app.id));sync()});
+  all.addEventListener('change',()=>{checked.clear();if(all.checked)controls.filter(c=>eligible(c.app)&&c.app.mode!=='stage'&&c.app.mode!=='script').forEach(c=>checked.add(c.app.id));sync()});
   refresh.addEventListener('click',()=>{refresh.disabled=true;Promise.all([updateApps(),refreshJob()]).finally(()=>{refresh.disabled=false})});
   install.addEventListener('click',()=>{
    if(busy||!writable||!checked.size)return;
    const selection=controls.filter(c=>checked.has(c.app.id)&&eligible(c.app)).map(c=>c.app);
+   if(selection.some(a=>a.mode==='script')&&selection.length!==1){ui.addNotification(null,E('p',{},'防火墙修复需要单独选择，在 LAN 维护窗口安装。'),'warning');return}
    ui.showModal(tr('确认安装任务','Confirm application task'),[
     E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁和未验证组合包仅校验暂存，不自动执行。选择 Nikki 会添加其官方专用订阅源及中文包。第三方本地 APK 默认单次免签名安装，仍校验固定 SHA256；官方源保持原生验证。','Uses native package management and /tmp. Package hooks may start services. Network patches and unverified bundles are staged, not executed. Third-party APKs use a per-command signature exception after pinned SHA256 verification; official feeds retain native verification.')),
+    ...(selection.some(a=>a.mode==='script')?[E('p',{},'防火墙修复将执行原版预检、备份、安装和验证；可能重启 Docker 或重载防火墙，短暂影响网络，运行中容器不自动停止。请在 LAN 本地维护窗口确认。')]:[]),
     E('ul',{},selection.map(a=>E('li',{},a.label+(a.mode==='stage'?tr(' · 仅暂存',' · Stage only'):tr(' · 安装',' · Install'))))),
     E('div',{'class':'right'},[
      E('button',{type:'button','class':'btn','click':ui.hideModal},tr('取消','Cancel')),' ',

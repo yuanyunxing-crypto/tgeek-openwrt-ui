@@ -1,0 +1,20 @@
+{
+  "tgeek-ui-brand": {
+    "description": "Manage only the TGEEK UI public logo",
+    "read": {
+      "ubus": {
+        "tgeek-ui-brand": [
+          "status"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "tgeek-ui-brand": [
+          "save",
+          "reset"
+        ]
+      }
+    }
+  }
+}
