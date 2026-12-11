@@ -6,7 +6,7 @@ def main():
     source, dest, app, ext, locale = sys.argv[1:]
     names={"nikki":["mihomo-meta","nikki","luci-app-nikki"],"mosdns-base":["mosdns","geo2txt","v2ray-geoip","v2ray-geosite","luci-app-mosdns"],"oaf":["kmod-oaf","appfilter"]}[app]
     optional={"nikki":"luci-i18n-nikki-zh-cn","mosdns-base":"luci-i18n-mosdns-zh-cn"}.get(app)
-    allowed=names+([optional] if optional and locale=="zh-cn" else [])
+    allowed=names+([optional] if optional and (locale=="zh-cn" or app=="mosdns-base") else [])
     found={}
     total=0
     with tarfile.open(source,"r:gz") as archive:
@@ -22,6 +22,7 @@ def main():
             target=Path(dest)/name
             with archive.extractfile(member) as src,target.open("xb") as out:shutil.copyfileobj(src,out)
             found[pkg]=str(target)
+    if app=="mosdns-base" and optional not in found:raise ValueError("Missing required Chinese MosDNS translation")
     if not set(names).issubset(found):raise ValueError("Missing package(s): "+str(set(names)-set(found)))
     for pkg in allowed:
         if pkg in found:print(found[pkg])

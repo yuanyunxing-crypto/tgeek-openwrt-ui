@@ -33,4 +33,8 @@
 - [24.10 x86_64 下载](https://github.com/sbwml/luci-app-mosdns/releases/download/v5.3.4-r15/x86_64-openwrt-24.10.tar.gz)
 - [25.12 x86_64 下载](https://github.com/sbwml/luci-app-mosdns/releases/download/v5.3.4-r15/x86_64-openwrt-25.12.tar.gz)
 
-应用中心采用原版发布包，不执行远程安装脚本，不关闭 HTTPS 证书校验。按系统及架构选包，下载到 /tmp 并核对固定摘要，再提取 mosdns、geo2txt、v2ray-geoip、v2ray-geosite、luci-app-mosdns（可选中文语言包）后调用原生管理器。25.12 第三方 APK 单次免签名，24.10 本地 IPK 正常安装。TGEEK MosDNS 配置补丁独立保留，不替代原版 MosDNS。
+应用中心采用原版发布包，不执行远程安装脚本，不关闭 HTTPS 证书校验。按系统及架构选包，下载到 /tmp 并核对固定摘要，再提取 mosdns、geo2txt、v2ray-geoip、v2ray-geosite、luci-app-mosdns（默认中文语言包）后调用原生管理器。25.12 第三方 APK 单次免签名，24.10 本地 IPK 正常安装。TGEEK MosDNS 配置补丁独立保留，不替代原版 MosDNS。
+
+## V1.0.8 MosDNS 中文安装修复
+
+已核对 sbwml 上游 v5/install.sh 和 latest Release，目前为 v5.3.4-r15。默认优先使用 https://gh-proxy.com/ 转发固定版本下载，失败回退直连；不使用 -k，保留 SHA256。MosDNS 中文包必须存在于归档，默认安装；完整基础组件已安装但缺中文包时仅补装中文包，不停止 DNS 服务或强制降级。其他应用不改变下载来源。上游发布版本变化后需同步固定摘要清单。

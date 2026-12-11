@@ -56,12 +56,14 @@ classify() {
    if [ -n "$v" ]; then present=$((present+1)); versions="$versions $pkg=$v"; fi
   done
  fi
- if [ "$count" -gt 0 ] && [ "$present" -eq "$count" ]; then state=installed; return; fi
+ if [ "$count" -gt 0 ] && [ "$present" -eq "$count" ]; then
+  if [ "$id" = mosdns-base ] && [ -z "$(version luci-i18n-mosdns-zh-cn)" ]; then state=ready; else state=installed; return; fi
+ fi
  if [ "$mode" != official ]; then
   matches=$(matching "$id")
   if [ -z "$matches" ]; then state=unsupported; return; fi
   if printf '%s\n' "$matches" | grep -q '|stage|'; then mode=stage; elif printf '%s\n' "$matches" | grep -q '|bundle|'; then mode=bundle; else mode=package; fi
-  if [ "$mode" != stage ] && [ "$present" -gt 0 ]; then state=partial; return; fi
+  if [ "$mode" != stage ] && [ "$present" -gt 0 ] && ! { [ "$id" = mosdns-base ] && [ "$present" -eq "$count" ]; }; then state=partial; return; fi
   if [ "$mode" != stage ] && [ "$requires" != - ] && [ -z "$(version "$requires")" ]; then
    # A selected Nikki bundle can satisfy the device-routing prerequisite.
    case " ${selection_ids:-} " in *" nikki "*) [ "$id" = device-routing ] || state=requires;; *) state=requires;; esac
@@ -129,7 +131,9 @@ fetch_asset() {
  while [ "$attempt" -le 3 ]; do
   rm -f "$dest/$fname.part"
   echo "Download attempt $attempt/3: $fname"
-  if (ulimit -f "$cap" && curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 120 --output "$dest/$fname.part" "$url"); then
+  source_url="$url"
+  if [ "$id" = mosdns-base ] && [ "$attempt" -le 2 ]; then source_url="https://gh-proxy.com/$url"; fi
+  if (ulimit -f "$cap" && curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 120 --output "$dest/$fname.part" "$source_url"); then
    break
   fi
   rm -f "$dest/$fname.part"
@@ -184,7 +188,11 @@ worker() {
   while IFS='|' read -r ai ab ar aa at ak kind fname url sha; do
    fetch_asset "$fname" "$url" "$sha" "$dir" || return 1
    if [ "$kind" = bundle ]; then
-    python3 /usr/libexec/tgeek-ui-unpack.py "$dir/$fname" "$dir" "$id" "$ext" "$locale" >>"$job/thirdparty.args" || return 1
+    python3 /usr/libexec/tgeek-ui-unpack.py "$dir/$fname" "$dir" "$id" "$ext" "$locale" >"$dir/extracted.args" || return 1
+    if [ "$id" = mosdns-base ] && [ "$present" -eq "$count" ] && [ "$count" -gt 0 ]; then
+     # Existing MosDNS: repair translation only, never replace running DNS core.
+     grep "/luci-i18n-mosdns-zh-cn" "$dir/extracted.args" >>"$job/thirdparty.args" || return 1
+    else cat "$dir/extracted.args" >>"$job/thirdparty.args" || return 1; fi
    elif [ "$kind" = package ]; then
     case "$fname" in *."$ext") ;; *) echo "Wrong package format"; return 1;; esac
     case "$fname" in luci-i18n-*) [ "$locale" = zh-cn ] || continue;; esac
