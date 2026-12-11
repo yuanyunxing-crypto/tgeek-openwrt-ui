@@ -221,9 +221,9 @@ body>header .brand.tgeek-has-shared-brand .tgeek-shared-brand{box-sizing:content
 body.tgeek-nav-pending:not(.tgeek-nav-fallback)>header #topmenu{visibility:hidden!important;animation:none!important}
 body.tgeek-ready>header .tg-nav-skeleton,body.tgeek-nav-fallback>header .tg-nav-skeleton{display:none!important}
 
-/* Unified footer: brand, build and native credits share one inline flow. */
-body>footer .tgeek-footer-signature{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px;margin:0;font-size:12px;line-height:1.6;font-weight:400;min-width:0}
-body>footer .tgeek-footer-brand,body>footer .tgeek-footer-version{white-space:nowrap}
-body>footer .tgeek-footer-native{min-width:0;overflow-wrap:anywhere}
-body>footer .tgeek-footer-separator{color:var(--text-color-medium,#64748b)}
-@media(max-width:900px){body>footer .tgeek-footer-signature{gap:3px 7px}body>footer .tgeek-footer-separator{display:none}}
+/* Single continuous footer line, overriding native block/span layout. */
+body>footer .tgeek-footer-signature{display:block!important;box-sizing:border-box;width:100%;max-width:100%;margin:0!important;padding:0!important;white-space:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;font-size:12px!important;line-height:1.6!important;font-weight:400;min-width:0}
+body>footer .tgeek-footer-signature>a,body>footer .tgeek-footer-signature>span{display:inline!important;float:none!important;width:auto!important;max-width:none!important;white-space:inherit!important;font-size:inherit!important;line-height:inherit!important;vertical-align:baseline!important;margin:0!important;padding:0!important}
+body>footer .tgeek-footer-signature>.tgeek-footer-brand{padding-right:9px!important;margin-right:9px!important;border-right:2px solid #F58025;color:var(--primary-color-high,#2D5092)}
+body>footer .tgeek-footer-signature>.tgeek-footer-separator{padding:0 5px!important;color:var(--text-color-medium,#64748b)}
+@media(max-width:900px){body>footer .tgeek-footer-signature{white-space:normal!important;overflow-x:visible!important;overflow-wrap:anywhere}}

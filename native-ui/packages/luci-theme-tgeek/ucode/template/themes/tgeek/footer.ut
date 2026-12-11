@@ -2,21 +2,8 @@
 		{% if (!blank_page): %}
 		</div>
 		<footer>
-			<div class="tgeek-footer-signature">
-				<a class="tgeek-footer-brand" href="https://www.tgeektech.com/" target="_blank" rel="noopener noreferrer">TGEEK · 钛极生活</a>
-				<span class="tgeek-footer-version">TGEEK UI V{# PKG_VERSION #}</span>
-				<span class="tgeek-footer-separator" aria-hidden="true">|</span>
-				<span class="tgeek-footer-native">
-				Powered by
-				<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">
-					{{ version.luciname }} ({{ version.luciversion }})</a>
-				/
-				<a href="{{ entityencode(version.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">
-					{{ version.distname }} {{ version.distversion }} ({{ version.distrevision }})</a>
-				{% if (lua_active): %}
-					/ {{ _('Lua compatibility mode active') }}
-				{% endif %}
-				</span>
+			<div class="tgeek-footer-signature" style="display:block;white-space:nowrap;font-size:12px;line-height:1.6;overflow-x:auto">
+				<a class="tgeek-footer-brand" href="https://www.tgeektech.com/" target="_blank" rel="noopener noreferrer">TGEEK · 钛极生活</a><span class="tgeek-footer-version">TGEEK UI V{# PKG_VERSION #}</span><span class="tgeek-footer-separator" aria-hidden="true"> | </span>Powered by <a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">{{ version.luciname }} ({{ version.luciversion }})</a> / <a href="{{ entityencode(version.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">{{ version.distname }} {{ version.distversion }} ({{ version.distrevision }})</a>{% if (lua_active): %} / {{ _('Lua compatibility mode active') }}{% endif %}
 			</div>
 			<ul class="breadcrumb pull-right" id="modemenu" style="display:none"></ul>
 		</footer>
