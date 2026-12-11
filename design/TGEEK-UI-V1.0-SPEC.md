@@ -12,6 +12,9 @@ luci-theme-tgeek 仅独立主题资源、模板及导航呈现；luci-app-tgeek-
 ## 应用中心
 可选安装 TGEEK Panel、TGEEK Login、Nikki、Nikki 设备分流、TGEEK MosDNS、TGEEK DDNS、Firewall Fix、WAN Guard、OAF、Docker。支持单选、多选、全选、一键安装、版本状态和手动更新；没有自动后台更新。核心主题不依赖这些应用。已有稳定版本默认跳过，不强制升级或降级。登录插件与主题兼容性须验证；互斥时明确提示。
 
+## OpenWrt 官方应用分类
+保留原生 LuCI 软件包管理入口（按系统版本识别原生入口，不另造包管理器）。新增 Aria2 下载（luci-app-aria2）、Samba 4（luci-app-samba4）、Transmission（luci-app-transmission）、SQM（luci-app-sqm）、网页终端 TTYD（luci-app-ttyd）。优先使用当前系统配置的可信官方源，检查包是否实际可用，自动识别 opkg/apk 和依赖；中文语言包可用时按需安装。官方包不重复打包。下载缓存和自定义安装资产使用 /tmp/tgeek-apps/ 下任务独立目录（原生包管理器自身临时缓存遵循其机制）。应用产生的业务下载文件不放 /tmp，要求用户选择持久存储路径。Samba、Transmission、Aria2、TTYD 不自动开放 WAN；SQM 不自动启用或设置接口及带宽；TTYD 保留认证与管理员访问限制。若软件包安装脚本可能启动服务须预先提示并验证安全状态。官方应用默认按需选择，支持批量安装，不作为主题依赖。
+ 
 ## 安装执行
 - 仅管理员通过原生 ACL/RPC 调用受限安装接口；不允许任意 URL、命令或 shell 参数。
 - 用户明确确认安装清单后才执行。安装应用自身可能启动服务、修改配置或影响联网，应在确认页分别标注。
