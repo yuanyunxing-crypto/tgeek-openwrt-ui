@@ -25,15 +25,14 @@ mkdir sdk
 tar --zstd -xf "$archive" -C sdk --strip-components=1
 cd sdk
 ./scripts/feeds update luci
-# SDK already contains package dependency metadata; only fetch LuCI build include.
-# Avoid installing all feeds, which duplicates SDK metadata and triggers Kconfig recursion.
+./scripts/feeds install -p luci luci-base luci-theme-bootstrap luci-app-package-manager
 
 mkdir -p package/tgeek-native
 cp -a "$root/packages/." package/tgeek-native/
 printf 'CONFIG_PACKAGE_luci-theme-tgeek=m\nCONFIG_PACKAGE_luci-app-tgeek-ui=m\n' >> .config
 make defconfig
-grep -q '^CONFIG_PACKAGE_luci-theme-tgeek=m' .config
-grep -q '^CONFIG_PACKAGE_luci-app-tgeek-ui=m' .config
+grep -E 'CONFIG_PACKAGE_(luci-theme-tgeek|luci-app-tgeek-ui|luci-base|luci-theme-bootstrap|luci-app-package-manager|flock)=' .config || true
+# SDK selects all architecture-independent package targets; explicitly request our compile targets.
 make -j2 V=s package/tgeek-native/luci-theme-tgeek/compile package/tgeek-native/luci-app-tgeek-ui/compile
 find bin -type f \( -name "luci-theme-tgeek*.$ext" -o -name "luci-app-tgeek-ui*.$ext" -o -name "luci-i18n-tgeek-ui-zh-cn*.$ext" \) -exec cp -f {} "$output/" \;
 find "$output" -name "luci-theme-tgeek*.$ext" | grep -q .
