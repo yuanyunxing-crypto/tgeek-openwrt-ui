@@ -64,3 +64,7 @@ body.tgeek-ready :focus-visible{outline:2px solid var(--primary-color-high);outl
 .tgeek-app-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
 .tgeek-app-controls input[type=search]{min-width:180px}
 .tgeek-app-open{white-space:nowrap}
+
+.tgeek-ui-monitor .tgeek-dashboard{max-width:none!important;margin:0!important}
+.tgeek-ui-monitor .tgeek-box,.tgeek-ui-monitor .tgeek-inventory,.tgeek-ui-monitor .tgeek-nettop,.tgeek-ui-monitor .tgeek-card{border-radius:6px!important;box-shadow:none!important}
+.tgeek-ui-monitor .tgeek-nettop{border:0;padding:0;margin:0}

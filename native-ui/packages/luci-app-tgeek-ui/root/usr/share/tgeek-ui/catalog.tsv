@@ -1,4 +1,3 @@
-panel|package|luci-app-tgeek-panel|-|-|TGEEK Panel
 login|stage|luci-app-tgeek-login|-|-|TGEEK Login
 nikki|stage|luci-app-nikki|-|-|Nikki
 device-routing|package|luci-app-tgeek-nikki|-|luci-app-nikki|Nikki Device Routing

@@ -27,7 +27,7 @@ class StaticChecks(unittest.TestCase):
     def test_manifest(self):
         directory = APP / "root/usr/share/tgeek-ui"
         catalog = [line.split("|") for line in (directory / "catalog.tsv").read_text().splitlines()]
-        self.assertEqual(len(catalog), 16)
+        self.assertEqual(len(catalog), 15)
         self.assertEqual(len({row[0] for row in catalog}), len(catalog))
         self.assertTrue(all(len(row) == 6 for row in catalog))
         ids = {row[0] for row in catalog}

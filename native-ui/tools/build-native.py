@@ -4,10 +4,10 @@ import argparse, hashlib, io, os, shutil, subprocess, tarfile, tempfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION="1.0.1"
+VERSION="1.0.2"
 DEPS={
  "luci-theme-tgeek":("luci-base","luci-theme-bootstrap"),
- "luci-app-tgeek-ui":("luci-base","luci-app-package-manager","uclient-fetch","ca-bundle","jsonfilter","flock"),
+ "luci-app-tgeek-ui":("luci-base","luci-app-package-manager","uclient-fetch","ca-bundle","jsonfilter","flock","coreutils-stat","rpcd-mod-file","ip-full","coreutils-timeout","smartmontools","lua","luci-lib-jsonc","curl"),
 }
 def run(*args):
  subprocess.run(list(map(str,args)),check=True)
@@ -21,6 +21,10 @@ def hook(name,remove=False):
  return "\n".join(lines)+"\n"
 def payload(name,dest):
  src=ROOT/"packages"/name
+ if name=="luci-app-tgeek-ui":
+  embedded=os.environ.get("TGEEK_PANEL_ROOT")
+  if not embedded or not (Path(embedded)/"usr/share/tgeek-panel/version").is_file():raise RuntimeError("Verified Panel root required")
+  shutil.copytree(embedded,dest,symlinks=True,dirs_exist_ok=True)
  for sub,target in (("root","."),("htdocs","www"),("ucode","usr/share/ucode/luci")):
   if (src/sub).exists():
    shutil.copytree(src/sub,dest/target,symlinks=True,dirs_exist_ok=True)
@@ -30,7 +34,7 @@ def payload(name,dest):
   f.write_text(f.read_text().replace("{# PKG_VERSION #}",VERSION))
  for f in dest.rglob("*"):
   if not f.is_symlink():
-   f.chmod(0o755 if f.is_dir() or f.name=="tgeek-ui-apps" else 0o644)
+   f.chmod(0o700 if f.is_dir() and f.relative_to(dest).as_posix()=="etc/tgeek-panel" else 0o600 if f.is_file() and f.relative_to(dest).as_posix().startswith("etc/tgeek-panel/") else 0o755 if f.is_dir() or f.name=="tgeek-ui-apps" or f.stat().st_mode&0o111 else 0o644)
 def archive(root=None,entries=None):
  buf=io.BytesIO()
  with tarfile.open(fileobj=buf,mode="w:gz",format=tarfile.GNU_FORMAT) as tf:
@@ -47,7 +51,9 @@ def archive(root=None,entries=None):
  return buf.getvalue()
 def ipk(name,dest,out):
  control=f"Package: {name}\nVersion: {VERSION}-1\nArchitecture: all\nDepends: {', '.join(DEPS[name])}\nSection: luci\nDescription: TGEEK native UI preview\n"
+ if name=="luci-app-tgeek-ui":control+="Conflicts: luci-app-tgeek-panel\n"
  entries=[("control",control.encode(),0o644),("postinst",hook(name).encode(),0o755),("prerm",hook(name,True).encode(),0o755)]
+ if name=="luci-app-tgeek-ui":entries.append(("conffiles",b"/etc/tgeek-panel/access-points.json\n/etc/tgeek-panel/switches.json\n/etc/tgeek-panel/topology.json\n",0o644))
  path=out/f"{name}_{VERSION}-1_all.ipk"
  path.write_bytes(archive(entries=[("debian-binary",b"2.0\n",0o644),("control.tar.gz",archive(entries=entries),0o644),("data.tar.gz",archive(root=dest),0o644)]))
  with tarfile.open(path) as tf:
@@ -56,11 +62,15 @@ def apk_pkg(name,dest,out,apk,key,keys,tmp):
  metadata=dest/"lib/apk/packages";metadata.mkdir(parents=True)
  listing=sorted("/"+str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file() or p.is_symlink())
  (metadata/(name+".list")).write_text("\n".join(listing)+"\n")
+ if name=="luci-app-tgeek-ui":
+  cfgs=["/etc/tgeek-panel/"+x+".json" for x in ("access-points","switches","topology")]
+  (metadata/(name+".conffiles")).write_text("\n".join(cfgs)+"\n")
+  (metadata/(name+".conffiles_static")).write_text("".join(p+" "+hashlib.sha256((dest/p.lstrip("/")).read_bytes()).hexdigest()+"\n" for p in cfgs))
  hooks=[]
  for event,remove in (("post-install",False),("post-upgrade",False),("pre-deinstall",True)):
   path=tmp/(event+".sh");path.write_text(hook(name,remove));path.chmod(0o755);hooks+=["--script",event+":"+str(path)]
  file=out/f"{name}-{VERSION}-r1.apk"
- run(apk,"mkpkg","--xattrs=no","--files",dest,"--output",file,"--info","name:"+name,"--info","version:"+VERSION+"-r1","--info","arch:noarch","--info","description:TGEEK native UI preview","--info","license:Apache-2.0","--info","depends:"+" ".join(DEPS[name]),*hooks)
+ run(apk,"mkpkg","--xattrs=no","--files",dest,"--output",file,"--info","name:"+name,"--info","version:"+VERSION+"-r1","--info","arch:noarch","--info","description:TGEEK native UI preview","--info","license:Apache-2.0","--info","depends:"+" ".join(DEPS[name])+((" !luci-app-tgeek-panel") if name=="luci-app-tgeek-ui" else ""),*hooks)
  run(apk,"--allow-untrusted","adbsign","--sign-key",key,file)
  run(apk,"--keys-dir",keys,"verify",file)
  dump=subprocess.check_output([apk,"adbdump",str(file)],text=True)

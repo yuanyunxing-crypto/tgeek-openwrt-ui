@@ -12,7 +12,7 @@ const zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh');
 const tr=(a,b)=>zh?a:b;
 const names={'device-routing':tr('Nikki 设备分流','Nikki Device Routing'),'mosdns-base':tr('MosDNS 基础版','MosDNS (base)'),terminal:tr('终端 TTYD','Terminal TTYD')};
 const groups=[
- [tr('TGEEK 套件','TGEEK Suite'),['panel','login','ddns']],
+ [tr('TGEEK 套件','TGEEK Suite'),['login','ddns']],
  [tr('网络与安全','Network & Security'),['nikki','device-routing','mosdns-base','mosdns','firewall-fix','wan-guard','oaf','sqm']],
  [tr('存储与下载','Storage & Downloads'),['samba','aria2','transmission']],
  [tr('系统工具','System Tools'),['docker','terminal']]
@@ -112,7 +112,7 @@ return view.extend({
   ]);
   window.addEventListener('pagehide',()=>{disposed=true;if(timer!==null)clearTimeout(timer)},{once:true});
   sync();refreshJob();
-  return E('div',{},[E('h2',{},tr('应用中心','Applications')),E('p',{},['OpenWrt'].concat(data.device).join(' · ')),E('p',{},tr('安装路径保持原版，第三方安装文件只存放于 /tmp/tgeek-apps。','Native installation paths; third-party downloads are temporary under /tmp/tgeek-apps.')),top].concat(sections,[statusNode,log]));
+  return E('div',{},[E('h2',{},tr('应用中心','Applications')),E('p',{},['OpenWrt'].concat(data.device).join(' · ')),E('p',{},tr('硬件监控和拓扑已内嵌。安装路径保持原版，第三方安装文件只存放于 /tmp/tgeek-apps。','Native installation paths; third-party downloads are temporary under /tmp/tgeek-apps.')),top].concat(sections,[statusNode,log]));
  },
  handleSave:null,handleSaveApply:null,handleReset:null
 });

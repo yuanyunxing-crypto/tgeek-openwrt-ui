@@ -1,6 +1,71 @@
 {
+  "admin/system/tgeek-hardware": {
+    "title": "硬件监控",
+    "order": 2,
+    "action": {
+      "type": "view",
+      "path": "tgeek-ui/hardware"
+    },
+    "depends": {
+      "acl": [
+        "tgeek-panel"
+      ]
+    }
+  },
+  "admin/network/tgeek-topology": {
+    "title": "网络拓扑",
+    "order": 3,
+    "action": {
+      "type": "view",
+      "path": "tgeek-ui/topology"
+    },
+    "depends": {
+      "acl": [
+        "tgeek-panel"
+      ]
+    }
+  },
+  "admin/network/tgeek-devices": {
+    "title": "终端设备",
+    "order": 4,
+    "action": {
+      "type": "view",
+      "path": "tgeek-ui/devices"
+    },
+    "depends": {
+      "acl": [
+        "tgeek-panel"
+      ]
+    }
+  },
+  "admin/network/tgeek-ports": {
+    "title": "物理端口",
+    "order": 5,
+    "action": {
+      "type": "view",
+      "path": "tgeek-ui/ports"
+    },
+    "depends": {
+      "acl": [
+        "tgeek-panel"
+      ]
+    }
+  },
+  "admin/network/tgeek-traffic": {
+    "title": "网络流量",
+    "order": 6,
+    "action": {
+      "type": "view",
+      "path": "tgeek-ui/traffic"
+    },
+    "depends": {
+      "acl": [
+        "tgeek-panel"
+      ]
+    }
+  },
   "admin/system/tgeek-ui": {
-    "title": "TGEEK 应用中心",
+    "title": "应用中心",
     "order": 29,
     "action": {
       "type": "view",
