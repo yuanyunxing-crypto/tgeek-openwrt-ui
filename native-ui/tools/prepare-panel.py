@@ -174,9 +174,59 @@ def main():
  patch("const tree=measure(root,Math.max(pitch+gutter,availableWidth-40)),positioned=new Map();","const tree=measure(root,Math.max(pitch+gutter,availableWidth-40)),positioned=new Map();\n if(tree.width<availableWidth-40)tree.width=availableWidth-40;")
  patch("  this.details=E('details',{open:''},","  const toolbar=this.content.querySelector('.tgeek-nettop-toolbar');\n  const controls=Array.from(toolbar.children);\n  const advanced=E('div',{class:'tg-topology-advanced',hidden:''});\n  const toggle=E('button',{type:'button',class:'cbi-button','aria-expanded':'false',click:()=>{\n   const open=advanced.hidden;advanced.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'收起':'更多';\n  }},'更多');\n  controls.forEach((el,i)=>{if(![1,2,3,5,6,11].includes(i))advanced.appendChild(el);});\n  controls[5].textContent='适应';controls[6].textContent='全屏';\n  const compact=E('small',{class:'tg-compact-status',role:'status'},'采集中');\n  const title=E('span',{class:'tg-compact-title'},'网络拓扑');\n  toolbar.prepend(title);toolbar.append(toggle,compact);toolbar.after(advanced);\n  const info=E('div',{class:'tg-topology-info'});\n  const legend=Array.from(this.content.children).find(e=>e!==this.mediumSummary&&e.classList.contains('tgeek-nettop-legend'));\n  const notes=this.content.querySelector('.tgeek-nettop-notes');\n  info.append(this.message,this.mediumSummary,this.pveSummary);if(legend)info.appendChild(legend);if(notes)info.appendChild(notes);\n  advanced.appendChild(info);\n  const syncStatus=()=>{const msg=this.message.textContent||'';const warning=/过期|不可用|失败|无法/.test(msg);const at=this.data?.sampled_at;compact.textContent=warning?'采样异常':this.collecting||this.busy?'采集中':Number.isFinite(at)?'采样 '+new Date(at*1000).toLocaleTimeString():'采集中';compact.title=msg;compact.dataset.warning=String(warning);};\n  new MutationObserver(syncStatus).observe(this.message,{childList:true,characterData:true,subtree:true});syncStatus();\n  this.content.prepend(E('style',{},\".tgeek-nettop .tg-compact-title{font-size:15px;font-weight:500;white-space:nowrap;margin-right:8px}.tgeek-nettop .tg-compact-status{margin-left:auto;min-width:0;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--text-color-medium,#64748b)}.tgeek-nettop .tg-compact-status[data-warning=true]{color:var(--error-color-high,#b45309)}.tgeek-nettop .tgeek-nettop-toolbar{gap:5px!important;margin:0 0 6px!important;flex-wrap:nowrap!important;overflow-x:auto;align-items:center}.tgeek-nettop .tgeek-nettop-toolbar>button{flex:none;min-height:30px;padding:4px 8px;white-space:nowrap!important;font-weight:400}.tgeek-nettop .tg-topology-advanced[hidden]{display:none!important}.tgeek-nettop .tg-topology-advanced:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.tgeek-nettop .tg-topology-info{flex:1 1 100%;display:grid;gap:3px;min-width:0}.tgeek-nettop .tg-topology-info small{font-size:11px;line-height:1.5}.tgeek-nettop>details>summary{display:none!important}.tgeek-nettop-fullscreen .tgeek-nettop-tools-open .tg-topology-advanced:not([hidden]){display:flex!important}@media(max-width:900px){.tgeek-nettop .tg-compact-title{font-size:13px;margin-right:2px}.tgeek-nettop .tg-compact-status{display:none}.tgeek-nettop .tgeek-nettop-toolbar>button{min-height:36px!important;padding:3px 7px}}\"));\n  this.details=E('details',{open:''},")
  topology.write_text(t)
+
+ # Web switch HTTP authentication; no credential exposure in RPC status or process arguments.
+ web_file=a.output/"www/luci-static/resources/tgeek/switches.js"
+ web_src=web_file.read_text()
+ if web_src.count("'web_fdb','terminal_ports'];")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("'web_fdb','terminal_ports'];","'web_fdb','terminal_ports','web_auth'];")
+ if web_src.count("'Web 管理 · 导入 MAC 表'")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("'Web 管理 · 导入 MAC 表'","'Web 管理 · 账号认证 / MAC 表'")
+ if web_src.count("   const fdb=E('textarea'")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("   const fdb=E('textarea'","   const webAuth=E('select',{},[E('option',{value:'none'},'无需认证 / 手动导入'),E('option',{value:'http'},'HTTP Basic / Digest 自动协商')]);\n   webAuth.value=row.web_auth||'none';\n   const webUser=field('username','text','Web 登录账号');\n   const webPassword=field('password','password',row.web_has_password?'留空保留已保存密码':'Web 登录密码');\n   webPassword.value='';\n   const webCredentials=E('div',{},[inputRow('Web 用户名',webUser),inputRow('Web 密码',webPassword),E('p',{},'仅对同一内网管理地址发起只读 HTTP 认证请求，不跳转。HTTP 明文认证有风险，优先 HTTPS。普通网页登录表单需要对应品牌/型号适配，暂不支持自动表单登录。')]);\n   const authToggle=()=>{webCredentials.hidden=webAuth.value!=='http';};\n   webAuth.addEventListener('change',authToggle);authToggle();\n   const fdb=E('textarea'")
+ if web_src.count("inputRow('管理网址',webUrl),login,inputRow('MAC 表',fdb)")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("inputRow('管理网址',webUrl),login,inputRow('MAC 表',fdb)","inputRow('管理网址',webUrl),inputRow('Web 认证',webAuth),webCredentials,login,inputRow('MAC 表（可选）',fdb)")
+ if web_src.count("save(ip,label.value.trim(),method,username.value,password.value,\n     privacy.value,community.value,enabled.checked,webUrl.value.trim(),fdb.value,terminalPorts.value)")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("save(ip,label.value.trim(),method,username.value,password.value,\n     privacy.value,community.value,enabled.checked,webUrl.value.trim(),fdb.value,terminalPorts.value)","save(ip,label.value.trim(),method,method==='web'?webUser.value.trim():username.value,method==='web'?webPassword.value:password.value,\n     privacy.value,community.value,enabled.checked,method==='web'?(webUrl.value.trim()||'http://'+ip):webUrl.value.trim(),fdb.value,terminalPorts.value,webAuth.value)")
+ if web_src.count("const url=new URL(webUrl.value.trim());")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("const url=new URL(webUrl.value.trim());","const url=new URL(webUrl.value.trim()||'http://'+address.value.trim());")
+ web_file.write_text(web_src)
+ web_file=a.output/"usr/share/tgeek-panel/switch-config.lua"
+ web_src=web_file.read_text()
+ if web_src.count("  local url=type(v.web_url)=='string' and v.web_url or ''")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("  local url=type(v.web_url)=='string' and v.web_url or ''","  n.web_auth=v.web_auth or 'none'\n  if n.web_auth~='none' and n.web_auth~='http' then return end\n  if n.web_auth=='http' then\n   local ix,iy=tonumber(x),tonumber(y)\n   if not (ix==10 or ix==172 and iy>=16 and iy<=31 or ix==192 and iy==168) then return end\n   if type(v.username)~='string' or #v.username<1 or #v.username>128 or v.username:find('[:%c]') then return end\n   if type(v.password)~='string' or #v.password<1 or #v.password>256 or v.password:find('%c') then return end\n   n.username=v.username;n.password=v.password\n  end\n  local url=type(v.web_url)=='string' and v.web_url or ''")
+ web_file.write_text(web_src)
+ web_file=a.output/"usr/libexec/rpcd/tgeek.switches"
+ web_src=web_file.read_text()
+ if web_src.count("\"terminal_ports\":\"\"},\"remove\"")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("\"terminal_ports\":\"\"},\"remove\"","\"terminal_ports\":\"\",\"web_auth\":\"\"},\"remove\"")
+ if web_src.count("web_url=n.web_url,web_fdb=n.web_fdb")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("web_url=n.web_url,web_fdb=n.web_fdb","web_url=n.web_url,web_auth=n.web_auth,web_has_password=n.version=='web' and n.password~=nil or nil,web_fdb=n.web_fdb")
+ if web_src.count(" if entry.version=='web'then entry.web_at=os.time()end")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace(" if entry.version=='web'then entry.web_at=os.time()end"," if entry.version=='web'then\n  entry.web_at=old and old.web_fdb==entry.web_fdb and old.web_at or os.time()\n  if entry.web_auth=='none' then entry.username=nil;entry.password=nil end\n end")
+ web_file.write_text(web_src)
+ web_file=a.output/"usr/libexec/tgeek-topology-switches.lua"
+ web_src=web_file.read_text()
+ if web_src.count("  write(job..'/url',n.web_url)")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("  write(job..'/url',n.web_url)","  write(job..'/url',n.web_url)\n  if n.web_auth=='http' then\n   local function quote(v)return '\"'..v:gsub('\\\\','\\\\\\\\'):gsub('\"','\\\\\"')..'\"'end\n   write(job..'/http-auth.conf','anyauth\\nuser = '..quote(n.username..':'..n.password)..'\\n')\n  end")
+ web_file.write_text(web_src)
+ web_file=a.output/"usr/libexec/tgeek-topology-collect"
+ web_src=web_file.read_text()
+ if web_src.count("            code=$(curl --silent --insecure --connect-timeout 2 --max-time 4 --max-redirs 0 \\\n                --output /dev/null --write-out '%{http_code}' \"$url\" 2>/dev/null) || code=000")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("            code=$(curl --silent --insecure --connect-timeout 2 --max-time 4 --max-redirs 0 \\\n                --output /dev/null --write-out '%{http_code}' \"$url\" 2>/dev/null) || code=000","            auth=none\n            if [ -s \"$job/http-auth.conf\" ]; then\n                auth=requested\n                code=$(curl -q --config \"$job/http-auth.conf\" --silent --connect-timeout 2 --max-time 4 --max-redirs 0 --noproxy '*' \\\n                    --output /dev/null --write-out '%{http_code}' \"$url\" 2>/dev/null) || code=000\n                rm -f \"$job/http-auth.conf\"\n            else\n                code=$(curl -q --silent --insecure --connect-timeout 2 --max-time 4 --max-redirs 0 --noproxy '*' \\\n                    --output /dev/null --write-out '%{http_code}' \"$url\" 2>/dev/null) || code=000\n            fi")
+ if web_src.count("        printf '{\"status\":\"%s\",\"http_status\":%s}\\n' \"$state\" \"$code\" > \"$job/probe\"")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("        printf '{\"status\":\"%s\",\"http_status\":%s}\\n' \"$state\" \"$code\" > \"$job/probe\"","        printf '{\"status\":\"%s\",\"http_status\":%s,\"auth\":\"%s\"}\\n' \"$state\" \"$code\" \"${auth:-none}\" > \"$job/probe\"")
+ web_file.write_text(web_src)
+ web_file=a.output/"usr/share/tgeek-panel/topology-snmp.lua"
+ web_src=web_file.read_text()
+ if web_src.count("  sw.web_http_status=tonumber(probe.http_status)")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("  sw.web_http_status=tonumber(probe.http_status)","  sw.web_http_status=tonumber(probe.http_status)\n  sw.web_auth_requested=probe.auth=='requested'")
+ if web_src.count("web_http_status=s.web_http_status,web_probe_at=s.web_probe_at")!=1:raise ValueError("Web switch patch anchor missing")
+ web_src=web_src.replace("web_http_status=s.web_http_status,web_probe_at=s.web_probe_at","web_http_status=s.web_http_status,web_auth_requested=s.web_auth_requested,web_probe_at=s.web_probe_at")
+ web_file.write_text(web_src)
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
- for generated in (panel,topology,dashboard):
+ for generated in (panel,topology,dashboard,a.output/"www/luci-static/resources/tgeek/switches.js"):
   subprocess.run(["node","--check",str(generated)],check=True)
 
  print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
