@@ -74,7 +74,20 @@ class StaticChecks(unittest.TestCase):
         self.assertFalse(any(PKGS.rglob("luci.js")))
         self.assertFalse(any(PKGS.rglob("form.js")))
         for path in THEME.rglob("*.ut"):
-            self.assertIn("themes/bootstrap/", path.read_text())
+            content = path.read_text()
+            if path.name in ("header.ut", "footer.ut"):
+                self.assertIn("TGEEK-owned adaptation of themes/bootstrap/", content)
+            else:
+                self.assertIn("themes/bootstrap/", content)
+        header = (THEME / "ucode/template/themes/tgeek/header.ut").read_text()
+        footer = (THEME / "ucode/template/themes/tgeek/footer.ut").read_text()
+        nav = (THEME / "htdocs/luci-static/tgeek/navigation.js").read_text()
+        self.assertIn("cascade.css?v={# PKG_VERSION #}", header)
+        self.assertIn("tg-nav-skeleton", header)
+        self.assertIn("ui.menu.load()", nav)
+        self.assertNotIn("MutationObserver", nav)
+        self.assertIn("tgeek-nav-fallback", footer)
+        self.assertIn("Lua compatibility mode active", footer)
         script = (APP / "root/usr/libexec/tgeek-ui-apps").read_text()
         self.assertIn("BASE=/tmp/tgeek-apps", script)
         self.assertIn("NATIVE=/usr/libexec/package-manager-call", script)

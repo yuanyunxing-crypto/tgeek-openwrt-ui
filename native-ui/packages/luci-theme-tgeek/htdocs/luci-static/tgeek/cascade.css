@@ -208,3 +208,15 @@ body>header .brand.tgeek-has-shared-brand .tgeek-shared-brand{box-sizing:content
  .tg-port-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tgeek-footer-signature{gap:6px}
 }
+
+/* Initial shell is emitted by the server, not reconstructed from Bootstrap. */
+.tg-nav-skeleton{display:none}
+@media(min-width:901px){
+ body.tgeek-nav-pending:not(.tgeek-nav-fallback)>header{position:sticky;top:0;display:flex;align-items:center;height:44px;min-height:44px;padding:0 16px;box-sizing:border-box;background:var(--background-color-high,#fff);border-bottom:1px solid var(--border-color-medium,#e6eaf0);box-shadow:none}
+ body.tgeek-nav-pending:not(.tgeek-nav-fallback)>header .brand{display:flex;align-items:center;gap:9px;color:var(--text-color-highest,#101b30);text-shadow:none;font-size:14px}
+ body.tgeek-nav-pending:not(.tgeek-nav-fallback)>header .brand:before{content:"TGEEK";font-size:13px;color:#2D5092;border-right:2px solid #F58025;padding-right:10px}
+ body.tgeek-nav-pending:not(.tgeek-nav-fallback)>header .tg-nav-skeleton{display:flex;position:fixed;top:44px;left:0;bottom:0;width:266px;box-sizing:border-box;padding:16px 14px;flex-direction:column;gap:18px;background:var(--background-color-high,#fff);border-right:1px solid var(--border-color-medium,#e6eaf0);pointer-events:none}
+ .tg-nav-skeleton i{display:block;width:55%;height:10px;border-radius:4px;background:var(--border-color-medium,#e6eaf0)}
+}
+body.tgeek-nav-pending:not(.tgeek-nav-fallback)>header #topmenu{visibility:hidden!important;animation:none!important}
+body.tgeek-ready>header .tg-nav-skeleton,body.tgeek-nav-fallback>header .tg-nav-skeleton{display:none!important}

@@ -1,4 +1,31 @@
-{% if (!blank_page): %}
+{# TGEEK-owned adaptation of themes/bootstrap/footer.ut (Apache-2.0); keep native version credits and tab containers. #}
+		{% if (!blank_page): %}
+		</div>
+		<footer>
+			<span>
+				Powered by
+				<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">
+					{{ version.luciname }} ({{ version.luciversion }})</a>
+				/
+				<a href="{{ entityencode(version.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">
+					{{ version.distname }} {{ version.distversion }} ({{ version.distrevision }})</a>
+				{% if (lua_active): %}
+					/ {{ _('Lua compatibility mode active') }}
+				{% endif %}
+			</span>
+			<ul class="breadcrumb pull-right" id="modemenu" style="display:none"></ul>
+		</footer>
+		<script>
+/* Native menu is emergency fallback only, never the normal renderer. */
+window.setTimeout(function(){
+ if (!document.body.classList.contains('tgeek-ready') && !document.body.classList.contains('tgeek-nav-fallback')) {
+  document.body.classList.remove('tgeek-nav-pending');
+  document.body.classList.add('tgeek-nav-fallback');
+  L.require('menu-bootstrap');
+ }
+}, 8000);
+</script>
 <script defer src="{{ media }}/footer-brand.js?v={# PKG_VERSION #}" data-version="{# PKG_VERSION #}"></script>
-{% endif %}
-{% include('themes/bootstrap/footer') %}
+		{% endif %}
+	</body>
+</html>

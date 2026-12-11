@@ -66,18 +66,60 @@
   mode.addEventListener('click',()=>{pref=({system:'light',light:'dark',dark:'system'})[pref];save('tgeek.color',pref);apply()});if(media.addEventListener)media.addEventListener('change',apply);header.appendChild(mode);apply();
   show(current,compact);document.body.classList.remove('tgeek-nav-pending','tgeek-nav-fallback');document.body.classList.add('tgeek-ready')
  }
- function start(){const menu=document.getElementById('topmenu'),header=document.querySelector('body > header');if(!menu||!header)return;
-  document.body.classList.add('tgeek-nav-pending');
-  let observer=null,timer=null;
-  function fallback(){document.body.classList.remove('tgeek-nav-pending');document.body.classList.add('tgeek-nav-fallback');header.querySelector('.tgeek-rail')?.remove();header.querySelector('.tgeek-mode')?.remove();header.querySelector('.tg-mobile-menu')?.remove();header.querySelector('.tg-mobile-shade')?.remove();document.body.classList.remove('tg-drawer-open')}
-  function ready(){return menu.children.length>0&&menu.style.display!=='none'&&!!menu.querySelector('li>a')}
-  function attempt(){if(!ready())return false;try{init(menu,header);if(!document.body.classList.contains('tgeek-ready'))return false;if(observer)observer.disconnect();if(timer)clearTimeout(timer);return true}catch(e){if(observer)observer.disconnect();if(timer)clearTimeout(timer);fallback();return true}}
-  if(attempt())return;
-  observer=new MutationObserver(attempt);
-  observer.observe(menu,{childList:true,subtree:true,attributes:true,attributeFilter:['style','href']});
-  timer=setTimeout(()=>{if(!document.body.classList.contains('tgeek-ready'))fallback()},4500);
+ function start(){
+  const menu=document.getElementById('topmenu'),header=document.querySelector('body > header');
+  if(!menu||!header)return;
+  const modes=document.getElementById('modemenu'),tabs=document.getElementById('tabmenu');
+  let failed=false,finished=false;
+  function fallback(){
+   if(failed||finished)return;failed=true;
+   document.body.classList.remove('tgeek-nav-pending','tgeek-ready','tg-drawer-open','tgeek-compact');
+   document.body.classList.add('tgeek-nav-fallback');
+   menu.replaceChildren();menu.style.display='none';
+   if(modes){modes.replaceChildren();modes.style.display='none'}
+   if(tabs){tabs.replaceChildren();tabs.style.display='none'}
+   for(const cls of ['.tgeek-rail','.tgeek-mode','.tg-mobile-menu','.tg-mobile-shade'])header.querySelector(cls)?.remove();
+   L.require('menu-bootstrap').catch(()=>{});
+  }
+  const timer=setTimeout(fallback,6500);
+  function link(node,path){return E('a',{href:L.url(...path)},[_(node.title)])}
+  L.require('ui').then(ui=>ui.menu.load().then(tree=>({ui,tree}))).then(({ui,tree})=>{
+   if(failed||document.body.classList.contains('tgeek-nav-fallback'))return;
+   const children=n=>ui.menu.getChildren(n);
+   const requested=L.env.requestpath||[],dispatched=L.env.dispatchpath||[];
+   const roots=children(tree),active=roots.find(n=>n.name===requested[0])||roots[0];
+   if(!active)throw Error('No authorized menu');
+   const fragment=document.createDocumentFragment();
+   for(const group of children(active)){
+    const path=[active.name,group.name],items=children(group);
+    const submenu=E('ul',{class:'dropdown-menu'},items.map(n=>E('li',{},[link(n,path.concat(n.name))])));
+    const a=items.length?E('a',{href:'#',class:'menu'},[_(group.title)]):link(group,path);
+    fragment.appendChild(E('li',{class:items.length?'dropdown':''},items.length?[a,submenu]:[a]));
+   }
+   if(!fragment.childNodes.length)throw Error('No authorized navigation groups');
+   if(modes){
+    modes.replaceChildren(...roots.map(n=>E('li',{class:n===active?'active':''},[link(n,[n.name])])));
+    if(roots.length>1)modes.style.display='';
+   }
+   // Keep native deep tab navigation, independent from the sidebar.
+   if(tabs&&dispatched.length>=3){
+    let node=tree;
+    for(const key of dispatched.slice(0,3))node=node?.children?.[key];
+    let path=dispatched.slice(0,3),depth=3;
+    while(node){
+     const list=children(node);if(!list.length)break;
+     tabs.appendChild(E('ul',{class:'tabs'},list.map(n=>E('li',{class:'tabmenu-item-'+n.name+(n.name===dispatched[depth]?' active':'')},[link(n,path.concat(n.name))]))));
+     tabs.style.display='';
+     node=list.find(n=>n.name===dispatched[depth]);if(node)path=path.concat(node.name);depth++;
+    }
+   }
+   // Assemble while hidden and activate TGEEK in the same JS turn.
+   menu.replaceChildren(fragment);
+   init(menu,header);
+   if(!document.body.classList.contains('tgeek-ready')){clearTimeout(timer);return;}
+   menu.style.display='';
+   finished=true;clearTimeout(timer);
+  }).catch(()=>{clearTimeout(timer);fallback()});
  }
- // Deferred script runs after HTML parsing; attach immediately rather than waiting
- // for other DOMContentLoaded handlers or hardware/data requests.
  start();
 })();
