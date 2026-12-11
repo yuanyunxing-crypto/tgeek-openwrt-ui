@@ -20,6 +20,11 @@ jobs:
           python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel-r50.tar.gz" "$RUNNER_TEMP/panel-root"
           find "$RUNNER_TEMP/panel-root" -name '*.js' -exec node --check {} \;
           echo "TGEEK_PANEL_ROOT=$RUNNER_TEMP/panel-root" >> "$GITHUB_ENV"
+      - name: Test terminal attachment memory
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+          lua5.1 native-ui/tests/attachment-memory.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
       - name: Build OpenWrt 24 IPK
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
       - uses: actions/upload-artifact@v4

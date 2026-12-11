@@ -269,6 +269,16 @@ def main():
  history_anchor="badge:last==='wireless'?'Wi-Fi · 上次':last==='wired'?'有线 · 上次':'上次链路'"
  if history_js.count(history_anchor)!=1:raise ValueError("history badge anchor missing")
  history_view.write_text(history_js.replace(history_anchor,"badge:last==='wireless'?'Wi-Fi · 上次':last==='wired'?'有线 · 上次':i.last_attachment_kind==='inferred'?'待辨 · 上次推断':'待辨 · 上次链路'"))
+ memory_file=a.output/"usr/share/tgeek-panel/topology-access.lua"
+ memory_src=memory_file.read_text()
+ if memory_src.count("     n.info.last_attachment_kind=kind")!=1:raise ValueError("history lease anchor missing")
+ memory_file.write_text(memory_src.replace("     n.info.last_attachment_kind=kind","     n.info.last_attachment_kind=kind\n     -- If the DHCP source failed, retain its last known unexpired lease only;\n     -- a readable source that no longer lists the lease remains authoritative.\n     if (out.partial or not (out.capabilities or {}).dhcp) and not n.info.lease_until then\n      local lease=last.info.lease_until\n      if lease==0 or type(lease)=='number'and lease>out.sampled_at then n.info.lease_until=lease end\n     end\n     n.info.last_attachment_vlan_parent=last.info.last_attachment_vlan_parent or (last.parent==last.info.switch_port and last.info.logical_vlan_parent or nil)\n     n.info.last_attachment_port=last.info.last_attachment_port or (last.parent==last.info.switch_port and last.info.switch_port or nil)\n     n.info.last_attachment_vlan=last.info.last_attachment_vlan or last.info.vlan"))
+ history_view=a.output/"www/luci-static/resources/tgeek/topology.js"
+ history_js=history_view.read_text()
+ for old,new in [("const legacyShared=nodes.filter(n=>n.info?.shared_downstream&&!(n.info?.concurrent_inference&&Number(n.info.active_clients)>1));","const legacyShared=nodes.filter(n=>n.info?.shared_downstream&&!(n.info?.concurrent_inference&&Number(n.info.active_clients)>1)&&!nodes.some(c=>c.parent===n.id&&c.link==='remembered'));"),(" // The logical tree belongs to OpenWrt. Show each confirmed carrier on"," // Retain the same logical VLAN port for a remembered physical port when\n // that VLAN still exists; never use a conflicting current FDB candidate.\n if(logicalView)for(const n of nodes.slice())if(n.kind==='client'&&n.link==='remembered'&&n.parent===n.info.last_attachment_port&&map.has(n.info.last_attachment_vlan_parent)&&map.has(n.info.last_attachment_port)){\n  const original=map.get(n.info.last_attachment_port),vid=n.info.last_attachment_vlan_parent,id='view:'+vid+':port:'+original.id;\n  add({...original,id,parent:vid,info:{...original.info,vlan:n.info.last_attachment_vlan},link:'membership'});n.parent=id;\n }\n // The logical tree belongs to OpenWrt. Show each confirmed carrier on")]:
+  if history_js.count(old)!=1:raise ValueError("history projection anchor missing")
+  history_js=history_js.replace(old,new)
+ history_view.write_text(history_js)
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,a.output/"www/luci-static/resources/tgeek/switches.js"):
