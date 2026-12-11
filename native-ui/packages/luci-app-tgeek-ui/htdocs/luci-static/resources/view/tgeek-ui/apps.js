@@ -2,10 +2,9 @@
 'require view';
 'require fs';
 'require ui';
-'require rpc';
 
 // Discover permitted native menu links; never invent plugin routes.
-const menuTree=rpc.declare({object:'luci',method:'getMenu',expect:{'':{}}});
+const menuTree=()=>ui.menu.load();
 const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/mosdns/i,mosdns:/mosdns/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,terminal:/ttyd/i};
 function links(tree){const out=[];function walk(node,path){if(!node||typeof node!=='object')return;if(path.length>=3&&path[0]==='admin'&&node.action&&['view','template','form','cbi'].includes(node.action.type))out.push({path:path.join('/'),title:node.title||path[path.length-1]});Object.entries(node.children||{}).forEach(([k,v])=>walk(v,path.concat(k)))}walk(tree,[]);return out}
 const cmd='/usr/libexec/tgeek-ui-apps';
