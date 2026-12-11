@@ -60,6 +60,16 @@ class StaticChecks(unittest.TestCase):
         self.assertIn(":not(.tgeek-nic-hardware):not(.tgeek-network-live)", prepare)
         self.assertFalse((APP / "htdocs/luci-static/resources/view/tgeek-ui/traffic.js").exists())
 
+    def test_brand_and_topology(self):
+        menu = json.loads((APP / "root/usr/share/luci/menu.d/luci-app-tgeek-ui.json").read_text())
+        self.assertEqual(menu["admin/system/tgeek-branding"]["action"]["path"], "tgeek-ui/branding")
+        self.assertEqual(menu["admin/system/tgeek-branding"]["depends"]["acl"], ["tgeek-ui-brand"])
+        prepare = (ROOT / "tools/prepare-panel.py").read_text()
+        self.assertIn("Math.min(2,(size.width-24)/choice.layout.width)", prepare)
+        self.assertIn("if(l.zones.length>1)", prepare)
+        view = (APP / "htdocs/luci-static/resources/view/tgeek-ui/topology.js").read_text()
+        self.assertIn("!root.contains(viewport)", view)
+
     def test_native_boundary(self):
         self.assertFalse(any(PKGS.rglob("luci.js")))
         self.assertFalse(any(PKGS.rglob("form.js")))

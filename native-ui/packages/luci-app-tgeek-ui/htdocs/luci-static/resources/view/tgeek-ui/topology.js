@@ -12,7 +12,7 @@ return view.extend({
   let frame=0,observer=null;
   function fitHeight(){
    frame=0;
-   if(!root.isConnected||!viewport||topology.fullscreenShell)return;
+   if(!root.isConnected||!viewport||!root.contains(viewport)||viewport.closest('.tgeek-nettop-fullscreen'))return;
    const bounds=viewport.getBoundingClientRect();
    const content=panel.querySelector('.tgeek-nettop-content');
    let tail=0;
@@ -21,7 +21,7 @@ return view.extend({
     tail+=e.getBoundingClientRect().height;
    }
    const bottom=window.visualViewport?window.visualViewport.height+window.visualViewport.offsetTop:window.innerHeight;
-   const height=Math.max(320,Math.floor(bottom-bounds.top-Math.min(tail,160)-36));
+   const height=Math.max(320,Math.floor(bottom-bounds.top-Math.min(tail,160)-16));
    if(viewport.style.height!==height+'px')viewport.style.height=height+'px';
   }
   function schedule(){if(!frame)frame=requestAnimationFrame(fitHeight)}

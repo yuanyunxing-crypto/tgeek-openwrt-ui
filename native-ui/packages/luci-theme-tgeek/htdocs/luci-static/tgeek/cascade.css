@@ -107,3 +107,8 @@ body>header .brand.tgeek-has-shared-brand:before{content:none!important;display:
 body>header .brand.tgeek-has-shared-brand{display:flex;align-items:center;gap:9px}
 body>header .brand .tgeek-shared-brand{display:block;width:auto;height:auto;max-width:132px;max-height:29px;object-fit:contain;flex:none}
 @media(max-width:900px){body>header .brand .tgeek-shared-brand{max-width:100px;max-height:26px}}
+
+/* Standalone topology: one full-width frame; content scrolls rather than shrinking to fit height. */
+.tgeek-monitor-topology .tgeek-nettop:not(.tgeek-nettop-fullscreen .tgeek-nettop){border:0!important;padding:0!important;margin:0!important;max-width:none!important}
+.tgeek-monitor-topology .tgeek-nettop-viewport{width:100%!important;max-width:none!important;min-width:0;scrollbar-gutter:auto!important}
+.tgeek-monitor-topology .tgeek-nettop-content{width:100%!important;max-width:none!important;min-width:0}
