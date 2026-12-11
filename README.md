@@ -1,16 +1,18 @@
-# TGEEK UI V1.0.5 Preview
+# TGEEK UI V1.0.6 Preview
 
-当前开发测试版：V1.0.5。原生 LuCI 极简主题与一体化监控、应用中心；内嵌 TGEEK Panel r50，不再需要单独安装监控面板。
+当前开发测试版：V1.0.6。原生 LuCI 极简主题与一体化监控、应用中心；内嵌 TGEEK Panel r50，不再需要单独安装监控面板。
 
 ## 安装与下载
 
-- **[V1.0.5 在线安装及迁移说明](TGEEK-UI-1.0.5-Install.md)**
-- [V1.0.5 Preview 发布页](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.0.5-preview)
-- [OpenWrt 25 APK 固定下载目录](release/v1.0.5/apk/)
-- [OpenWrt 24 IPK 固定下载目录](release/v1.0.5/ipk/)
-- [成功构建日志](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48725467844)
+- **[V1.0.6 在线安装及迁移说明](TGEEK-UI-1.0.6-Install.md)**
+- [V1.0.6 Preview 发布页](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.0.6-preview)
+- [OpenWrt 25 APK 固定下载目录](release/v1.0.6/apk/)
+- [OpenWrt 24 IPK 固定下载目录](release/v1.0.6/ipk/)
+- [成功构建日志](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/48727489216)
 
-## V1.0.5 更新
+## V1.0.6 更新
+
+修复终端设备零高度、补齐三个自研 APK 的发布者公钥验证安装。
 
 拓扑画布随内容窗口宽高变化，侧栏收起/展开时自动适配；修复终端列表高度压缩。保留原生功能和 r50 采集规则。
 
