@@ -1,0 +1,20 @@
+{
+  "tgeek-pve-pair": {
+    "description": "Manage TGEEK PVE pairing only",
+    "read": {
+      "ubus": {
+        "tgeek-pve-pair": [
+          "status"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "tgeek-pve-pair": [
+          "pair",
+          "disable"
+        ]
+      }
+    }
+  }
+}

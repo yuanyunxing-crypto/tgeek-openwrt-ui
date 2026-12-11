@@ -1,4 +1,37 @@
 'use strict';
 'require view';
+'require rpc';
+'require ui';
 'require view.tgeek.dashboard as dashboard';
-return view.extend({handleSave:null,handleSaveApply:null,handleReset:null,load:function(){return dashboard.load()},render:function(data){return E('div',{class:'tgeek-ui-monitor tgeek-monitor-hardware'},[E('h2',{},'硬件监控'),dashboard.render(data,'hardware')])}});
+const status=rpc.declare({object:'tgeek-pve-pair',method:'status',expect:{'':{}}});
+const pair=rpc.declare({object:'tgeek-pve-pair',method:'pair',params:['code'],expect:{'':{}}});
+const disable=rpc.declare({object:'tgeek-pve-pair',method:'disable',expect:{'':{}}});
+function pairing(){
+ const label=E('span',{},'正在读取配对状态…');
+ const code=E('input',{type:'password',autocomplete:'off',placeholder:'粘贴 PVE 终端生成的完整配对码','aria-label':'PVE 配对码'});
+ const button=E('button',{type:'button',class:'btn cbi-button-action'},'验证并配对');
+ const off=E('button',{type:'button',class:'btn'},'解除配对');
+ const writable=L.hasViewPermission();
+ function update(){return status().then(s=>{label.textContent=s.ok===false?'无法读取配对状态':s.enabled&&s.configured?'已配置 · '+s.url:'未配对（物理机无需设置）';off.disabled=!writable||!s.enabled}).catch(()=>{label.textContent='无法读取配对状态';off.disabled=true})}
+ code.disabled=button.disabled=!writable;
+ button.addEventListener('click',async()=>{button.disabled=true;off.disabled=true;try{const value=code.value;code.value='';const res=await pair(value);if(!res.ok)throw Error(res.error||'配对失败');label.textContent='配对成功，正在刷新';location.reload()}catch(e){ui.addNotification(null,E('p',{},e.message),'danger');await update()}finally{button.disabled=!writable}});
+ off.addEventListener('click',()=>ui.showModal('解除 PVE 配对',[E('p',{},'仅停止 TGEEK UI 读取宿主机数据，不停止 PVE 服务。'),E('button',{type:'button',class:'btn',click:ui.hideModal},'取消'),' ',E('button',{type:'button',class:'btn cbi-button-action',click:async()=>{ui.hideModal();try{const res=await disable();if(!res.ok)throw Error('解除配对失败');location.reload()}catch(e){ui.addNotification(null,E('p',{},e.message),'danger')}}},'确认')]));
+ update();
+ return E('section',{class:'tg-pve-pair'},[E('div',{class:'tg-pve-head'},[E('strong',{},'PVE 宿主采集'),label]),E('details',{},[E('summary',{},'配对设置'),E('p',{},['在 PVE SSH 执行一键安装命令，复制生成的配对码。已有 Exporter 无需重装。仅可信内网使用。 ',E('a',{href:'https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/main/TGEEK-UI-PVE-Install.md',target:'_blank',rel:'noopener noreferrer'},'安装教程')]),E('div',{class:'tg-pve-controls'},[code,button,off])])]);
+}
+const css=`
+.tgeek-monitor-hardware{font-family:inherit;font-size:14px;line-height:1.55;color:inherit}
+.tgeek-monitor-hardware .tgeek-dashboard,.tgeek-monitor-hardware .tgeek-dashboard *{font-family:inherit;text-shadow:none}
+.tgeek-monitor-hardware .tgeek-dashboard .tgeek-inventory{padding:16px!important;gap:18px!important;font-size:14px!important}
+.tgeek-monitor-hardware .tgeek-dashboard .tgeek-inventory-item{font-size:13px!important;margin:6px 0!important;line-height:1.55}
+.tgeek-monitor-hardware .tgeek-dashboard .tgeek-inventory-item strong{font-weight:500}
+.tgeek-monitor-hardware .tgeek-dashboard h3{font-size:16px!important;font-weight:600}
+.tgeek-monitor-hardware .tgeek-dashboard small,.tgeek-monitor-hardware .tgeek-dashboard .tgfm-sample-status,.tgeek-monitor-hardware .tgeek-dashboard .tgeek-pve-core{font-size:12px!important;opacity:1!important}
+.tgeek-monitor-hardware .tgeek-dashboard .tgfm-metric strong,.tgeek-monitor-hardware .tgeek-dashboard .tgeek-pve-summary strong{font-size:24px!important;font-weight:600;font-variant-numeric:tabular-nums}
+.tgeek-monitor-hardware .tgeek-dashboard .tgeek-disk-inventory{max-height:none!important;overflow:visible}
+.tg-pve-pair{border:1px solid var(--border-color-medium,#d5deeb);border-radius:6px;padding:12px 16px;margin-bottom:12px}
+.tg-pve-head,.tg-pve-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tg-pve-head{justify-content:space-between}.tg-pve-controls input{flex:1 1 240px;min-width:0}
+.tg-pve-pair details{margin-top:8px}
+`;
+return view.extend({handleSave:null,handleSaveApply:null,handleReset:null,load:function(){return dashboard.load()},render:function(data){return E('div',{class:'tgeek-ui-monitor tgeek-monitor-hardware'},[E('h2',{},'硬件监控'),pairing(),dashboard.render(data,'hardware'),E('style',{},css)])}});

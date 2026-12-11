@@ -22,6 +22,9 @@
   const request=window.L&&L.env&&Array.isArray(L.env.requestpath)?L.env.requestpath.join('/'):'';
   const bodyPage=document.body.dataset.page||'';
   const path=request.startsWith('admin/')?request:route(location.href);
+  const hardware=Array.from(menu.querySelectorAll('a[href]')).find(a=>route(a.getAttribute('href'))==='admin/system/tgeek-hardware');
+  const entry=location.pathname.replace(/\/$/,'');
+  if(hardware&&(/\/cgi-bin\/luci(?:\/admin)?$/.test(entry))&&!location.search&&!location.hash){location.replace(hardware.href);return}
   let active=null,best=0,activeLink=null;
   groups.forEach(g=>Array.from(g.querySelectorAll('a[href]')).forEach(a=>{
    if(a.getAttribute('href')==='#')return;
@@ -40,6 +43,7 @@
   groups.forEach(g=>{
    const a=g.querySelector(':scope > a'),sub=g.querySelector(':scope > ul'),label=a.textContent.trim(),sample=(sub&&sub.querySelector('a[href]'))||a;
    const parts=new URL(sample.href,location.href).pathname.split('/').filter(Boolean),i=parts.indexOf('admin'),key=i>=0?parts[i+1]:parts[parts.length-1];
+   if(sub&&(!route(a.getAttribute('href'))||a.getAttribute('href')==='#'))g.classList.add('tgeek-category-only');
    const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-controls','topmenu');b.appendChild(icon(key));const caption=document.createElement('span');caption.className='tgeek-rail-label';caption.textContent=label;b.appendChild(caption);
    b.addEventListener('click',()=>{if(!sub){a.click();return}show(g,current===g&&!compact)});
    if(sub&&a.getAttribute('href')==='#')a.addEventListener('click',e=>{if(desktop.matches){e.preventDefault();show(g,false)}});

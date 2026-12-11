@@ -97,3 +97,5 @@ body.tgeek-ready :focus-visible{outline:2px solid var(--primary-color-high);outl
  .tgeek-monitor-devices .tgeek-lan-row{grid-template-columns:minmax(65px,1fr) 38px minmax(55px,.7fr) minmax(55px,.7fr)!important}
  .tgeek-ui-monitor .tgeek-nettop-toolbar input{flex-basis:100%}
 }
+
+@media(min-width:901px){body.tgeek-ready>header #topmenu>li.tgeek-category-only>a{display:none!important}body.tgeek-ready>header #topmenu>li.tgeek-category-only>ul.dropdown-menu{margin-top:0}}
