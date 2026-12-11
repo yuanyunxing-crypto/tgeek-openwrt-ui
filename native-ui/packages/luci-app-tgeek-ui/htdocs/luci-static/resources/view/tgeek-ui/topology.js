@@ -6,7 +6,7 @@ return view.extend({
  render:function(){
   const panel=topology.render();
   const root=E('div',{class:'tgeek-ui-monitor tgeek-monitor-topology'},[
-   E('h2',{},'网络拓扑'),panel
+   panel
   ]);
   const viewport=panel.querySelector('.tgeek-nettop-viewport');
   let frame=0,observer=null;
