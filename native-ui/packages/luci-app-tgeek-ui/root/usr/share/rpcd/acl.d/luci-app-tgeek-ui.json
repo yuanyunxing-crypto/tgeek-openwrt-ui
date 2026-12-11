@@ -1,0 +1,28 @@
+{
+  "luci-app-tgeek-ui": {
+    "description": "TGEEK application catalog and restricted install tasks",
+    "read": {
+      "cgi-io": [
+        "exec"
+      ],
+      "file": {
+        "/usr/libexec/tgeek-ui-apps status": [
+          "exec"
+        ],
+        "/usr/libexec/tgeek-ui-apps job": [
+          "exec"
+        ]
+      }
+    },
+    "write": {
+      "cgi-io": [
+        "exec"
+      ],
+      "file": {
+        "/usr/libexec/tgeek-ui-apps start *": [
+          "exec"
+        ]
+      }
+    }
+  }
+}

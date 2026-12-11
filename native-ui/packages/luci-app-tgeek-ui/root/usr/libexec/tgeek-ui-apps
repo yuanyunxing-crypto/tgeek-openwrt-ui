@@ -1,0 +1,232 @@
+#!/bin/sh
+# On-demand package jobs only. All downloaded assets and logs are temporary.
+set -u
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+TMPDIR=/tmp
+export TMPDIR
+CAT=/usr/share/tgeek-ui/catalog.tsv
+ASSETS=/usr/share/tgeek-ui/assets.tsv
+BASE=/tmp/tgeek-apps
+NATIVE=/usr/libexec/package-manager-call
+
+fail() { printf 'error|%s\n' "$*" >&2; exit 1; }
+device() {
+ [ -r /etc/openwrt_release ] || fail "Missing OpenWrt release information"
+ . /etc/openwrt_release
+ release=$DISTRIB_RELEASE; arch=$DISTRIB_ARCH; target=$(printf '%s' "$DISTRIB_TARGET" | tr / _); kernel=$(uname -r)
+ case "$release" in
+  24.10.*) branch=24.10; pm=opkg; ext=ipk ;;
+  25.12.*) branch=25.12; pm=apk; ext=apk ;;
+  *) fail "Unsupported OpenWrt release: $release" ;;
+ esac
+ command -v "$pm" >/dev/null 2>&1 || fail "Package manager mismatch"
+ [ -x "$NATIVE" ] || fail "Native LuCI package manager missing"
+}
+load_installed() {
+ if [ "$pm" = apk ]; then
+  raw=$(apk list --installed --manifest) || fail "Cannot read installed packages"
+  installed=$(printf '%s\n' "$raw" | awk 'NF>=2 {print $1, $2}')
+ else
+  raw=$(opkg list-installed) || fail "Cannot read installed packages"
+  installed=$(printf '%s\n' "$raw" | awk 'NF>=3 {print $1, $3}')
+ fi
+}
+version() { printf '%s\n' "$installed" | awk -v p="$1" '$1==p {print $2; exit}'; }
+getrow() { awk -F '|' -v p="$1" '$1==p {print;exit}' "$CAT"; }
+matching() {
+ awk -F '|' -v i="$1" -v b="$branch" -v r="$release" -v a="$arch" -v t="$target" -v k="$kernel" \
+ '$1==i && $2==b && ($3=="*"||$3==r) && ($4=="*"||$4==a) && ($5=="*"||$5==t) && ($6=="*"||$6==k)' "$ASSETS"
+}
+readrow() {
+ IFS='|' read -r id mode pkgs lang requires label <<EOF
+$1
+EOF
+}
+classify() {
+ readrow "$1"
+ state=ready; count=0; present=0; versions=
+ if [ "$pkgs" != - ]; then
+  for pkg in $pkgs; do
+   count=$((count+1)); v=$(version "$pkg")
+   if [ -n "$v" ]; then present=$((present+1)); versions="$versions $pkg=$v"; fi
+  done
+ fi
+ if [ "$count" -gt 0 ] && [ "$present" -eq "$count" ]; then state=installed; return; fi
+ if [ "$mode" != official ]; then
+  matches=$(matching "$id")
+  if [ -z "$matches" ]; then state=unsupported; return; fi
+  if printf '%s\n' "$matches" | grep -q '|stage|'; then mode=stage; fi
+  if [ "$mode" = package ] && [ "$present" -gt 0 ]; then state=partial; return; fi
+  if [ "$mode" = package ] && [ "$requires" != - ] && [ -z "$(version "$requires")" ]; then state=requires; return; fi
+ fi
+}
+status() {
+ device; load_installed
+ printf 'device|%s|%s|%s|%s\n' "$release" "$arch" "$kernel" "$pm"
+ while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  classify "$line"
+  printf 'app|%s|%s|%s|%s|%s\n' "$id" "$mode" "$state" "$versions" "$label"
+ done < "$CAT"
+}
+ensure_base() {
+ if [ ! -e "$BASE" ]; then mkdir -m 700 "$BASE" || fail "Cannot create temporary directory"; fi
+ [ -d "$BASE" ] && [ ! -L "$BASE" ] && [ "$(stat -c '%u:%a' "$BASE")" = 0:700 ] || fail "Unsafe temporary directory"
+}
+latest() {
+ [ -d "$BASE" ] && [ ! -L "$BASE" ] && [ "$(stat -c '%u:%a' "$BASE")" = 0:700 ] || return 1
+ [ -f "$BASE/latest" ] && [ ! -L "$BASE/latest" ] || return 1
+ name=$(cat "$BASE/latest") || return 1
+ case "$name" in job.*) ;; *) return 1 ;; esac
+ case "$name" in *[!A-Za-z0-9.]*) return 1 ;; esac
+ job="$BASE/$name"
+ [ -d "$job" ] && [ ! -L "$job" ]
+}
+job_status() {
+ if ! latest; then printf 'idle\n'; return; fi
+ state=$(cat "$job/state" 2>/dev/null || printf failed)
+ if [ "$state" = running ]; then
+  if (flock -n 9) 9<"$BASE/lock"; then state=interrupted; fi
+ fi
+ printf '%s\n%s\n' "$state" "$job"
+ tail -c 24000 "$job/log" 2>/dev/null || :
+}
+space() {
+ free=$(df -Pk /tmp | awk 'END {print $4}')
+ case "$free" in ''|*[!0-9]*) return 1;; esac
+ [ "$free" -ge 32768 ] || { echo "Insufficient /tmp space (need 32 MiB reserve)"; return 1; }
+}
+fetch_asset() {
+ fname=$1; url=$2; sha=$3; dest=$4
+ case "$fname" in ''|.*|*[!A-Za-z0-9._+-]*) echo "Unsafe asset name"; return 1;; esac
+ case "$url" in https://github.com/*|https://raw.githubusercontent.com/*) ;; *) echo "Unapproved asset source"; return 1;; esac
+ printf '%s\n' "$sha" | grep -Eq '^[0-9a-f]{64}$' || return 1
+ space || return 1
+ # Leave RAM headroom. Bound individual temporary files before downloading.
+ cap=$((free-16384)); [ "$cap" -le 262144 ] || cap=262144
+ echo "Download: $fname"
+ if ! (ulimit -f "$cap" && uclient-fetch -T 60 -O "$dest/$fname.part" "$url"); then
+  rm -f "$dest/$fname.part"; return 1
+ fi
+ actual=$(sha256sum "$dest/$fname.part" | awk '{print $1}')
+ if [ "$actual" != "$sha" ]; then echo "SHA256 mismatch: $fname"; rm -f "$dest/$fname.part"; return 1; fi
+ mv "$dest/$fname.part" "$dest/$fname"
+}
+native() {
+ "$NATIVE" "$@" >"$job/native.json" || return 1
+ jsonfilter -i "$job/native.json" -e '@.stdout' 2>/dev/null || :
+ jsonfilter -i "$job/native.json" -e '@.stderr' 2>/dev/null || :
+ code=$(jsonfilter -i "$job/native.json" -e '@.code' 2>/dev/null) || return 1
+ rm -f "$job/native.json"
+ [ "$code" = 0 ]
+}
+available() {
+ if [ "$pm" = apk ]; then
+  apk search -x "$1" 2>/dev/null | grep -q .
+ else
+  opkg list "$1" 2>/dev/null | awk -v p="$1" '$1==p {ok=1} END{exit !ok}'
+ fi
+}
+set_state() { printf '%s\n' "$1" >"$job/state.new" && mv "$job/state.new" "$job/state"; }
+worker() {
+ locale=$1; shift
+ echo "OpenWrt $release / $arch / $kernel; $pm"
+ echo "Temporary job: $job"
+ space || return 1
+ : >"$job/install.args" || return 1
+ : >"$job/official.args" || return 1
+ : >"$job/i18n.args" || return 1
+ : >"$job/package.dirs" || return 1
+ for selected in "$@"; do
+  classify "$(getrow "$selected")"
+  [ "$state" = ready ] || { echo "Cannot process $id: $state"; return 1; }
+  echo "$label: $mode"
+  if [ "$mode" = official ]; then
+   for pkg in $pkgs; do
+    [ -n "$(version "$pkg")" ] || printf '%s\n' "$pkg" >>"$job/official.args"
+   done
+   if [ "$locale" = zh-cn ] && [ "$lang" != - ] && [ -z "$(version "$lang")" ]; then printf '%s\n' "$lang" >>"$job/i18n.args"; fi
+   continue
+  fi
+  dir="$job/$id"; mkdir "$dir" || return 1
+  matching "$id" >"$dir/assets.tsv"
+  [ -s "$dir/assets.tsv" ] || return 1
+  while IFS='|' read -r ai ab ar aa at ak kind fname url sha; do
+   fetch_asset "$fname" "$url" "$sha" "$dir" || return 1
+   if [ "$mode" = package ]; then
+    [ "$kind" = package ] || return 1
+    case "$fname" in *."$ext") ;; *) echo "Wrong package format"; return 1;; esac
+    printf '%s\n' "$dir/$fname" >>"$job/install.args"
+   fi
+  done <"$dir/assets.tsv"
+  if [ "$mode" = package ]; then printf '%s\n' "$dir" >>"$job/package.dirs"; else echo "Verified, staged only (no script executed): $dir"; fi
+ done
+ if [ -s "$job/install.args" ] || [ -s "$job/official.args" ]; then
+  echo "Refresh native package indexes"
+  native update || { echo "Package index update failed"; return 1; }
+  while IFS= read -r pkg; do
+   available "$pkg" || { echo "Unavailable in current software sources: $pkg"; return 1; }
+   printf '%s\n' "$pkg" >>"$job/install.args"
+  done <"$job/official.args"
+  while IFS= read -r pkg; do
+   if available "$pkg"; then printf '%s\n' "$pkg" >>"$job/install.args"; else echo "Optional language package unavailable: $pkg"; fi
+  done <"$job/i18n.args"
+  set --
+  while IFS= read -r arg; do set -- "$@" "$arg"; done <"$job/install.args"
+  [ "$#" -gt 0 ] || return 1
+  space || return 1
+  if [ "$pm" = apk ]; then
+   apk add --simulate "$@" || { echo "Native APK dependency/trust preflight failed"; return 1; }
+  else
+   opkg --noaction install "$@" || { echo "Native IPK dependency preflight failed"; return 1; }
+  fi
+  echo "Install using native LuCI package manager"
+  native install "$@" || { echo "Install failed; some packages may already have been changed"; return 1; }
+  # Only remove successful, task-owned direct package downloads.
+  while IFS= read -r dir; do
+   case "$dir" in "$job/"*) rm -rf "$dir";; esac
+  done <"$job/package.dirs"
+ fi
+ rm -f "$job/install.args" "$job/official.args" "$job/i18n.args" "$job/package.dirs"
+ echo "Finished. Staged assets, if any, remain under $job until reboot or manual removal."
+ return 0
+}
+start() {
+ [ "$(id -u)" = 0 ] || fail "Administrator required"
+ [ "$#" -ge 2 ] && [ "$#" -le 17 ] || fail "Invalid selection"
+ locale=$1; shift
+ case "$locale" in zh-cn|no-i18n) ;; *) fail "Invalid language option";; esac
+ device; load_installed
+ seen=" "
+ for selected in "$@"; do
+  case "$selected" in ''|*[!a-z0-9-]*) fail "Invalid app id";; esac
+  case "$seen" in *" $selected "*) fail "Duplicate app";; esac
+  line=$(getrow "$selected"); [ -n "$line" ] || fail "Unknown application"
+  classify "$line"; [ "$state" = ready ] || fail "$id: $state"
+  seen="$seen$selected "
+ done
+ ensure_base
+ exec 9>"$BASE/lock"
+ flock -n 9 || fail "Another TGEEK installation task is running"
+ # Recheck after obtaining lock; a prior job may have just installed a package.
+ load_installed
+ for selected in "$@"; do classify "$(getrow "$selected")"; [ "$state" = ready ] || fail "$id: $state"; done
+ job=$(mktemp -d "$BASE/job.XXXXXX") || fail "Cannot create task"
+ set_state running || fail "Cannot save task"
+ printf '%s\n' "$(basename "$job")" >"$BASE/latest.new" && mv "$BASE/latest.new" "$BASE/latest" || fail "Cannot save task"
+ (
+  trap '' HUP
+  trap 'set_state failed' INT TERM
+  if worker "$locale" "$@"; then set_state finished; else set_state failed; fi
+ ) </dev/null >"$job/log" 2>&1 &
+ printf 'started|%s\n' "$job"
+ exec 9>&-
+}
+case "$1" in
+ status) [ "$#" -eq 1 ] || fail "Invalid arguments"; status ;;
+ job) [ "$#" -eq 1 ] || fail "Invalid arguments"; job_status ;;
+ start) shift; start "$@" ;;
+ *) fail "Invalid operation" ;;
+esac
