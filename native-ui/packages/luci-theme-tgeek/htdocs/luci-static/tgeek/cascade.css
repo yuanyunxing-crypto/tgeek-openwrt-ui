@@ -220,3 +220,10 @@ body>header .brand.tgeek-has-shared-brand .tgeek-shared-brand{box-sizing:content
 }
 body.tgeek-nav-pending:not(.tgeek-nav-fallback)>header #topmenu{visibility:hidden!important;animation:none!important}
 body.tgeek-ready>header .tg-nav-skeleton,body.tgeek-nav-fallback>header .tg-nav-skeleton{display:none!important}
+
+/* Unified footer: brand, build and native credits share one inline flow. */
+body>footer .tgeek-footer-signature{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px;margin:0;font-size:12px;line-height:1.6;font-weight:400;min-width:0}
+body>footer .tgeek-footer-brand,body>footer .tgeek-footer-version{white-space:nowrap}
+body>footer .tgeek-footer-native{min-width:0;overflow-wrap:anywhere}
+body>footer .tgeek-footer-separator{color:var(--text-color-medium,#64748b)}
+@media(max-width:900px){body>footer .tgeek-footer-signature{gap:3px 7px}body>footer .tgeek-footer-separator{display:none}}

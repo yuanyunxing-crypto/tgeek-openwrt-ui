@@ -2,7 +2,11 @@
 		{% if (!blank_page): %}
 		</div>
 		<footer>
-			<span>
+			<div class="tgeek-footer-signature">
+				<a class="tgeek-footer-brand" href="https://www.tgeektech.com/" target="_blank" rel="noopener noreferrer">TGEEK · 钛极生活</a>
+				<span class="tgeek-footer-version">TGEEK UI V{# PKG_VERSION #}</span>
+				<span class="tgeek-footer-separator" aria-hidden="true">|</span>
+				<span class="tgeek-footer-native">
 				Powered by
 				<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">
 					{{ version.luciname }} ({{ version.luciversion }})</a>
@@ -12,7 +16,8 @@
 				{% if (lua_active): %}
 					/ {{ _('Lua compatibility mode active') }}
 				{% endif %}
-			</span>
+				</span>
+			</div>
 			<ul class="breadcrumb pull-right" id="modemenu" style="display:none"></ul>
 		</footer>
 		<script>
@@ -25,7 +30,6 @@ window.setTimeout(function(){
  }
 }, 8000);
 </script>
-<script defer src="{{ media }}/footer-brand.js?v={# PKG_VERSION #}" data-version="{# PKG_VERSION #}"></script>
 		{% endif %}
 	</body>
 </html>
