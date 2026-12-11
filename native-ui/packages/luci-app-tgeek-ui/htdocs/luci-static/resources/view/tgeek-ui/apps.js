@@ -69,7 +69,7 @@ return view.extend({
   }
   function updateApps(){
    return Promise.all([call(['status']).then(parse),menuTree().catch(()=>({}))]).then(([d,m])=>{data.links=links(m);data.apps=d.apps;
-    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):tr('直接安装','Direct install');c.action.replaceChildren(...actions(a))}});
+    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):a.mode==='feed'?tr('官方订阅','Upstream feed'):tr('直接安装','Direct install');c.action.replaceChildren(...actions(a))}});
     sync()
    }).catch(e=>{statusNode.textContent=e.message});
   }
@@ -93,7 +93,7 @@ return view.extend({
    if(busy||!writable||!checked.size)return;
    const selection=controls.filter(c=>checked.has(c.app.id)&&eligible(c.app)).map(c=>c.app);
    ui.showModal(tr('确认安装任务','Confirm application task'),[
-    E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁和未验证组合包仅校验暂存，不自动执行。第三方 APK 默认单次免签名安装，仍校验固定 SHA256；官方源保持原生验证。','Uses native package management and /tmp. Package hooks may start services. Network patches and unverified bundles are staged, not executed. Third-party APKs use a per-command signature exception after pinned SHA256 verification; official feeds retain native verification.')),
+    E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁和未验证组合包仅校验暂存，不自动执行。选择 Nikki 会添加其官方专用订阅源及中文包。第三方本地 APK 默认单次免签名安装，仍校验固定 SHA256；官方源保持原生验证。','Uses native package management and /tmp. Package hooks may start services. Network patches and unverified bundles are staged, not executed. Third-party APKs use a per-command signature exception after pinned SHA256 verification; official feeds retain native verification.')),
     E('ul',{},selection.map(a=>E('li',{},a.label+(a.mode==='stage'?tr(' · 仅暂存',' · Stage only'):tr(' · 安装',' · Install'))))),
     E('div',{'class':'right'},[
      E('button',{type:'button','class':'btn','click':ui.hideModal},tr('取消','Cancel')),' ',
@@ -113,7 +113,7 @@ return view.extend({
     const box=E('input',{type:'checkbox','aria-label':app.label});
     const state=E('span',{},states[app.state]||app.state);
     const version=E('span',{},app.version||'—');
-    const mode=E('span',{},app.mode==='stage'?tr('仅暂存','Stage only'):app.mode==='official'?tr('官方源','Official feed'):tr('直接安装','Direct install'));
+    const mode=E('span',{},app.mode==='stage'?tr('仅暂存','Stage only'):app.mode==='official'?tr('官方源','Official feed'):app.mode==='feed'?tr('官方订阅','Upstream feed'):tr('直接安装','Direct install'));
     const action=actions(app);
     const actionCell=E('div',{'class':'td'},action);const control={app,box,state,version,mode,action:actionCell};controls.push(control);
     box.addEventListener('change',()=>{if(box.checked){checked.add(id);if(id==='device-routing'&&app.state==='requires')checked.add('nikki')}else{checked.delete(id);if(id==='nikki'&&controls.some(c=>c.app.id==='device-routing'&&c.app.state==='requires'))checked.delete('device-routing')}sync()});

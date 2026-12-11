@@ -57,7 +57,11 @@ classify() {
   done
  fi
  if [ "$count" -gt 0 ] && [ "$present" -eq "$count" ]; then
-  if [ "$id" = mosdns-base ] && [ -z "$(version luci-i18n-mosdns-zh-cn)" ]; then state=ready; else state=installed; return; fi
+  if { [ "$id" = mosdns-base ] && [ -z "$(version luci-i18n-mosdns-zh-cn)" ]; } || { [ "$id" = nikki ] && [ -z "$(version luci-i18n-nikki-zh-cn)" ]; }; then state=ready; else state=installed; return; fi
+ fi
+ if [ "$id" = nikki ]; then
+  matches=$(matching "$id"); [ -n "$matches" ] || { state=unsupported; return; }
+  mode=feed; return
  fi
  if [ "$mode" != official ]; then
   matches=$(matching "$id")
@@ -175,6 +179,11 @@ worker() {
   classify "$(getrow "$selected")"
   [ "$state" = ready ] || { echo "Cannot process $id: $state"; return 1; }
   echo "$label: $mode"
+  if [ "$mode" = feed ]; then
+   mkdir "$job/nikki" || return 1
+   printf "%s\n" "$job/nikki" >"$job/nikki-feed.args"
+   continue
+  fi
   if [ "$mode" = official ]; then
    for pkg in $pkgs; do
     [ -n "$(version "$pkg")" ] || printf '%s\n' "$pkg" >>"$job/official.args"
@@ -207,6 +216,10 @@ worker() {
   fi
   if [ "$mode" != stage ]; then printf '%s\n' "$dir" >>"$job/package.dirs"; else echo "Verified, staged only (no script executed): $dir"; fi
  done
+ if [ -s "$job/nikki-feed.args" ]; then
+  /usr/libexec/tgeek-nikki-feed "$job/nikki" || { echo "Nikki feed installation failed"; return 1; }
+  load_installed
+ fi
  if [ -s "$job/thirdparty.args" ] || [ -s "$job/official.args" ]; then
   echo "Refresh native package indexes"
   native update || { echo "Package index update failed"; return 1; }
@@ -220,6 +233,7 @@ worker() {
   # Abort if another administrator changed a selected package while downloading.
   load_installed
   for selected in "$@"; do
+   [ "$selected" != nikki ] || [ ! -s "$job/nikki-feed.args" ] || continue
    classify "$(getrow "$selected")"
    [ "$state" = ready ] || { echo "Selected app changed during download: $id ($state)"; return 1; }
   done
@@ -252,6 +266,7 @@ worker() {
   done <"$job/package.dirs"
  fi
  rm -f "$job/install.args" "$job/official.args" "$job/i18n.args" "$job/package.dirs" "$job/thirdparty.args"
+ if [ -s "$job/nikki-feed.args" ]; then rm -rf "$job/nikki"; rm -f "$job/nikki-feed.args"; fi
  echo "Finished. Staged assets, if any, remain under $job until reboot or manual removal."
  return 0
 }

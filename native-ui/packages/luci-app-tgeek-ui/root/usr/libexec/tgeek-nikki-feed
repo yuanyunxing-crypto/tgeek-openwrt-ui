@@ -1,0 +1,52 @@
+#!/bin/sh
+# Nikki official subscription, restricted to its own repository file.
+set -eu
+umask 077
+. /etc/openwrt_release
+case "$DISTRIB_RELEASE" in 24.10.*) branch=openwrt-24.10;;25.12.*) branch=openwrt-25.12;;*) exit 1;;esac
+case "$DISTRIB_ARCH" in ''|*[!A-Za-z0-9_-]*) exit 1;;esac
+[ -x /sbin/fw4 ] || exit 1
+base=https://nikkinikki.pages.dev
+url="$base/$branch/$DISTRIB_ARCH/nikki"
+work=$1
+[ -d "$work" ] || exit 1
+fetch(){ curl -fLsS --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 90 "$1" -o "$2"; }
+if [ "$branch" = openwrt-25.12 ]; then
+    fetch "$base/public-key.pem" "$work/nikki.pem"
+    # Trust the key delivered by the official Nikki HTTPS endpoint, as feed.sh does.
+    mkdir -p /etc/apk/keys /etc/apk/repositories.d
+    dest=/etc/apk/repositories.d/tgeek-nikki.list
+    entry="$url/packages.adb"
+    # Do not duplicate a pre-existing official subscription.
+    if ! grep -Fqx "$entry" /etc/apk/repositories /etc/apk/repositories.d/*.list 2>/dev/null; then
+        printf '%s\n' "$entry" > "$dest.new"
+        chmod 644 "$dest.new"; mv "$dest.new" "$dest"
+    fi
+    install -m 644 "$work/nikki.pem" /etc/apk/keys/nikki.pem
+    apk update
+    if apk info -e luci-app-nikki >/dev/null 2>&1 && apk info -e nikki >/dev/null 2>&1; then
+        apk add --simulate luci-i18n-nikki-zh-cn
+        apk add luci-i18n-nikki-zh-cn
+    else
+        apk add --simulate nikki luci-app-nikki luci-i18n-nikki-zh-cn
+        apk add nikki luci-app-nikki luci-i18n-nikki-zh-cn
+    fi
+else
+    fetch "$base/key-build.pub" "$work/key-build.pub"
+    opkg-key add "$work/key-build.pub"
+    dest=/etc/opkg/tgeek-nikki.conf
+    entry="src/gz nikki $url"
+    if ! grep -Fqx "$entry" /etc/opkg.conf /etc/opkg/*.conf 2>/dev/null; then
+        if grep -Eq '^[[:space:]]*src(/gz)?[[:space:]]+nikki[[:space:]]' /etc/opkg.conf /etc/opkg/*.conf 2>/dev/null; then
+            echo 'Existing Nikki feed differs; review it in native package manager';exit 1
+        fi
+        printf '%s\n' "$entry" > "$dest.new";chmod 644 "$dest.new";mv "$dest.new" "$dest"
+    fi
+    opkg update
+    if opkg status luci-app-nikki | grep -q '^Status: .* installed$' && opkg status nikki | grep -q '^Status: .* installed$'; then
+        opkg install luci-i18n-nikki-zh-cn
+    else
+        opkg install nikki luci-app-nikki luci-i18n-nikki-zh-cn
+    fi
+fi
+echo 'Nikki official feed and Chinese translation installed.'
