@@ -80,3 +80,20 @@ body.tgeek-ready :focus-visible{outline:2px solid var(--primary-color-high);outl
  body.tgeek-ready>header #topmenu{box-sizing:border-box}
  body.tgeek-ready>header #topmenu>li.tgeek-open>ul.dropdown-menu{display:block;visibility:visible;min-width:0}
 }
+
+/* V1.0.5: available content width, not full screen width or old dashboard frame. */
+@media(min-width:901px){
+ body.tgeek-ready #maincontent{box-sizing:border-box;max-width:none;min-width:0}
+}
+.tgeek-ui-monitor,.tgeek-ui-monitor .tgeek-dashboard,.tgeek-ui-monitor .tgeek-panel,.tgeek-ui-monitor .tgeek-nettop-content{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.tgeek-monitor-topology .tgeek-nettop-viewport{height:calc(100dvh - 240px);min-height:320px;max-width:100%;box-sizing:border-box}
+.tgeek-ui-monitor .tgeek-nettop-toolbar{display:flex;flex-wrap:wrap;gap:6px}
+.tgeek-ui-monitor .tgeek-nettop-toolbar>*{min-width:0;max-width:100%}
+.tgeek-ui-monitor .tgeek-nettop-toolbar input{flex:1 1 220px}
+.tgeek-monitor-devices .tgeek-overview-column:last-child>.tgeek-lan-compact{display:flex!important;flex:0 0 auto!important;height:auto!important;min-height:100px!important;max-height:none!important}
+.tgeek-monitor-devices .tgeek-overview-column:last-child>.tgeek-lan-compact>.tgeek-lan-list{flex:0 0 auto!important;height:auto!important;min-height:48px!important;max-height:calc(100dvh - 230px)!important;overflow:auto!important}
+.tgeek-monitor-devices .tgeek-lan-row{width:calc(100% - 18px);min-width:0;grid-template-columns:minmax(100px,1fr) 60px minmax(75px,.8fr) minmax(75px,.8fr)!important}
+@media(max-width:650px){
+ .tgeek-monitor-devices .tgeek-lan-row{grid-template-columns:minmax(65px,1fr) 38px minmax(55px,.7fr) minmax(55px,.7fr)!important}
+ .tgeek-ui-monitor .tgeek-nettop-toolbar input{flex-basis:100%}
+}

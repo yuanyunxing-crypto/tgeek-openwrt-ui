@@ -34,5 +34,20 @@ def main():
           '.tgeek-monitor-traffic .tgeek-inventory,.tgeek-monitor-traffic .tgeek-overview-column:last-child,.tgeek-monitor-traffic .tgeek-overview-column:first-child>.tgeek-box:not(.tgeek-network-live){display:none!important}';
         const root = E('div', {class:'tgeek-dashboard tgeek-layout-compact'}, [E('style', {}, css+scoped), inventoryNode, slot, extras]);""")
  dashboard.write_text(s)
+ # The standalone topology now fits the actual LuCI content viewport, not the
+ # old dashboard's compact card or the entire browser width.
+ topology=a.output/"www/luci-static/resources/tgeek/topology.js"
+ t=topology.read_text()
+ def patch(old,new):
+  nonlocal t
+  if t.count(old)!=1:raise ValueError("r50 topology anchor missing: "+old[:100])
+  t=t.replace(old,new)
+ patch("const height=this.fullscreenShell?(this.viewport.clientHeight||390):typeof window!=='undefined'?Math.max(280,window.innerHeight-240):(this.viewport.clientHeight||390);","const height=this.viewport.clientHeight||390;")
+ patch("""const choice=typeof window!=='undefined'
+    ?previewLayout(...args,window.innerWidth,window.innerHeight,!!this.fullscreenShell,this.collapsedNodes):adaptiveLayout(...args,!!this.fullscreenShell,this.collapsedNodes);""","""const choice=adaptiveLayout(...args,!!this.fullscreenShell||this.sharedDesktopLayout(),this.collapsedNodes);
+   if(!this.fullscreenShell)choice.zoom=Math.max(.85,Math.min(1.6,(size.width-24)/choice.layout.width,(size.height-24)/choice.layout.height));""")
+ patch("if(!this.fullscreenShell&&typeof window!=='undefined')this.viewport.style.setProperty('--tgeek-nettop-height',Math.round(Math.min(size.height,Math.max(280,this.layout.height*this.zoom+20)))+'px');","if(!this.fullscreenShell)this.viewport.style.removeProperty('--tgeek-nettop-height');")
+ topology.write_text(t)
+
  print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
 if __name__=="__main__":main()
