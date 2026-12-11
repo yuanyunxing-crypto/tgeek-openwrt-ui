@@ -25,3 +25,12 @@
 | Nikki 设备分流 | [release 目录](https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing/tree/main/release) | [安装教程](https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing#安装)；Nikki 未安装时加入依赖，25 使用无签名 APK |
 
 在应用中心选中应用后确认安装，不再需要手工解包或导入各应用公钥。官方软件源单独通过原生软件包管理器安装；第三方 APK 的本次事务使用 --allow-untrusted（其依赖解析也在该事务中），仍要求所有本地发布文件的固定 SHA256 一致。不能将签名例外视为等价的发布者认证。不会改写系统软件源、网络配置或禁用全局签名检查。OAF ABI 不一致则拒绝安装。安装脚本可能启动服务，测试机先行。
+
+## sbwml 原版 MosDNS
+
+- [原版安装教程](https://github.com/sbwml/luci-app-mosdns#how-to-install-prebuilt-packages)
+- [固定版本 v5.3.4-r15](https://github.com/sbwml/luci-app-mosdns/releases/tag/v5.3.4-r15)
+- [24.10 x86_64 下载](https://github.com/sbwml/luci-app-mosdns/releases/download/v5.3.4-r15/x86_64-openwrt-24.10.tar.gz)
+- [25.12 x86_64 下载](https://github.com/sbwml/luci-app-mosdns/releases/download/v5.3.4-r15/x86_64-openwrt-25.12.tar.gz)
+
+应用中心采用原版发布包，不执行远程安装脚本，不关闭 HTTPS 证书校验。按系统及架构选包，下载到 /tmp 并核对固定摘要，再提取 mosdns、geo2txt、v2ray-geoip、v2ray-geosite、luci-app-mosdns（可选中文语言包）后调用原生管理器。25.12 第三方 APK 单次免签名，24.10 本地 IPK 正常安装。TGEEK MosDNS 配置补丁独立保留，不替代原版 MosDNS。
