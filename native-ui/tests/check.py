@@ -51,6 +51,15 @@ class StaticChecks(unittest.TestCase):
                 self.assertNotIn("*", (release, target, kernel))
                 self.assertIn(mode, ("bundle", "package"))
 
+    def test_home_and_ports_routing(self):
+        menu = json.loads((APP / "root/usr/share/luci/menu.d/luci-app-tgeek-ui.json").read_text())
+        self.assertNotIn("admin/network/tgeek-traffic", menu)
+        self.assertEqual(menu["admin/network/tgeek-ports"]["action"]["path"], "tgeek-ui/ports")
+        prepare = (ROOT / "tools/prepare-panel.py").read_text()
+        self.assertIn("scope === 'hardware' ? panel.renderExtras() : []", prepare)
+        self.assertIn(":not(.tgeek-nic-hardware):not(.tgeek-network-live)", prepare)
+        self.assertFalse((APP / "htdocs/luci-static/resources/view/tgeek-ui/traffic.js").exists())
+
     def test_native_boundary(self):
         self.assertFalse(any(PKGS.rglob("luci.js")))
         self.assertFalse(any(PKGS.rglob("form.js")))

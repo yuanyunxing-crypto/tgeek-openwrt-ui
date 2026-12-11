@@ -39,24 +39,11 @@
     }
   },
   "admin/network/tgeek-ports": {
-    "title": "物理端口",
+    "title": "物理端口与流量",
     "order": 5,
     "action": {
       "type": "view",
       "path": "tgeek-ui/ports"
-    },
-    "depends": {
-      "acl": [
-        "tgeek-panel"
-      ]
-    }
-  },
-  "admin/network/tgeek-traffic": {
-    "title": "网络流量",
-    "order": 6,
-    "action": {
-      "type": "view",
-      "path": "tgeek-ui/traffic"
     },
     "depends": {
       "acl": [

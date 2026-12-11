@@ -26,12 +26,11 @@ def main():
   if s.count(old)!=1:raise ValueError("r50 integration anchor missing: "+old[:100])
   s=s.replace(old,new)
  replace("render: function(data) {","render: function(data, scope) {\n        scope = scope || 'hardware';")
- replace("const extras = E('div', {class:'tgeek-panel tgeek-persistent-modules'}, [topology.render(), ...panel.renderExtras()]);","const extras = E('div', {class:'tgeek-panel tgeek-persistent-modules'}, scope === 'traffic' ? panel.renderExtras() : []);")
+ replace("const extras = E('div', {class:'tgeek-panel tgeek-persistent-modules'}, [topology.render(), ...panel.renderExtras()]);","const extras = E('div', {class:'tgeek-panel tgeek-persistent-modules'}, scope === 'hardware' ? panel.renderExtras() : []);")
  replace("const root = E('div', {class:'tgeek-dashboard tgeek-layout-compact'}, [E('style', {}, css), inventoryNode, slot, extras]);","""const scoped = '.tgeek-ui-monitor .tgeek-overview-columns{grid-template-columns:minmax(0,1fr)!important;align-items:start!important}.tgeek-ui-monitor .tgeek-overview-column{height:auto!important}.tgeek-ui-monitor .tgeek-lan-list{height:auto!important;max-height:65vh!important}.tgeek-ui-monitor .tgeek-overview-column>.tgeek-box{flex:initial!important;height:auto!important}'+
           '.tgeek-monitor-hardware .tgeek-network-live,.tgeek-monitor-hardware .tgeek-nic-hardware,.tgeek-monitor-hardware .tgeek-overview-column:last-child{display:none!important}'+
           '.tgeek-monitor-devices .tgeek-inventory,.tgeek-monitor-devices .tgeek-overview-column:first-child{display:none!important}'+
-          '.tgeek-monitor-ports .tgeek-inventory,.tgeek-monitor-ports .tgeek-overview-column:last-child,.tgeek-monitor-ports .tgeek-overview-column:first-child>.tgeek-box:not(.tgeek-nic-hardware){display:none!important}'+
-          '.tgeek-monitor-traffic .tgeek-inventory,.tgeek-monitor-traffic .tgeek-overview-column:last-child,.tgeek-monitor-traffic .tgeek-overview-column:first-child>.tgeek-box:not(.tgeek-network-live){display:none!important}';
+          '.tgeek-monitor-ports .tgeek-inventory,.tgeek-monitor-ports .tgeek-overview-column:last-child,.tgeek-monitor-ports .tgeek-overview-column:first-child>.tgeek-box:not(.tgeek-nic-hardware):not(.tgeek-network-live){display:none!important}.tgeek-monitor-ports .tgeek-nic-hardware{order:-1}';
         const root = E('div', {class:'tgeek-dashboard tgeek-layout-compact'}, [E('style', {}, css+scoped), inventoryNode, slot, extras]);""")
  dashboard.write_text(s)
  panel=a.output/"www/luci-static/resources/tgeek/panel.js"
@@ -49,6 +48,7 @@ def main():
  if q.count(anchor)!=1:raise ValueError("PVE root anchor missing")
  q=q.replace(anchor,"""root.appendChild(E('section',{class:'tgeek-box tgeek-pve-host-ports'},[]));
         this.rootNode = root;""")
+ q=q.replace('实时传输速度见网络流量。','实时传输速度见本页网络流量。')
  panel.write_text(q)
 
  # The standalone topology now fits the actual LuCI content viewport, not the
