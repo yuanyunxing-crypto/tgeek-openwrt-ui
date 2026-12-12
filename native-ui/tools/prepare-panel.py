@@ -338,6 +338,10 @@ def main():
  logical_src=logical_src.replace("    const defaultOpen=['cpu-local-cores','cpu-pve-cores','cpu-local-trend','cpu-pve-trend'].includes(key)||key.startsWith('net-');","    const defaultOpen=['cpu-local-cores','cpu-pve-cores','cpu-local-trend','cpu-pve-trend'].includes(key);")
  if logical_src.count("        if (headingStatus) headingStatus.textContent = d.up === 'true' ? '已连接' : '未连接';")!=1:raise ValueError("logical interface UI anchor missing")
  logical_src=logical_src.replace("        if (headingStatus) headingStatus.textContent = d.up === 'true' ? '已连接' : '未连接';","        if (headingStatus) headingStatus.textContent = d.up === 'true' ? '已连接' : '未连接';\n        if(card.classList.contains('tg-logical-card')){card.dataset.logicalState=d.up==='true'?'up':'down';const device=card.querySelector('.tg-logical-device');if(device)device.textContent=(d.isWan?'WAN':'LAN')+' · '+(d.l3||d.device||d.name);}")
+ if logical_src.count("E('small',{class:'tgeek-net-subline'},(d.ipv4||d.l3||d.name)+' · '+duration),")!=1:raise ValueError("logical IPv4 preview anchor missing")
+ logical_src=logical_src.replace("E('small',{class:'tgeek-net-subline'},(d.ipv4||d.l3||d.name)+' · '+duration),","E('small',{class:'tg-logical-ip'},d.ipv4||'IPv4 未提供'),\n            E('small',{class:'tgeek-net-subline'},duration),")
+ if logical_src.count("            subline.textContent = (d.ipv4 || d.l3 || d.name) + ' · ' + duration;")!=1:raise ValueError("logical IPv4 preview anchor missing")
+ logical_src=logical_src.replace("            subline.textContent = (d.ipv4 || d.l3 || d.name) + ' · ' + duration;","            subline.textContent = card.classList.contains('tg-logical-card') ? duration : (d.ipv4 || d.l3 || d.name) + ' · ' + duration;\n            const ip=card.querySelector('.tg-logical-ip');if(ip){const value=d.ipv4||'IPv4 未提供';if(ip.textContent!==value)ip.textContent=value;}")
  logical_file.write_text(logical_src)
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
