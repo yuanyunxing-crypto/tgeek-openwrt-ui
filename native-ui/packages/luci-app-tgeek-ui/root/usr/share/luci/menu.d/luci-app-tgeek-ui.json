@@ -52,7 +52,7 @@
     }
   },
   "admin/system/tgeek-ui": {
-    "title": "应用中心",
+    "title": "软件下载",
     "order": 29,
     "action": {
       "type": "view",
@@ -74,6 +74,19 @@
     "depends": {
       "acl": [
         "tgeek-ui-brand"
+      ]
+    }
+  },
+  "admin/services/tgeek-launcher": {
+    "title": "应用中心",
+    "order": 0,
+    "action": {
+      "type": "view",
+      "path": "tgeek-ui/launcher"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-tgeek-ui"
       ]
     }
   }

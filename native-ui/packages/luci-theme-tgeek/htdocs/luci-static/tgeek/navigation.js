@@ -44,13 +44,13 @@
    const a=g.querySelector(':scope > a'),sub=g.querySelector(':scope > ul'),label=a.textContent.trim(),sample=(sub&&sub.querySelector('a[href]'))||a;
    const parts=new URL(sample.href,location.href).pathname.split('/').filter(Boolean),i=parts.indexOf('admin'),key=i>=0?parts[i+1]:parts[parts.length-1];
    if(sub&&(!route(a.getAttribute('href'))||a.getAttribute('href')==='#'))g.classList.add('tgeek-category-only');
-   const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-controls','topmenu');b.appendChild(icon(key));const caption=document.createElement('span');caption.className='tgeek-rail-label';caption.textContent=label;b.appendChild(caption);
-   b.addEventListener('click',()=>{if(!sub){a.click();return}show(g,desktop.matches&&current===g&&!compact)});
+   const b=document.createElement('button');b.type='button';b.title=key==='services'?(zh?'应用程序':'Applications'):label;b.setAttribute('aria-label',b.title);b.setAttribute('aria-controls','topmenu');b.appendChild(icon(key));const caption=document.createElement('span');caption.className='tgeek-rail-label';caption.textContent=b.title;b.appendChild(caption);
+   b.addEventListener('click',()=>{if(!sub){a.click();return}if(key==='services'){const launch=sub.querySelector('a[href$="/tgeek-launcher"]');if(launch&&path!=='admin/services/tgeek-launcher'){location.assign(launch.href);return}}show(g,desktop.matches&&current===g&&!compact)});
    if(sub&&a.getAttribute('href')==='#')a.addEventListener('click',e=>{if(desktop.matches){e.preventDefault();show(g,false)}});
    buttons.push([g,b]);rail.appendChild(b)
   });
-  const appLink=Array.from(menu.querySelectorAll('a[href]')).find(a=>route(a.href)==='admin/system/tgeek-ui');
-  if(appLink){const b=document.createElement('button');b.type='button';b.title=zh?'应用中心':'Applications';b.setAttribute('aria-label',b.title);b.appendChild(icon('services'));const s=document.createElement('span');s.className='tgeek-rail-label';s.textContent=b.title;b.appendChild(s);b.addEventListener('click',()=>location.assign(appLink.href));b.setAttribute('aria-pressed',String(path===route(appLink.getAttribute('href'))));rail.insertBefore(b,rail.lastElementChild)}
+  const appLink=Array.from(menu.querySelectorAll('a[href]')).find(a=>route(a.href)==='admin/services/tgeek-launcher');
+  if(appLink&&!groups.some(g=>Array.from(g.querySelectorAll('a[href]')).includes(appLink))){const b=document.createElement('button');b.type='button';b.title=zh?'应用中心':'Applications';b.setAttribute('aria-label',b.title);b.appendChild(icon('services'));const s=document.createElement('span');s.className='tgeek-rail-label';s.textContent=b.title;b.appendChild(s);b.addEventListener('click',()=>location.assign(appLink.href));b.setAttribute('aria-pressed',String(path===route(appLink.getAttribute('href'))));rail.insertBefore(b,rail.lastElementChild)}
   header.appendChild(rail);
   const mobileMenu=document.createElement('button');mobileMenu.type='button';mobileMenu.className='tg-mobile-menu';mobileMenu.setAttribute('aria-label',zh?'打开导航':'Open navigation');mobileMenu.setAttribute('aria-expanded','false');mobileMenu.setAttribute('aria-controls','topmenu');mobileMenu.appendChild(icon('default'));
   const shade=document.createElement('button');shade.type='button';shade.className='tg-mobile-shade';shade.setAttribute('aria-label',zh?'关闭导航':'Close navigation');shade.hidden=true;
@@ -93,7 +93,7 @@
    for(const group of children(active)){
     const path=[active.name,group.name],items=children(group);
     const submenu=E('ul',{class:'dropdown-menu'},items.map(n=>E('li',{},[link(n,path.concat(n.name))])));
-    const a=items.length?E('a',{href:'#',class:'menu'},[_(group.title)]):link(group,path);
+    const a=items.length?E('a',{href:'#',class:'menu'},[group.name==='services'?(zh?'应用程序':'Applications'):_(group.title)]):link(group,path);
     fragment.appendChild(E('li',{class:items.length?'dropdown':''},items.length?[a,submenu]:[a]));
    }
    if(!fragment.childNodes.length)throw Error('No authorized navigation groups');

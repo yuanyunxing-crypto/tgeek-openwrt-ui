@@ -16,6 +16,7 @@ jobs:
         run: |
           python3 native-ui/tests/check.py
           python3 native-ui/tests/custom-apps.py
+          node native-ui/tests/app-launcher.js
       - name: Embed verified Panel r50 source
         run: |
           curl -fL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel-r50.tar.gz"
@@ -31,7 +32,7 @@ jobs:
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.1.2-OpenWrt-24-IPK
+          name: TGEEK-UI-1.1.3-OpenWrt-24-IPK
           path: native-ui/dist/24.10/
           if-no-files-found: error
       - name: Obtain official OpenWrt APK tool
@@ -60,6 +61,6 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.1.2-OpenWrt-25-APK
+          name: TGEEK-UI-1.1.3-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error
