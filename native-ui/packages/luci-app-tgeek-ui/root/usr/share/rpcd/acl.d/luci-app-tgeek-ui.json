@@ -12,6 +12,11 @@
         "/usr/libexec/tgeek-ui-apps job": [
           "exec"
         ]
+      },
+      "ubus": {
+        "tgeek-ui-custom": [
+          "status"
+        ]
       }
     },
     "write": {
@@ -21,6 +26,16 @@
       "file": {
         "/usr/libexec/tgeek-ui-apps start *": [
           "exec"
+        ]
+      },
+      "ubus": {
+        "tgeek-ui-custom": [
+          "save_app",
+          "remove_app",
+          "save_source",
+          "remove_source",
+          "discover",
+          "start"
         ]
       }
     }

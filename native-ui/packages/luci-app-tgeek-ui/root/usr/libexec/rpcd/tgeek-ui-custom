@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Root-only custom application registry and explicit, bounded package jobs."""
+import os, sys, json, re, stat, hashlib, shutil, tempfile, subprocess, fcntl
+from pathlib import Path
+from urllib.parse import urlsplit, quote, unquote
+
+ROOT=Path("/etc/tgeek-ui")
+BASE=Path("/tmp/tgeek-apps")
+SELF="/usr/libexec/rpcd/tgeek-ui-custom"
+MAX_FILE=128*1024*1024
+MAX_TOTAL=256*1024*1024
+ID=re.compile(r"[a-z0-9][a-z0-9-]{0,47}\Z")
+PKG=re.compile(r"[a-zA-Z0-9][a-zA-Z0-9+_.-]{0,95}\Z")
+FNAME=re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,179}\Z")
+SHA=re.compile(r"[0-9a-f]{64}\Z")
+REPO=re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/?\Z")
+METHODS={"status":{},"save_app":{"entry":""},"remove_app":{"id":""},
+         "save_source":{"entry":""},"remove_source":{"id":""},
+         "discover":{"source":"","strategy":"","tag":""},
+         "start":{"id":"","action":""}}
+
+def reject(message): raise ValueError(message)
+def string(v,limit,required=True):
+    if not isinstance(v,str) or len(v)>limit or any(ord(x)<32 or ord(x)==127 for x in v) or (required and not v.strip()):
+        reject("字段为空或格式无效")
+    return v.strip()
+def identifier(v):
+    if not isinstance(v,str) or not ID.fullmatch(v):reject("ID 仅允许小写字母、数字和连字符")
+    return v
+def https(v):
+    v=string(v,1024)
+    u=urlsplit(v)
+    if u.scheme!="https" or not u.hostname or u.username is not None or u.password is not None or u.fragment or u.query or any(c.isspace() for c in v):
+        reject("来源须为 HTTPS 地址，不含账号、查询参数或片段")
+    try:
+        if u.port is not None and not 1<=u.port<=65535:reject("无效端口")
+    except ValueError:reject("无效端口")
+    if u.hostname.lower() in ("localhost","localhost.localdomain","127.0.0.1","::1"):reject("不支持回环地址")
+    return v
+def repo(v):
+    v=https(v)
+    m=REPO.fullmatch(v)
+    if not m or any(x in (".","..") for x in m.groups()):reject("请输入 GitHub 仓库根地址")
+    owner,name=m.groups()
+    if name.endswith(".git"):name=name[:-4]
+    if not name:reject("无效仓库")
+    return owner,name
+def safe_dir(path):
+    path.mkdir(mode=0o700,exist_ok=True)
+    s=path.lstat()
+    if not stat.S_ISDIR(s.st_mode) or s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o700:reject("目录权限异常："+str(path))
+def read_rows(path):
+    if not path.exists():return []
+    if path.is_symlink() or not path.is_file() or path.stat().st_size>262144:reject("配置文件异常")
+    rows=json.loads(path.read_text())
+    if not isinstance(rows,list) or len(rows)>64:reject("配置记录异常")
+    return rows
+def atomic(path,value):
+    fd,name=tempfile.mkstemp(prefix=".custom-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"w") as f:
+            json.dump(value,f,ensure_ascii=False,indent=2);f.write("\n");f.flush();os.fsync(f.fileno())
+        os.replace(name,path)
+    finally:
+        if os.path.exists(name):os.unlink(name)
+def lock(path):
+    fd=os.open(str(path),os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+    try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd);reject("另一个应用管理任务正在运行")
+    return fd
+def db(kind):return ROOT/("custom-"+kind+".json")
+def rows(kind):return read_rows(db(kind))
+def save(kind,entry):
+    old=rows(kind); key=entry["id"]
+    if not any(x["id"]==key for x in old) and len(old)>=64:reject("最多保存 64 条记录")
+    atomic(db(kind),[x for x in old if x["id"]!=key]+[entry])
+def delete(kind,key):
+    identifier(key)
+    if kind=="sources" and any(x.get("source")==key for x in rows("apps")):reject("该来源仍被自定义应用引用")
+    atomic(db(kind),[x for x in rows(kind) if x["id"]!=key])
+def source(v):
+    kind=v.get("kind")
+    if kind not in ("github","source","direct","feed"):reject("不支持的来源类型")
+    url=https(v.get("url"))
+    if kind in ("github","source"):repo(url)
+    return {"id":identifier(v.get("id")),"label":string(v.get("label"),80),"kind":kind,"url":url}
+def device():
+    values={}
+    for line in Path("/etc/openwrt_release").read_text().splitlines():
+        if "=" in line:
+            k,v=line.split("=",1);values[k]=v.strip("'\"")
+    release=values.get("DISTRIB_RELEASE","")
+    branch="24.10" if release.startswith("24.10.") else "25.12" if release.startswith("25.12.") else ""
+    if not branch:reject("当前 OpenWrt 版本不支持")
+    pm="opkg" if branch=="24.10" else "apk"
+    if not shutil.which(pm):reject("找不到对应软件包管理器")
+    return {"release":release,"branch":branch,"arch":values.get("DISTRIB_ARCH",""),"kernel":os.uname().release,"pm":pm}
+def normalize_app(v,sources):
+    kind=v.get("kind")
+    if kind not in ("package","stage","native"):reject("不支持的应用类型")
+    sid=string(v.get("source",""),48,False)
+    if sid and not any(x["id"]==sid for x in sources):reject("来源不存在")
+    branch=v.get("branch")
+    if branch not in ("24.10","25.12","any"):reject("请选择适用系统")
+    arch=string(v.get("arch","all"),64)
+    if not re.fullmatch(r"[A-Za-z0-9_+.-]+",arch):reject("架构格式无效")
+    kernel=string(v.get("kernel",""),96,False)
+    if kernel and not re.fullmatch(r"[A-Za-z0-9_.+-]+",kernel):reject("内核版本格式无效")
+    packages=v.get("packages",[])
+    if not isinstance(packages,list) or len(packages)>16 or any(not isinstance(x,str) or not PKG.fullmatch(x) or x=="kernel" for x in packages):
+        reject("软件包名称无效；不允许直接替换内核")
+    packages=list(dict.fromkeys(packages))
+    if kind in ("package","native") and not packages:reject("请填写用于安装状态跟踪的软件包名称")
+    assets=v.get("assets",[])
+    if not isinstance(assets,list) or len(assets)>12:reject("每个应用最多 12 个下载文件")
+    if kind!="native" and not assets:reject("请添加下载文件")
+    if kind=="native" and assets:reject("原生软件源安装不使用直接下载文件")
+    result=[];names=set()
+    for a in assets:
+        if not isinstance(a,dict):reject("文件记录无效")
+        url=https(a.get("url"))
+        name=unquote(urlsplit(url).path.rsplit("/",1)[-1])
+        if not FNAME.fullmatch(name) or name in names:reject("文件名无效或重复")
+        names.add(name)
+        sha=string(a.get("sha",""),64,False).lower()
+        if sha and not SHA.fullmatch(sha):reject("SHA256 必须是 64 位十六进制")
+        if kind=="package":
+            if branch=="any":reject("直接安装须分别指定 OpenWrt 24 或 25")
+            ext=".ipk" if branch=="24.10" else ".apk"
+            if not name.endswith(ext) or not sha:reject("直接安装只接受匹配系统的 IPK/APK，且每个文件必须固定 SHA256")
+            if re.match(r"^kernel(?:[-_]|[.])",name):reject("不允许直接替换内核")
+        result.append({"name":name,"url":url,"sha":sha})
+    if any(x.startswith("kmod-") for x in packages) or any(a["name"].startswith("kmod-") for a in result):
+        if not kernel:reject("内核模块必须填写精确运行内核版本")
+    strategy=v.get("strategy","fixed")
+    if strategy not in ("latest","fixed","preview"):reject("版本策略无效")
+    return {"id":identifier(v.get("id")),"label":string(v.get("label"),80),"kind":kind,"source":sid,
+            "branch":branch,"arch":arch,"kernel":kernel,"packages":packages,"assets":result,
+            "strategy":strategy,"version":string(v.get("version",""),128,False),
+            "untrusted":kind=="package" and branch=="25.12" and v.get("untrusted") is True}
+def compatible(app,d):
+    return app["branch"] in ("any",d["branch"]) and app["arch"] in ("all","noarch",d["arch"]) and (not app["kernel"] or app["kernel"]==d["kernel"])
+def installed(d):
+    cmd=["apk","list","--installed","--manifest"] if d["pm"]=="apk" else ["opkg","list-installed"]
+    p=subprocess.run(cmd,capture_output=True,text=True,timeout=20,check=True)
+    result={}
+    for line in p.stdout.splitlines():
+        fields=line.split()
+        if d["pm"]=="apk" and len(fields)>=2:result[fields[0]]=fields[1]
+        elif len(fields)>=3:result[fields[0]]=fields[2]
+    return result
+def status():
+    d=device();pkgs=installed(d);apps=[]
+    for a in rows("apps"):
+        a=dict(a)
+        a["installed"]={p:pkgs[p] for p in a["packages"] if p in pkgs}
+        a["compatible"]=compatible(a,d)
+        apps.append(a)
+    return {"ok":True,"device":d,"apps":apps,"sources":rows("sources")}
+def curl_args(url,max_bytes):
+    return ["curl","-q","--fail","--silent","--show-error","--location","--proto","=https","--proto-redir","=https",
+            "--max-redirs","5","--connect-timeout","12","--max-time","120","--max-filesize",str(max_bytes),
+            "--noproxy","*","--user-agent","TGEEK-UI/1.1.0",url]
+def discover(req):
+    s=next((x for x in rows("sources") if x["id"]==req.get("source")),None)
+    if not s or s["kind"] not in ("github","source"):reject("请先保存 GitHub 仓库来源")
+    owner,name=repo(s["url"]); base="https://api.github.com/repos/"+owner+"/"+name
+    strategy=req.get("strategy")
+    tag=string(req.get("tag",""),128,False)
+    if strategy=="source":
+        if not tag:reject("源码下载必须指定 tag 或 commit")
+        url="https://github.com/"+owner+"/"+name+"/archive/"+quote(tag,safe="")+".tar.gz"
+        return {"ok":True,"tag":tag,"assets":[{"name":tag+".tar.gz","url":url,"sha":""}]}
+    if strategy=="latest":url=base+"/releases/latest"
+    elif strategy=="preview":url=base+"/releases?per_page=10"
+    elif strategy=="fixed" and tag:url=base+"/releases/tags/"+quote(tag,safe="")
+    else:reject("请选择有效版本策略或填写 tag")
+    args=curl_args(url,2097152)
+    args[args.index("--max-time")+1]="15"
+    p=subprocess.run(args,capture_output=True,timeout=20,check=True)
+    if len(p.stdout)>2097152:reject("Release 信息过大")
+    data=json.loads(p.stdout)
+    if isinstance(data,list):data=next((x for x in data if not x.get("draft")),None)
+    if not isinstance(data,dict) or data.get("draft"):reject("没有可用发布版本")
+    assets=[]
+    for a in data.get("assets",[])[:100]:
+        try:
+            u=https(a.get("browser_download_url"));n=a.get("name")
+            if not isinstance(n,str) or not FNAME.fullmatch(n) or not u.startswith("https://github.com/"+owner+"/"+name+"/releases/download/"):continue
+            digest=a.get("digest") or ""
+            sha=digest[7:].lower() if isinstance(digest,str) and digest.startswith("sha256:") else ""
+            assets.append({"name":n,"url":u,"sha":sha if SHA.fullmatch(sha) else "","size":a.get("size",0)})
+        except ValueError:continue
+    return {"ok":True,"tag":data.get("tag_name",""),"assets":assets,"prerelease":bool(data.get("prerelease"))}
+def reserve(path,need=0):
+    if shutil.disk_usage(path).free<32*1024*1024+need:reject("可用空间不足（保留 32 MiB）")
+def download(asset,dest,total):
+    cap=min(MAX_FILE,MAX_TOTAL-total,shutil.disk_usage(dest).free-32*1024*1024)
+    if cap<=0:reject("下载空间或任务配额不足")
+    target=dest/asset["name"];tmp=target.with_suffix(target.suffix+".part")
+    print("Download:",asset["name"],flush=True)
+    args=curl_args(asset["url"],cap)
+    try:
+        subprocess.run(args[:-1]+["--output",str(tmp),args[-1]],check=True,timeout=130)
+        size=tmp.stat().st_size
+        if size<=0 or size>cap:reject("文件大小超出限制")
+        digest=hashlib.sha256()
+        with tmp.open("rb") as f:
+            for block in iter(lambda:f.read(65536),b""):digest.update(block)
+        actual=digest.hexdigest()
+        print("SHA256:",actual,asset["name"],flush=True)
+        if asset["sha"] and actual!=asset["sha"]:reject("SHA256 不匹配，停止安装")
+        os.replace(tmp,target);return size,target
+    finally:
+        tmp.unlink(missing_ok=True)
+def run(args,timeout=300):
+    print("Package operation:",args[0],args[1],flush=True)
+    subprocess.run(args,check=True,timeout=timeout)
+def worker(job):
+    app=json.loads((job/"request.json").read_text());d=device()
+    if not compatible(app,d):reject("当前系统不兼容")
+    action=app.pop("_action")
+    dest=job/"files";dest.mkdir(mode=0o700);total=0;files=[]
+    for a in app["assets"]:
+        size,target=download(a,dest,total);total+=size;files.append(str(target))
+    if action=="stage":
+        print("仅下载暂存，不解包执行；文件位于",dest,flush=True);return
+    if app["kind"]=="stage":reject("源码、压缩包、脚本仅允许暂存")
+    reserve(Path("/overlay") if Path("/overlay").is_dir() else Path("/"))
+    if app["kind"]=="package" and not all(a["sha"] for a in app["assets"]):reject("未固定 SHA256")
+    pm=d["pm"]; targets=files if app["kind"]=="package" else app["packages"]
+    # Use existing trusted native repositories; do not add or weaken a feed.
+    run([pm,"update"])
+    if pm=="apk":
+        flags=["--allow-untrusted"] if app["kind"]=="package" and app["untrusted"] else []
+        run(["apk","add",*flags,"--simulate",*targets])
+        run(["apk","add",*flags,*targets])
+    else:
+        run(["opkg","--noaction","install",*targets])
+        run(["opkg","install",*targets])
+    after=installed(d)
+    if any(p not in after for p in app["packages"]):reject("安装命令已结束，但指定软件包未全部安装；请核对包名")
+    print("安装/升级完成：",", ".join(p+"="+after[p] for p in app["packages"]),flush=True)
+    shutil.rmtree(dest)
+def start(req):
+    app=next((x for x in rows("apps") if x["id"]==req.get("id")),None)
+    if not app:reject("应用不存在")
+    app=normalize_app(app,rows("sources"))
+    action=req.get("action")
+    if action not in ("stage","install") or action=="install" and app["kind"]=="stage" or action=="stage" and app["kind"]=="native":reject("操作不适用")
+    if not compatible(app,device()):reject("当前系统、架构或内核不兼容")
+    safe_dir(BASE);fd=lock(BASE/"lock")
+    try:
+        reserve(BASE)
+        job=Path(tempfile.mkdtemp(prefix="job.",dir=BASE))
+        app["_action"]=action;atomic(job/"request.json",app)
+        (job/"state").write_text("running\n")
+        tmp=BASE/"latest.custom.new";tmp.write_text(job.name+"\n");os.replace(tmp,BASE/"latest")
+        with (job/"log").open("wb") as log:
+            try:
+                subprocess.Popen([sys.executable,SELF,"worker",str(job),str(fd)],stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True,pass_fds=(fd,))
+            except Exception:
+                (job/"state").write_text("failed\n");raise
+        return {"ok":True,"job":str(job)}
+    finally:os.close(fd)
+def main():
+    if sys.argv[1:]==["list"]:
+        print(json.dumps(METHODS));return
+    if len(sys.argv)==4 and sys.argv[1]=="worker":
+        job=Path(sys.argv[2]);fd=int(sys.argv[3])
+        if job.parent!=BASE or not re.fullmatch(r"job\.[A-Za-z0-9_.-]+",job.name):reject("任务目录无效")
+        os.fstat(fd)
+        state="failed"
+        try:worker(job);state="finished"
+        except Exception as e:print("Error:",str(e),flush=True)
+        finally:
+            tmp=job/"state.new";tmp.write_text(state+"\n");os.replace(tmp,job/"state")
+            os.close(fd)
+        return
+    if os.geteuid()!=0 or len(sys.argv)!=3 or sys.argv[1]!="call":reject("权限或操作无效")
+    method=sys.argv[2]
+    if method not in METHODS:reject("未知操作")
+    raw=sys.stdin.read(32769)
+    if len(raw)>32768:reject("请求过大")
+    req=json.loads(raw or "{}")
+    if method=="status":result=status()
+    elif method=="discover":result=discover(req)
+    elif method=="start":result=start(req)
+    else:
+        safe_dir(ROOT);fd=lock(ROOT/".custom.lock")
+        try:
+            if method=="save_source":save("sources",source(json.loads(req["entry"])))
+            elif method=="save_app":save("apps",normalize_app(json.loads(req["entry"]),rows("sources")))
+            elif method=="remove_source":delete("sources",req.get("id"))
+            elif method=="remove_app":delete("apps",req.get("id"))
+            result={"ok":True}
+        finally:os.close(fd)
+    print(json.dumps(result,ensure_ascii=False))
+if __name__=="__main__":
+    os.umask(0o077)
+    try:main()
+    except Exception as e:print(json.dumps({"ok":False,"error":str(e)[:500]},ensure_ascii=False))
