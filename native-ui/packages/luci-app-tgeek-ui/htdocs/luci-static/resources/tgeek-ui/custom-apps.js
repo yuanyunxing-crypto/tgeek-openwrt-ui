@@ -13,7 +13,7 @@ function check(r){if(!r||r.ok!==true)throw Error(r?.error||'操作失败');retur
 function select(options,value){const e=E('select',{},Object.entries(options).map(([k,v])=>E('option',{value:k},v)));e.value=value;return e}
 function input(value='',placeholder=''){return E('input',{type:'text',value,placeholder,autocomplete:'off'})}
 function label(name,node){return E('label',{class:'tg-custom-field'},[E('span',{},name),node])}
-function btn(title,fn,disabled=false){return E('button',{type:'button',class:'btn',disabled,click:fn},title)}
+function btn(title,fn,disabled=false){const b=E('button',{type:'button',class:'btn',click:fn},title);b.disabled=disabled;return b}
 function slug(s){return s.toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48)}
 return baseclass.extend({
  render:function(writable,onJob,isBusy){
@@ -38,7 +38,7 @@ return baseclass.extend({
    const kind=select(kinds,row.kind||'github'),url=input(row.url||'','https://github.com/作者/仓库');
    ui.showModal(row.id?'编辑来源':'添加来源',[label('来源 ID',id),label('显示名称',name),label('来源类型',kind),label('HTTPS 地址',url),
     E('p',{},'软件源登记不修改 OpenWrt 系统源。需要签名公钥或启用软件源时，请通过原生软件包管理配置；本页可保存来源并手动选择下载文件。'),
-    E('div',{class:'right'},[btn('取消',()=>ui.hideModal()),' ',btn('保存',()=>submit(()=>saveSource(JSON.stringify({id:id.value.trim()||slug(name.value),label:name.value.trim(),kind:kind.value,url:url.value.trim()}))))])])
+    E('div',{class:'right'},[btn('取消',()=>ui.hideModal()),' ',btn('保存',()=>submit(()=>{const key=id.value.trim()||slug(name.value);if(!row.id&&data.sources.some(x=>x.id===key))throw Error('来源 ID 已存在，请编辑已有记录');return saveSource(JSON.stringify({id:key,label:name.value.trim(),kind:kind.value,url:url.value.trim()}))}))])])
   }
   function appForm(row={}){
    if(!canWrite())return;
@@ -49,7 +49,7 @@ return baseclass.extend({
    const packages=input((row.packages||[]).join(', '),'luci-app-example, example');
    const version=input(row.version||'','例如 v1.2.0'),strategy=select({latest:'最新正式版',fixed:'指定版本',preview:'包含预发布'},row.strategy||'fixed');
    const assetText=E('textarea',{rows:5,placeholder:'https://.../file.ipk | SHA256（每行一个）'});assetText.value=(row.assets||[]).map(a=>a.url+' | '+(a.sha||'')).join('\n');
-   const untrusted=E('input',{type:'checkbox',checked:row.id?row.untrusted===true:true});
+   const untrusted=E('input',{type:'checkbox'});untrusted.checked=row.id?row.untrusted===true:true;
    const results=E('div',{class:'tg-custom-discover'}),note=E('p',{role:'status'});
    const getAssets=(mode)=>{
     results.replaceChildren();note.textContent='正在查询 GitHub…';
@@ -61,23 +61,21 @@ return baseclass.extend({
       const check=E('input',{type:'checkbox'});selected.push([check,a]);
       results.appendChild(E('label',{class:'tg-custom-asset'},[check,E('span',{},a.name+(a.sha?' · SHA256 可用':' · 无 SHA256'))]))
      }
-     results.appendChild(btn('加入选中文件',()=>{
-      const existing=assetText.value.trim();
-      const lines=selected.filter(([c])=>c.checked).map(([,a])=>a.url+' | '+(a.sha||''));
-      assetText.value=[existing,...lines].filter(Boolean).join('\n');results.replaceChildren();note.textContent='已加入，请确认文件与校验值';
-     }))
+     const use=replace=>{const lines=selected.filter(([c])=>c.checked).map(([,a])=>a.url+' | '+(a.sha||''));if(!lines.length){note.textContent='请先选择文件';return}assetText.value=[...(replace?[]:[assetText.value.trim()]),...lines].filter(Boolean).join('\n');results.replaceChildren();note.textContent='已加入，请确认文件与校验值'};
+     results.append(btn('替换为选中文件',()=>use(true)),btn('追加选中文件',()=>use(false)))
     }).catch(e=>{note.textContent=e.message})
    };
    const form=E('div',{class:'tg-custom-form'},[label('应用 ID',id),label('显示名称',name),label('下载来源',source),
     label('处理方式',kind),label('适用系统',branch),label('适用架构',arch),label('精确内核（可选）',kernel),
     label('软件包名称（逗号分隔）',packages),label('版本策略',strategy),label('版本 / Tag / Commit',version),
     E('div',{class:'tg-custom-actions'},[btn('查询 GitHub Release',()=>getAssets(strategy.value)),btn('获取源码压缩包',()=>{kind.value='stage';branch.value='any';getAssets('source')})]),
-    note,results,label('下载文件及 SHA256',assetText),
+    note,results,label('下载文件及 SHA256',assetText),E('p',{},'绑定 HTTPS 下载目录或第三方软件源后，可直接填写相对文件路径，例如 luci-app-example.ipk | SHA256。'),
     E('label',{},[untrusted,' APK 单次本地免签名（仅固定 SHA256；官方源签名不变）']),
     E('p',{},'源码、ZIP、TAR.GZ、SH 选择仅下载暂存，不自动执行或编译。直接安装须逐个固定 SHA256；新版本需重新选择文件并确认。')]);
    ui.showModal(row.id?'编辑自定义应用':'添加自定义应用',[form,E('div',{class:'right'},[btn('取消',()=>ui.hideModal()),' ',btn('保存',()=>submit(()=>{
     const assets=assetText.value.split('\n').filter(x=>x.trim()).map(x=>{const [url,sha='']=x.split('|');return {url:url.trim(),sha:sha.trim()}});
-    return saveApp(JSON.stringify({id:id.value.trim()||slug(name.value),label:name.value.trim(),kind:kind.value,source:source.value,branch:branch.value,arch:arch.value.trim(),kernel:kernel.value.trim(),packages:packages.value.split(/[,;\s]+/).filter(Boolean),strategy:strategy.value,version:version.value.trim(),assets:kind.value==='native'?[]:assets,untrusted:untrusted.checked}))
+    const key=id.value.trim()||slug(name.value);if(!row.id&&data.apps.some(x=>x.id===key))throw Error('应用 ID 已存在，请编辑已有记录');
+    return saveApp(JSON.stringify({id:key,label:name.value.trim(),kind:kind.value,source:source.value,branch:branch.value,arch:arch.value.trim(),kernel:kernel.value.trim(),packages:packages.value.split(/[,;\s]+/).filter(Boolean),strategy:strategy.value,version:version.value.trim(),assets:kind.value==='native'?[]:assets,untrusted:untrusted.checked}))
    }))])])
   }
   function run(a,action){

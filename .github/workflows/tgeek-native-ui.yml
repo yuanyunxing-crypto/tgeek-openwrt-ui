@@ -13,7 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Static source checks
-        run: python3 native-ui/tests/check.py
+        run: |
+          python3 native-ui/tests/check.py
+          python3 native-ui/tests/custom-apps.py
       - name: Embed verified Panel r50 source
         run: |
           curl -fL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel-r50.tar.gz"

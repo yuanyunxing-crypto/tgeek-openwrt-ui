@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Root-only custom application registry and explicit, bounded package jobs."""
-import os, sys, json, re, stat, hashlib, shutil, tempfile, subprocess, fcntl
+import os, sys, json, re, stat, hashlib, shutil, tempfile, subprocess, fcntl, secrets
 from pathlib import Path
-from urllib.parse import urlsplit, quote, unquote
+from urllib.parse import urlsplit, quote, unquote, urljoin
 
 ROOT=Path("/etc/tgeek-ui")
 BASE=Path("/tmp/tgeek-apps")
@@ -50,6 +50,7 @@ def safe_dir(path):
     s=path.lstat()
     if not stat.S_ISDIR(s.st_mode) or s.st_uid!=0 or stat.S_IMODE(s.st_mode)!=0o700:reject("目录权限异常："+str(path))
 def read_rows(path):
+    if path.parent.is_symlink():reject("配置目录异常")
     if not path.exists():return []
     if path.is_symlink() or not path.is_file() or path.stat().st_size>262144:reject("配置文件异常")
     rows=json.loads(path.read_text())
@@ -100,7 +101,8 @@ def normalize_app(v,sources):
     kind=v.get("kind")
     if kind not in ("package","stage","native"):reject("不支持的应用类型")
     sid=string(v.get("source",""),48,False)
-    if sid and not any(x["id"]==sid for x in sources):reject("来源不存在")
+    src=next((x for x in sources if x["id"]==sid),None)
+    if sid and src is None:reject("来源不存在")
     branch=v.get("branch")
     if branch not in ("24.10","25.12","any"):reject("请选择适用系统")
     arch=string(v.get("arch","all"),64)
@@ -119,7 +121,12 @@ def normalize_app(v,sources):
     result=[];names=set()
     for a in assets:
         if not isinstance(a,dict):reject("文件记录无效")
-        url=https(a.get("url"))
+        raw=string(a.get("url"),1024)
+        if not raw.startswith("https://"):
+            if not src or src["kind"] not in ("direct","feed"):reject("相对文件路径需要绑定 HTTPS 目录或软件源")
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+/-]{0,511}",raw) or any(p in ("",".","..") for p in raw.split("/")):reject("相对路径无效")
+            raw=urljoin(src["url"].rstrip("/")+"/",raw)
+        url=https(raw)
         name=unquote(urlsplit(url).path.rsplit("/",1)[-1])
         if not FNAME.fullmatch(name) or name in names:reject("文件名无效或重复")
         names.add(name)
@@ -169,7 +176,7 @@ def discover(req):
     strategy=req.get("strategy")
     tag=string(req.get("tag",""),128,False)
     if strategy=="source":
-        if not tag:reject("源码下载必须指定 tag 或 commit")
+        if not tag or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}",tag):reject("源码下载请指定不含斜杠的 tag 或 commit")
         url="https://github.com/"+owner+"/"+name+"/archive/"+quote(tag,safe="")+".tar.gz"
         return {"ok":True,"tag":tag,"assets":[{"name":tag+".tar.gz","url":url,"sha":""}]}
     if strategy=="latest":url=base+"/releases/latest"
@@ -187,7 +194,7 @@ def discover(req):
     for a in data.get("assets",[])[:100]:
         try:
             u=https(a.get("browser_download_url"));n=a.get("name")
-            if not isinstance(n,str) or not FNAME.fullmatch(n) or not u.startswith("https://github.com/"+owner+"/"+name+"/releases/download/"):continue
+            if not isinstance(n,str) or not FNAME.fullmatch(n) or not u.lower().startswith(("https://github.com/"+owner+"/"+name+"/releases/download/").lower()):continue
             digest=a.get("digest") or ""
             sha=digest[7:].lower() if isinstance(digest,str) and digest.startswith("sha256:") else ""
             assets.append({"name":n,"url":u,"sha":sha if SHA.fullmatch(sha) else "","size":a.get("size",0)})
@@ -231,6 +238,7 @@ def worker(job):
     if app["kind"]=="package" and not all(a["sha"] for a in app["assets"]):reject("未固定 SHA256")
     pm=d["pm"]; targets=files if app["kind"]=="package" else app["packages"]
     # Use existing trusted native repositories; do not add or weaken a feed.
+    reserve(BASE)
     run([pm,"update"])
     if pm=="apk":
         flags=["--allow-untrusted"] if app["kind"]=="package" and app["untrusted"] else []
@@ -253,7 +261,7 @@ def start(req):
     safe_dir(BASE);fd=lock(BASE/"lock")
     try:
         reserve(BASE)
-        job=Path(tempfile.mkdtemp(prefix="job.",dir=BASE))
+        job=BASE/("job."+secrets.token_hex(8));job.mkdir(mode=0o700)
         app["_action"]=action;atomic(job/"request.json",app)
         (job/"state").write_text("running\n")
         tmp=BASE/"latest.custom.new";tmp.write_text(job.name+"\n");os.replace(tmp,BASE/"latest")
@@ -269,7 +277,7 @@ def main():
         print(json.dumps(METHODS));return
     if len(sys.argv)==4 and sys.argv[1]=="worker":
         job=Path(sys.argv[2]);fd=int(sys.argv[3])
-        if job.parent!=BASE or not re.fullmatch(r"job\.[A-Za-z0-9_.-]+",job.name):reject("任务目录无效")
+        if job.parent!=BASE or not re.fullmatch(r"job\.[A-Za-z0-9]+",job.name):reject("任务目录无效")
         os.fstat(fd)
         state="failed"
         try:worker(job);state="finished"
