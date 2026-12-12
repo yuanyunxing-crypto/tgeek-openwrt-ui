@@ -37,16 +37,16 @@ echo "$BACKUP"
       FORMAT=ipk
       THEME=luci-theme-tgeek_1.1.7-1_all.ipk
       APP=luci-app-tgeek-ui_1.1.7-1_all.ipk
-      THEME_SHA=PENDING_aee83c946cd2ccb93e0f4f4bcc1fcfc35c377036c3115ab2bd840dfaffcad0ae
-      APP_SHA=PENDING_6316aa19337a312409c26844d0bb6a6c14c905e1c1a3254d1cd76f701dfb06f2
+      THEME_SHA=c2f15f982ec9eaadbad5d73674f8ce446907f0894395978626c1f0a7d3b49b89
+      APP_SHA=599c7d764fb7564900d3fcd60bdb31940d460a9e574588ffec0ba57315a0a3a6
       ;;
     25.12.*)
       PM=apk
       FORMAT=apk
       THEME=luci-theme-tgeek-1.1.7-r1.apk
       APP=luci-app-tgeek-ui-1.1.7-r1.apk
-      THEME_SHA=PENDING_919372f4282026eddbf66767af3ebd893d9111230d62b4090ad12eca19725d6c
-      APP_SHA=PENDING_b65f1333f0a012b6c9e53918c07e4e0dda829d08070e74d944c4dc565606e952
+      THEME_SHA=e0fbfc92a59c83800e0e4be5e8a67a84ca770488cd46d665cbc342e0c8c8d947
+      APP_SHA=2f2c5f1872d2ee39f241ac695ef861d1e634e84d535c919a041631d52956e8ec
       ;;
     *) echo "不支持此系统版本: $DISTRIB_RELEASE"; exit 1 ;;
   esac
@@ -97,7 +97,7 @@ echo "$BACKUP"
     sha256sum -c -
 
   if [ "$PM" = apk ]; then
-    printf '%s\n' 'PENDING_c0787e15b3ee19b9fd953f4d9d326927a6d02f9665da7c828263bbc2db72ffda  tgeek-ui-preview.pem' | sha256sum -c -
+    printf '%s\n' '51af005d695cb4f078bf2cd916dca8a92dd6491a06f96efa53e04837ce933061  tgeek-ui-preview.pem' | sha256sum -c -
     mkdir -p /etc/apk/keys
     cp tgeek-ui-preview.pem /etc/apk/keys/tgeek-ui-v1.1.7-preview.pem
     chmod 644 /etc/apk/keys/tgeek-ui-v1.1.7-preview.pem
