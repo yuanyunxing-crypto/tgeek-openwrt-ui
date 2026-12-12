@@ -94,5 +94,19 @@ const css=`
 .tgeek-monitor-hardware .tgfm-root .tgfm-rank-value{font-weight:400;font-variant-numeric:tabular-nums}
 .tgeek-monitor-hardware .tgfm-root .tgfm-interface-list{gap:5px}
 @media(max-width:650px){.tgeek-monitor-hardware .tgfm-root .tgfm-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.tgeek-monitor-hardware .tgfm-root .tgfm-controls select,.tgeek-monitor-hardware .tgfm-root .tgfm-controls button{width:100%;max-width:100%!important;min-height:38px;height:auto}.tgeek-monitor-hardware .tgfm-root .tgfm-controls select:first-child{grid-column:1/-1}.tgeek-monitor-hardware .tgfm-root .tgfm-chart-grid{grid-template-columns:minmax(0,1fr)!important}.tgeek-monitor-hardware .tgfm-root .tgfm-analytics-grid{display:block}.tgeek-monitor-hardware .tgfm-root .tgfm-scroll{max-height:320px;overflow-x:auto}.tgeek-monitor-hardware .tgfm-root .tgfm-rank-row{grid-template-columns:18px minmax(0,1fr) 85px!important}.tgeek-monitor-hardware .tgfm-root .tgfm-rank-plot{grid-column:2/4}.tgeek-monitor-hardware .tgfm-root .tgfm-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}.tgeek-monitor-hardware .tgfm-metric strong,.tgeek-monitor-hardware .tgeek-mosdns-metric strong{font-size:17px!important}}
+
+/* Compact logical-interface summary below disk hardware; no fixed height. */
+.tgeek-monitor-hardware .tg-overview-interfaces{border-top:1px solid var(--hw-line);margin-top:12px;padding-top:10px;min-width:0}
+.tgeek-monitor-hardware .tg-overview-interfaces h3{margin:0 0 6px!important;font-size:14px!important}
+.tgeek-monitor-hardware .tg-overview-if-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:6px;align-items:start;min-width:0}
+.tgeek-monitor-hardware .tg-overview-if{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;min-width:0;padding:7px 8px;border:1px solid var(--hw-line);border-radius:5px;background:var(--hw-soft);font-size:12px;line-height:1.4}
+.tgeek-monitor-hardware .tg-overview-if-role{display:grid;place-items:center;height:28px;border:1px solid var(--hw-accent);color:var(--hw-accent);border-radius:4px;font-size:10px;position:relative}
+.tgeek-monitor-hardware .tg-overview-if-role:after{content:"";position:absolute;right:2px;top:2px;width:4px;height:4px;border-radius:50%;background:#27956c}
+.tgeek-monitor-hardware .tg-overview-if[data-state=down] .tg-overview-if-role:after,.tgeek-monitor-hardware .tg-overview-if[data-state=stale] .tg-overview-if-role:after{background:var(--hw-muted)}
+.tgeek-monitor-hardware .tg-overview-if-info,.tgeek-monitor-hardware .tg-overview-if-rates{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tgeek-monitor-hardware .tg-overview-if-name,.tgeek-monitor-hardware .tg-overview-if-ip{overflow-wrap:anywhere}
+.tgeek-monitor-hardware .tg-overview-if-rates{font-size:11px;color:var(--hw-accent);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tgeek-monitor-hardware .tg-overview-if-empty[hidden]{display:none!important}
+@media(max-width:420px){.tgeek-monitor-hardware .tg-overview-if{grid-template-columns:30px minmax(0,1fr) auto;gap:5px;padding:6px}.tgeek-monitor-hardware .tg-overview-if-rates{font-size:10px}}
 `;
 return view.extend({handleSave:null,handleSaveApply:null,handleReset:null,load:function(){return dashboard.load()},render:function(data){const env=data[0].pveEnvironment||{};const config=env.supported===true?pairing(data[0].pveInitial,env.environment):null;const root=E('div',{class:'tgeek-ui-monitor tgeek-monitor-hardware'},[E('h2',{},'系统总览'),...(config?[config]:[]),dashboard.render(data,'hardware'),E('style',{},css)]);root.addEventListener('tgeek-pve-sample',e=>config?.updateSample(e.detail));return root}});
