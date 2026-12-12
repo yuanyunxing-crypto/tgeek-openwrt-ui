@@ -35,7 +35,9 @@
           "save_source",
           "remove_source",
           "discover",
-          "start"
+          "start",
+          "feed_apply",
+          "key_preview"
         ]
       }
     }

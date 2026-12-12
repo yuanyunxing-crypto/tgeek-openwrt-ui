@@ -17,7 +17,7 @@ REPO=re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/?\Z")
 METHODS={"status":{},"save_app":{"entry":""},"remove_app":{"id":""},
          "save_source":{"entry":""},"remove_source":{"id":""},
          "discover":{"source":"","strategy":"","tag":""},
-         "start":{"id":"","action":""}}
+         "start":{"id":"","action":""},"feed_apply":{"id":"","action":""},"key_preview":{"url":""}}
 
 def reject(message): raise ValueError(message)
 def string(v,limit,required=True):
@@ -78,14 +78,31 @@ def save(kind,entry):
     atomic(db(kind),[x for x in old if x["id"]!=key]+[entry])
 def delete(kind,key):
     identifier(key)
-    if kind=="sources" and any(x.get("source")==key for x in rows("apps")):reject("该来源仍被自定义应用引用")
+    if kind=="sources" and any(x.get("source")==key or key in x.get("dependencies",[]) for x in rows("apps")):reject("该来源仍被自定义应用引用")
     atomic(db(kind),[x for x in rows(kind) if x["id"]!=key])
 def source(v):
     kind=v.get("kind")
-    if kind not in ("github","source","direct","feed"):reject("不支持的来源类型")
+    if kind not in ("github","source","direct","feed","native_feed"):reject("不支持的来源类型")
     url=https(v.get("url"))
     if kind in ("github","source"):repo(url)
-    return {"id":identifier(v.get("id")),"label":string(v.get("label"),80),"kind":kind,"url":url}
+    result={"id":identifier(v.get("id")),"label":string(v.get("label"),80),"kind":kind,"url":url}
+    if kind=="native_feed":
+        branch=v.get("branch")
+        if branch not in ("24.10","25.12"):reject("原生软件源必须指定系统分支")
+        arch=string(v.get("arch"),64)
+        if not re.fullmatch(r"[A-Za-z0-9_+.-]+",arch):reject("架构格式无效")
+        urls=v.get("feeds")
+        if not isinstance(urls,list) or not 1<=len(urls)<=8:reject("请填写 1 至 8 个原生软件源地址")
+        urls=list(dict.fromkeys(https(x) for x in urls))
+        for u in urls:
+            if "{" in u.replace("{release}","").replace("{arch}","") or "}" in u.replace("{release}","").replace("{arch}",""):reject("仅支持 {release} 和 {arch} 占位")
+            if "{" in urlsplit(u).netloc or "}" in urlsplit(u).netloc:reject("域名不允许占位")
+            if branch=="25.12" and not u.endswith("/packages.adb"):reject("APK 源必须为 packages.adb 地址")
+            if branch=="24.10" and u.endswith((".adb","/Packages.gz")):reject("IPK 源必须为目录地址")
+        sha=string(v.get("key_sha"),64).lower()
+        if not SHA.fullmatch(sha):reject("请确认签名公钥 SHA256")
+        result.update(branch=branch,arch=arch,feeds=urls,key_url=https(v.get("key_url")),key_sha=sha)
+    return result
 def device():
     values={}
     for line in Path("/etc/openwrt_release").read_text().splitlines():
@@ -97,12 +114,86 @@ def device():
     pm="opkg" if branch=="24.10" else "apk"
     if not shutil.which(pm):reject("找不到对应软件包管理器")
     return {"release":release,"branch":branch,"arch":values.get("DISTRIB_ARCH",""),"kernel":os.uname().release,"pm":pm}
+def feed_path(s):
+    key=identifier(s["id"])
+    return Path("/etc/apk/repositories.d/tgeek-"+key+".list") if s["branch"]=="25.12" else Path("/etc/opkg/tgeek-"+key+".conf")
+def feed_text(s,d):
+    if s["branch"]!=d["branch"] or s["arch"]!=d["arch"]:reject("软件源与当前系统或架构不匹配")
+    lines=[]
+    for i,u in enumerate(s["feeds"]):
+        u=https(u.replace("{release}",d["branch"]).replace("{arch}",d["arch"]))
+        lines.append(u if d["pm"]=="apk" else "src/gz tgeek_"+s["id"].replace("-","_")+"_"+str(i)+" "+u)
+    return "\n".join(lines)+"\n"
+def feed_active(s,d):
+    if s.get("kind")!="native_feed":return False
+    try:
+        p=feed_path(s)
+        return not p.is_symlink() and p.is_file() and p.read_text()==feed_text(s,d)
+    except (ValueError,OSError):return False
+def write_bytes(path,content,mode=0o644):
+    fd,tmp=tempfile.mkstemp(prefix=".tgeek-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"wb") as f:
+            f.write(content);f.flush();os.fsync(f.fileno());os.fchmod(f.fileno(),mode)
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+def fetch_key(url):
+    args=curl_args(https(url),16384);args[args.index("--max-time")+1]="15"
+    p=subprocess.run(args,capture_output=True,timeout=20,check=True)
+    if not 1<=len(p.stdout)<=16384:reject("公钥大小异常")
+    return p.stdout
+def key_preview(req):
+    content=fetch_key(req.get("url"))
+    return {"ok":True,"sha":hashlib.sha256(content).hexdigest(),"note":"摘要仅证明本次下载内容，请与可信发布者公布的公钥核对"}
+def feed_worker(job,s,action,d):
+    path=feed_path(s)
+    text=feed_text(s,d)
+    if path.is_symlink() or path.exists() and (not path.is_file() or path.read_text()!=text):reject("已有不同内容的源文件，拒绝覆盖")
+    if action=="disable":
+        if path.exists():path.unlink()
+        print("已停用 TGEEK 管理的软件源；公钥保留，不卸载软件",flush=True)
+        return
+    if action!="enable":reject("无效软件源操作")
+    raw=fetch_key(s["key_url"])
+    if hashlib.sha256(raw).hexdigest()!=s["key_sha"]:reject("公钥 SHA256 不匹配")
+    keytmp=job/"repository.pub";keytmp.write_bytes(raw)
+    if d["pm"]=="apk":
+        if not re.fullmatch(rb"-----BEGIN (?:RSA )?PUBLIC KEY-----[\r\nA-Za-z0-9+/=]+-----END (?:RSA )?PUBLIC KEY-----\s*",raw):reject("APK 公钥格式异常")
+        keydir=Path("/etc/apk/keys")
+        keydir.mkdir(parents=True,exist_ok=True)
+        key=keydir/("tgeek-"+s["id"]+".pem")
+        # APK v3 key identifiers use key material; never replace an existing key.
+    else:
+        conf=[Path("/etc/opkg.conf"),*Path("/etc/opkg").glob("*.conf")]
+        if not any(re.search(r"(?m)^\s*option\s+check_signature(?:\s+1)?\s*$",p.read_text()) for p in conf if p.is_file()):reject("原生 opkg 未启用签名检查，拒绝启用第三方源")
+        p=subprocess.run(["usign","-F","-p",str(keytmp)],capture_output=True,text=True,timeout=10,check=True)
+        fp=p.stdout.strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{16}",fp):reject("IPK 公钥指纹异常")
+        keydir=Path("/etc/opkg/keys");keydir.mkdir(parents=True,exist_ok=True);key=keydir/fp
+    if key.is_symlink() or key.exists() and (not key.is_file() or key.read_bytes()!=raw):reject("公钥文件冲突；拒绝覆盖")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    newkey=not key.exists();newfeed=not path.exists()
+    try:
+        if newkey:write_bytes(key,raw)
+        if newfeed:write_bytes(path,text.encode())
+        run([d["pm"],"update"])
+        print("已启用签名软件源："+s["label"],flush=True)
+    except Exception:
+        if newfeed:path.unlink(missing_ok=True)
+        if newkey:key.unlink(missing_ok=True)
+        raise
 def normalize_app(v,sources):
     kind=v.get("kind")
     if kind not in ("package","stage","native"):reject("不支持的应用类型")
     sid=string(v.get("source",""),48,False)
     src=next((x for x in sources if x["id"]==sid),None)
     if sid and src is None:reject("来源不存在")
+    deps=v.get("dependencies",[])
+    if not isinstance(deps,list) or len(deps)>8:reject("最多选择 8 个依赖源")
+    deps=list(dict.fromkeys(identifier(x) for x in deps))
+    if any(not any(s["id"]==x and s["kind"]=="native_feed" for s in sources) for x in deps):reject("依赖源不存在或不是原生软件源")
+    if src and src["kind"]=="native_feed" and sid not in deps:deps.append(sid)
     branch=v.get("branch")
     if branch not in ("24.10","25.12","any"):reject("请选择适用系统")
     arch=string(v.get("arch","all"),64)
@@ -144,7 +235,7 @@ def normalize_app(v,sources):
     if strategy not in ("latest","fixed","preview"):reject("版本策略无效")
     return {"id":identifier(v.get("id")),"label":string(v.get("label"),80),"kind":kind,"source":sid,
             "branch":branch,"arch":arch,"kernel":kernel,"packages":packages,"assets":result,
-            "strategy":strategy,"version":string(v.get("version",""),128,False),
+            "dependencies":deps,"strategy":strategy,"version":string(v.get("version",""),128,False),
             "untrusted":kind=="package" and branch=="25.12" and v.get("untrusted") is True}
 def compatible(app,d):
     return app["branch"] in ("any",d["branch"]) and app["arch"] in ("all","noarch",d["arch"]) and (not app["kernel"] or app["kernel"]==d["kernel"])
@@ -164,7 +255,7 @@ def status():
         a["installed"]={p:pkgs[p] for p in a["packages"] if p in pkgs}
         a["compatible"]=compatible(a,d)
         apps.append(a)
-    return {"ok":True,"device":d,"apps":apps,"sources":rows("sources")}
+    return {"ok":True,"device":d,"apps":apps,"sources":[dict(s,active=feed_active(s,d)) for s in rows("sources")]}
 def curl_args(url,max_bytes):
     return ["curl","-q","--fail","--silent","--show-error","--location","--proto","=https","--proto-redir","=https",
             "--max-redirs","5","--connect-timeout","12","--max-time","120","--max-filesize",str(max_bytes),
@@ -226,6 +317,8 @@ def run(args,timeout=300):
     subprocess.run(args,check=True,timeout=timeout)
 def worker(job):
     app=json.loads((job/"request.json").read_text());d=device()
+    if "_feed" in app:
+        feed_worker(job,source(app["_feed"]),app["_action"],d);return
     if not compatible(app,d):reject("当前系统不兼容")
     action=app.pop("_action")
     dest=job/"files";dest.mkdir(mode=0o700);total=0;files=[]
@@ -234,6 +327,9 @@ def worker(job):
     if action=="stage":
         print("仅下载暂存，不解包执行；文件位于",dest,flush=True);return
     if app["kind"]=="stage":reject("源码、压缩包、脚本仅允许暂存")
+    for sid in app.get("dependencies",[]):
+        s=next((x for x in rows("sources") if x["id"]==sid),None)
+        if not s or not feed_active(s,d):reject("请先启用依赖软件源："+sid)
     reserve(Path("/overlay") if Path("/overlay").is_dir() else Path("/"))
     if app["kind"]=="package" and not all(a["sha"] for a in app["assets"]):reject("未固定 SHA256")
     pm=d["pm"]; targets=files if app["kind"]=="package" else app["packages"]
@@ -258,6 +354,14 @@ def start(req):
     action=req.get("action")
     if action not in ("stage","install") or action=="install" and app["kind"]=="stage" or action=="stage" and app["kind"]=="native":reject("操作不适用")
     if not compatible(app,device()):reject("当前系统、架构或内核不兼容")
+    return launch(app,action)
+def feed_apply(req):
+    s=next((x for x in rows("sources") if x["id"]==req.get("id")),None)
+    if not s or s["kind"]!="native_feed":reject("不是原生软件源")
+    if req.get("action") not in ("enable","disable"):reject("无效操作")
+    feed_text(s,device())
+    return launch({"_feed":s},req["action"])
+def launch(app,action):
     safe_dir(BASE);fd=lock(BASE/"lock")
     try:
         reserve(BASE)
@@ -295,12 +399,21 @@ def main():
     if method=="status":result=status()
     elif method=="discover":result=discover(req)
     elif method=="start":result=start(req)
+    elif method=="feed_apply":result=feed_apply(req)
+    elif method=="key_preview":result=key_preview(req)
     else:
         safe_dir(ROOT);fd=lock(ROOT/".custom.lock")
         try:
-            if method=="save_source":save("sources",source(json.loads(req["entry"])))
+            if method=="save_source":
+                entry=source(json.loads(req["entry"]))
+                old=next((x for x in rows("sources") if x["id"]==entry["id"]),None)
+                if old and old.get("kind")=="native_feed" and feed_path(old).exists():reject("先停用原生软件源再编辑")
+                save("sources",entry)
             elif method=="save_app":save("apps",normalize_app(json.loads(req["entry"]),rows("sources")))
-            elif method=="remove_source":delete("sources",req.get("id"))
+            elif method=="remove_source":
+                old=next((x for x in rows("sources") if x["id"]==req.get("id")),None)
+                if old and old.get("kind")=="native_feed" and feed_path(old).exists():reject("先停用原生软件源再移除")
+                delete("sources",req.get("id"))
             elif method=="remove_app":delete("apps",req.get("id"))
             result={"ok":True}
         finally:os.close(fd)

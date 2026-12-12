@@ -12,6 +12,13 @@ class TestCustom(unittest.TestCase):
         self.app={"id":"test","label":"Test","kind":"package","source":"my-feed","branch":"24.10","arch":"x86_64","kernel":"","packages":["luci-app-test"],"assets":[{"url":"luci-app-test_1_all.ipk","sha":"a"*64}],"strategy":"fixed","version":"v1"}
     def normalize(self,**changes):
         return m.normalize_app(dict(self.app,**changes),[self.src])
+    def test_native_feed(self):
+        s=m.source({"id":"passwall","label":"PassWall","kind":"native_feed","url":"https://github.com/example/repo","branch":"25.12","arch":"x86_64","feeds":["https://example.org/packages-{release}/{arch}/packages.adb"],"key_url":"https://example.org/apk.pub","key_sha":"a"*64})
+        self.assertEqual(m.feed_text(s,{"branch":"25.12","arch":"x86_64","pm":"apk"}),"https://example.org/packages-25.12/x86_64/packages.adb\n")
+        with self.assertRaises(ValueError):m.feed_text(s,{"branch":"24.10","arch":"x86_64","pm":"opkg"})
+        a=m.normalize_app(dict(self.app,kind="native",assets=[],branch="25.12",source="passwall"),[s])
+        self.assertEqual(a["dependencies"],["passwall"])
+        with self.assertRaises(ValueError):m.source(dict(s,key_sha=""))
     def test_relative_source(self):
         a=self.normalize()
         self.assertEqual(a["assets"][0]["url"],"https://example.org/packages/luci-app-test_1_all.ipk")
