@@ -25,6 +25,8 @@ jobs:
           echo "TGEEK_PANEL_ROOT=$RUNNER_TEMP/panel-root" >> "$GITHUB_ENV"
       - name: Test mobile flow refresh scroll
         run: node native-ui/tests/flow-scroll.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/overview.js"
+      - name: Test compact logical interface labels
+        run: node native-ui/tests/logical-card.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
       - name: Test terminal attachment memory
         run: |
           sudo apt-get update -qq
@@ -34,7 +36,7 @@ jobs:
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.1.8-OpenWrt-24-IPK
+          name: TGEEK-UI-1.1.9-OpenWrt-24-IPK
           path: native-ui/dist/24.10/
           if-no-files-found: error
       - name: Obtain official OpenWrt APK tool
@@ -63,6 +65,6 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.1.8-OpenWrt-25-APK
+          name: TGEEK-UI-1.1.9-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error
