@@ -359,6 +359,33 @@ def main():
  overview_dashboard_anchor="const inventoryNode = inventory(data[1] || {}, temperatures, uptimeNode);"
  if overview_dashboard_src.count(overview_dashboard_anchor)!=1:raise ValueError("overview inventory anchor missing")
  overview_dashboard.write_text(overview_dashboard_src.replace(overview_dashboard_anchor,overview_dashboard_anchor+"\n        if(scope === 'hardware')inventoryNode.querySelector('.tgeek-storage-column').appendChild(panel.renderOverviewInterfaces());"))
+
+ # Merge disk temperature presentation by actual device identity; preserve raw source detail.
+ disk_ui_file=a.output/"www/luci-static/resources/tgeek/panel.js"
+ disk_ui_src=disk_ui_file.read_text()
+ if disk_ui_src.count("E('div', {class:'tgeek-disk-row'}, [\n            E('span', {}, d.bus + ' · ' + d.device + ' · ' + d.model),")!=1:raise ValueError("disk compact UI anchor missing")
+ disk_ui_src=disk_ui_src.replace("E('div', {class:'tgeek-disk-row'}, [\n            E('span', {}, d.bus + ' · ' + d.device + ' · ' + d.model),","E('div', {class:'tgeek-disk-row','data-disk-device':d.device}, [\n            E('span', {}, d.bus + ' · ' + d.device + ' · ' + d.model),")
+ disk_ui_file.write_text(disk_ui_src)
+ disk_ui_file=a.output/"www/luci-static/resources/view/tgeek/dashboard.js"
+ disk_ui_src=disk_ui_file.read_text()
+ if disk_ui_src.count("function diskHardware(data) {")!=1:raise ValueError("disk compact UI anchor missing")
+ disk_ui_src=disk_ui_src.replace("function diskHardware(data) {","// UI-only association of local disk temperatures to actual block devices.\nfunction compactDiskTemperatures(root) {\n    const column=root.querySelector('.tgeek-storage-column');\n    if(!column)return;\n    const source=column.querySelector('.tgeek-inventory-temperatures');\n    const cards=Array.from(column.querySelectorAll('.tgeek-disk-item[data-disk-name]'));\n    const fallback=column.querySelector('.tg-disk-unmapped');\n    if(!source||!fallback)return;\n    const scope=source.firstElementChild?.firstElementChild?.textContent||'';\n    const host=scope.startsWith('PVE 宿主机');\n    const rows=Array.from(source.querySelectorAll('.tgeek-disk-row'));\n    const used=new Set();\n    for(const card of cards){\n        const name=card.dataset.diskName, nvme=/^(nvme\\d+)n\\d+$/.exec(name);\n        const matches=host?[]:rows.filter(row=>{\n            const device=row.dataset.diskDevice;\n            if(device===name)return true;\n            if(!nvme||device!==nvme[1])return false;\n            return cards.filter(c=>new RegExp('^'+nvme[1]+'n[0-9]+
+ import subprocess
+ for generated in (panel,topology,dashboard,a.output/"www/luci-static/resources/tgeek/switches.js"):
+  subprocess.run(["node","--check",str(generated)],check=True)
+
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+if __name__=="__main__":main()
+).test(c.dataset.diskName)).length===1;\n        });\n        const temp=card.querySelector('.tg-disk-temp');\n        const row=matches.length===1?matches[0]:null;\n        if(row)used.add(row);\n        const value=row?.querySelector('strong')?.textContent||'—';\n        if(temp.textContent!==value)temp.textContent=value;\n        temp.title=row?scope+' · '+(row.querySelector('span')?.textContent||''):'暂无对应设备温度';\n    }\n    const unmatched=rows.filter(row=>!used.has(row));\n    const content=unmatched.map(row=>E('div',{class:'tg-disk-unmapped-row'},[\n        E('span',{},(host?'PVE 宿主 · ':'')+(row.dataset.diskDevice||row.querySelector('span')?.textContent||'磁盘')),\n        E('span',{},row.querySelector('strong')?.textContent||'—')\n    ]));\n    const key=JSON.stringify(content.map(n=>n.textContent));\n    if(fallback.dataset.content!==key){fallback.replaceChildren(...content);fallback.dataset.content=key;}\n    fallback.hidden=!unmatched.length;\n}\n\nfunction diskHardware(data) {")
+ if disk_ui_src.count("E('div', {class:'tgeek-disk-item'}, [E('strong', {}, d.model || d.name),\n            E('span', {}, '/dev/' + d.name + ' · ' + capacity(d.bytes)),\n            E('small', {}, d.bus + ' · ' + d.kind)])))")!=1:raise ValueError("disk compact UI anchor missing")
+ disk_ui_src=disk_ui_src.replace("E('div', {class:'tgeek-disk-item'}, [E('strong', {}, d.model || d.name),\n            E('span', {}, '/dev/' + d.name + ' · ' + capacity(d.bytes)),\n            E('small', {}, d.bus + ' · ' + d.kind)])))","E('div', {class:'tgeek-disk-item','data-disk-name':d.name,title:'/dev/'+d.name+' · '+d.bus+' · '+d.kind}, [\n            E('strong', {class:'tg-disk-model'}, d.model || d.name),\n            E('div',{class:'tg-disk-summary'},[E('span',{},capacity(d.bytes)),E('span',{class:'tg-disk-temp'},'—')])])))")
+ if disk_ui_src.count("    if (disks) disks.replaceChildren(diskHardware(data));")!=1:raise ValueError("disk compact UI anchor missing")
+ disk_ui_src=disk_ui_src.replace("    if (disks) disks.replaceChildren(diskHardware(data));","    if (disks) disks.replaceChildren(diskHardware(data));\n    compactDiskTemperatures(root);")
+ if disk_ui_src.count("E('div', {class:'tgeek-disk-hardware-list'}, [diskHardware(data)]), temperatures])")!=1:raise ValueError("disk compact UI anchor missing")
+ disk_ui_src=disk_ui_src.replace("E('div', {class:'tgeek-disk-hardware-list'}, [diskHardware(data)]), temperatures])","E('div', {class:'tgeek-disk-hardware-list'}, [diskHardware(data)]), E('div',{class:'tg-disk-unmapped',hidden:''}), E('details',{class:'tg-disk-source'},[E('summary',{},'磁盘来源与详情'),temperatures])])")
+ if disk_ui_src.count("const inventoryNode = inventory(data[1] || {}, temperatures, uptimeNode);")!=1:raise ValueError("disk compact UI anchor missing")
+ disk_ui_src=disk_ui_src.replace("const inventoryNode = inventory(data[1] || {}, temperatures, uptimeNode);","const inventoryNode = inventory(data[1] || {}, temperatures, uptimeNode);\n        compactDiskTemperatures(inventoryNode);\n        new MutationObserver(()=>compactDiskTemperatures(inventoryNode)).observe(temperatures,{childList:true,subtree:true,characterData:true});")
+ disk_ui_file.write_text(disk_ui_src)
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,a.output/"www/luci-static/resources/tgeek/switches.js"):

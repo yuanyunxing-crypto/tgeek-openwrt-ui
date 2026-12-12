@@ -108,5 +108,16 @@ const css=`
 .tgeek-monitor-hardware .tg-overview-if-rates{font-size:11px;color:var(--hw-accent);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tgeek-monitor-hardware .tg-overview-if-empty[hidden]{display:none!important}
 @media(max-width:420px){.tgeek-monitor-hardware .tg-overview-if{grid-template-columns:30px minmax(0,1fr) auto;gap:5px;padding:6px}.tgeek-monitor-hardware .tg-overview-if-rates{font-size:10px}}
+
+.tgeek-monitor-hardware .tgeek-disk-item{gap:4px;padding:9px 12px}
+.tgeek-monitor-hardware .tg-disk-model{font-size:13px!important;line-height:1.45;overflow-wrap:anywhere}
+.tgeek-monitor-hardware .tg-disk-summary,.tgeek-monitor-hardware .tg-disk-unmapped-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
+.tgeek-monitor-hardware .tg-disk-summary>span:first-child,.tgeek-monitor-hardware .tg-disk-unmapped-row>span:first-child{color:var(--hw-muted)}
+.tgeek-monitor-hardware .tg-disk-temp,.tgeek-monitor-hardware .tg-disk-unmapped-row>span:last-child{white-space:nowrap}
+.tgeek-monitor-hardware .tg-disk-source{margin-top:6px;font-size:11px;color:var(--hw-muted)}
+.tgeek-monitor-hardware .tg-disk-source>summary{cursor:pointer;font-weight:400}
+.tgeek-monitor-hardware .tg-disk-source .tgeek-inventory-temperatures{margin:4px 0 0;padding-top:4px}
+.tgeek-monitor-hardware .tg-disk-unmapped{margin-top:6px}
+.tgeek-monitor-hardware .tg-disk-unmapped[hidden]{display:none!important}
 `;
 return view.extend({handleSave:null,handleSaveApply:null,handleReset:null,load:function(){return dashboard.load()},render:function(data){const env=data[0].pveEnvironment||{};const config=env.supported===true?pairing(data[0].pveInitial,env.environment):null;const root=E('div',{class:'tgeek-ui-monitor tgeek-monitor-hardware'},[E('h2',{},'系统总览'),...(config?[config]:[]),dashboard.render(data,'hardware'),E('style',{},css)]);root.addEventListener('tgeek-pve-sample',e=>config?.updateSample(e.detail));return root}});
