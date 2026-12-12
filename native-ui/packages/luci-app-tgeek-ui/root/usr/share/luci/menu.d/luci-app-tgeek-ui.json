@@ -92,7 +92,7 @@
   },
   "admin/tgeek-download": {
     "title": "软件下载",
-    "order": 85,
+    "order": 49,
     "action": {
       "type": "view",
       "path": "tgeek-ui/apps"

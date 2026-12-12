@@ -88,7 +88,14 @@
    const roots=children(tree),active=roots.find(n=>n.name===requested[0])||roots[0];
    if(!active)throw Error('No authorized menu');
    const fragment=document.createDocumentFragment();
-   for(const group of children(active)){
+   const orderedGroups=children(active).slice();
+   const downloadIndex=orderedGroups.findIndex(n=>n.name==='tgeek-download');
+   const networkIndex=orderedGroups.findIndex(n=>n.name==='network');
+   if(active.name==='admin'&&downloadIndex>=0&&networkIndex>=0){
+    const download=orderedGroups.splice(downloadIndex,1)[0];
+    orderedGroups.splice(orderedGroups.findIndex(n=>n.name==='network'),0,download);
+   }
+   for(const group of orderedGroups){
     const path=[active.name,group.name],items=children(group);
     const submenu=E('ul',{class:'dropdown-menu'},items.map(n=>E('li',{},[link(n,path.concat(n.name))])));
     const a=items.length?E('a',{href:'#',class:'menu'},[group.name==='services'?(zh?'应用程序':'Applications'):_(group.title)]):link(group,path);
