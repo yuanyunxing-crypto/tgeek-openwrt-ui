@@ -17,7 +17,7 @@ REPO=re.compile(r"https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/?\Z")
 METHODS={"status":{},"save_app":{"entry":""},"remove_app":{"id":""},
          "save_source":{"entry":""},"remove_source":{"id":""},
          "discover":{"source":"","strategy":"","tag":""},
-         "start":{"id":"","action":""},"feed_apply":{"id":"","action":""},"key_preview":{"url":""}}
+         "start":{"id":"","action":""},"feed_apply":{"id":"","action":""},"key_preview":{"url":""},"preflight":{"id":""}}
 
 def reject(message): raise ValueError(message)
 def string(v,limit,required=True):
@@ -327,9 +327,7 @@ def worker(job):
     if action=="stage":
         print("仅下载暂存，不解包执行；文件位于",dest,flush=True);return
     if app["kind"]=="stage":reject("源码、压缩包、脚本仅允许暂存")
-    for sid in app.get("dependencies",[]):
-        s=next((x for x in rows("sources") if x["id"]==sid),None)
-        if not s or not feed_active(s,d):reject("请先启用依赖软件源："+sid)
+    dependency_check(app,d,rows("sources"))
     reserve(Path("/overlay") if Path("/overlay").is_dir() else Path("/"))
     if app["kind"]=="package" and not all(a["sha"] for a in app["assets"]):reject("未固定 SHA256")
     pm=d["pm"]; targets=files if app["kind"]=="package" else app["packages"]
@@ -347,6 +345,31 @@ def worker(job):
     if any(p not in after for p in app["packages"]):reject("安装命令已结束，但指定软件包未全部安装；请核对包名")
     print("安装/升级完成：",", ".join(p+"="+after[p] for p in app["packages"]),flush=True)
     shutil.rmtree(dest)
+def dependency_check(app,d,sources):
+    for sid in app.get("dependencies",[]):
+        s=next((x for x in sources if x["id"]==sid),None)
+        if not s or not feed_active(s,d):reject("依赖软件源尚未启用："+(s["label"] if s else sid)+"；请先到软件源管理启用并更新")
+    src=next((s for s in sources if s["id"]==app.get("source")),None)
+    if app["kind"]=="native" and src and src["kind"] in ("github","source","direct","feed"):
+        reject("当前绑定的是下载来源，不是原生软件源。请编辑应用，选择 IPK/APK 下载安装，或关联已启用的原生软件源")
+def preflight(req):
+    sources=rows("sources")
+    app=next((a for a in rows("apps") if a["id"]==req.get("id")),None)
+    if not app:reject("应用不存在")
+    app=normalize_app(app,sources);d=device()
+    if not compatible(app,d):reject("当前系统、架构或内核不兼容")
+    if app["kind"]=="stage":reject("仅暂存应用不可安装")
+    dependency_check(app,d,sources)
+    if app["kind"]=="native":
+        missing=[]
+        for pkg in app["packages"]:
+            args=["apk","search","-x",pkg] if d["pm"]=="apk" else ["opkg","list",pkg]
+            p=subprocess.run(args,capture_output=True,text=True,timeout=4)
+            if p.returncode!=0:reject("无法读取本地软件索引："+pkg+"；请检查软件源并更新列表")
+            found=any(line.strip().startswith(pkg+"-") if d["pm"]=="apk" else line.strip().startswith(pkg+" - ") for line in p.stdout.splitlines())
+            if not found:missing.append(pkg)
+        if missing:reject("当前软件索引找不到："+", ".join(missing)+"；请在软件源管理启用并更新配套原生源。GitHub Release 登记不会添加原生软件源")
+    return {"ok":True}
 def start(req):
     app=next((x for x in rows("apps") if x["id"]==req.get("id")),None)
     if not app:reject("应用不存在")
@@ -354,6 +377,7 @@ def start(req):
     action=req.get("action")
     if action not in ("stage","install") or action=="install" and app["kind"]=="stage" or action=="stage" and app["kind"]=="native":reject("操作不适用")
     if not compatible(app,device()):reject("当前系统、架构或内核不兼容")
+    if action=="install":dependency_check(app,device(),rows("sources"))
     return launch(app,action)
 def feed_apply(req):
     s=next((x for x in rows("sources") if x["id"]==req.get("id")),None)
@@ -401,6 +425,7 @@ def main():
     elif method=="start":result=start(req)
     elif method=="feed_apply":result=feed_apply(req)
     elif method=="key_preview":result=key_preview(req)
+    elif method=="preflight":result=preflight(req)
     else:
         safe_dir(ROOT);fd=lock(ROOT/".custom.lock")
         try:

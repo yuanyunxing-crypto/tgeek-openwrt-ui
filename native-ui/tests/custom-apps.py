@@ -19,6 +19,16 @@ class TestCustom(unittest.TestCase):
         a=m.normalize_app(dict(self.app,kind="native",assets=[],branch="25.12",source="passwall"),[s])
         self.assertEqual(a["dependencies"],["passwall"])
         with self.assertRaises(ValueError):m.source(dict(s,key_sha=""))
+    def test_install_preflight(self):
+        import subprocess
+        d={"branch":"25.12","arch":"x86_64","kernel":"6.12.112","pm":"apk"}
+        app=m.normalize_app(dict(self.app,kind="native",branch="25.12",assets=[],source=""),[])
+        with patch.object(m,"rows",side_effect=lambda k:[app] if k=="apps" else []),patch.object(m,"device",return_value=d),patch.object(m.subprocess,"run",return_value=subprocess.CompletedProcess([],0,"", "")):
+            with self.assertRaisesRegex(ValueError,"当前软件索引找不到"):m.preflight({"id":"test"})
+        with patch.object(m,"rows",side_effect=lambda k:[app] if k=="apps" else []),patch.object(m,"device",return_value=d),patch.object(m.subprocess,"run",return_value=subprocess.CompletedProcess([],0,"luci-app-test-1-r1\n","")):
+            self.assertTrue(m.preflight({"id":"test"})["ok"])
+        wrong=dict(app,source="my-feed")
+        with self.assertRaisesRegex(ValueError,"不是原生软件源"):m.dependency_check(wrong,d,[self.src])
     def test_relative_source(self):
         a=self.normalize()
         self.assertEqual(a["assets"][0]["url"],"https://example.org/packages/luci-app-test_1_all.ipk")

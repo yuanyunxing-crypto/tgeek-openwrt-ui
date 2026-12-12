@@ -15,7 +15,8 @@
       },
       "ubus": {
         "tgeek-ui-custom": [
-          "status"
+          "status",
+          "preflight"
         ]
       }
     },
