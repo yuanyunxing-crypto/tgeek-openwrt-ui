@@ -1,7 +1,7 @@
 /* Native LuCI menu remains the single source of navigation. */
 (function(){
  'use strict';
- const icons={status:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',system:'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2 2 M16.4 16.4l2 2 M18.4 5.6l-2 2 M7.6 16.4l-2 2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',network:'M12 6v5 M5 11h14 M5 11v6 M19 11v6 M9 3h6v4H9z M2 17h6v4H2z M16 17h6v4h-6z',services:'M3 3h8v8H3z M13 3h8v8h-8z M3 13h8v8H3z M13 13h8v8h-8z',vpn:'M12 3l8 4v5c0 5-3 8-8 10-5-2-8-5-8-10V7z M9 12l2 2 4-4',logout:'M10 4H4v16h6 M14 8l4 4-4 4 M8 12h10',default:'M4 6h16 M4 12h16 M4 18h16'};
+ const icons={'tgeek-download':'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',status:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',system:'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2 2 M16.4 16.4l2 2 M18.4 5.6l-2 2 M7.6 16.4l-2 2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',network:'M12 6v5 M5 11h14 M5 11v6 M19 11v6 M9 3h6v4H9z M2 17h6v4H2z M16 17h6v4h-6z',services:'M3 3h8v8H3z M13 3h8v8h-8z M3 13h8v8H3z M13 13h8v8h-8z',vpn:'M12 3l8 4v5c0 5-3 8-8 10-5-2-8-5-8-10V7z M9 12l2 2 4-4',logout:'M10 4H4v16h6 M14 8l4 4-4 4 M8 12h10',default:'M4 6h16 M4 12h16 M4 18h16'};
  const desktop=window.matchMedia('(min-width:901px)'),zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh'),ns='http://www.w3.org/2000/svg';
  function icon(k){const s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',icons[k]||icons.default);s.appendChild(p);return s}
  function read(k){try{return localStorage.getItem(k)}catch(e){return null}}
@@ -49,8 +49,6 @@
    if(sub&&a.getAttribute('href')==='#')a.addEventListener('click',e=>{if(desktop.matches){e.preventDefault();show(g,false)}});
    buttons.push([g,b]);rail.appendChild(b)
   });
-  const appLink=Array.from(menu.querySelectorAll('a[href]')).find(a=>route(a.href)==='admin/services/tgeek-launcher');
-  if(appLink&&!groups.some(g=>Array.from(g.querySelectorAll('a[href]')).includes(appLink))){const b=document.createElement('button');b.type='button';b.title=zh?'应用中心':'Applications';b.setAttribute('aria-label',b.title);b.appendChild(icon('services'));const s=document.createElement('span');s.className='tgeek-rail-label';s.textContent=b.title;b.appendChild(s);b.addEventListener('click',()=>location.assign(appLink.href));b.setAttribute('aria-pressed',String(path===route(appLink.getAttribute('href'))));rail.insertBefore(b,rail.lastElementChild)}
   header.appendChild(rail);
   const mobileMenu=document.createElement('button');mobileMenu.type='button';mobileMenu.className='tg-mobile-menu';mobileMenu.setAttribute('aria-label',zh?'打开导航':'Open navigation');mobileMenu.setAttribute('aria-expanded','false');mobileMenu.setAttribute('aria-controls','topmenu');mobileMenu.appendChild(icon('default'));
   const shade=document.createElement('button');shade.type='button';shade.className='tg-mobile-shade';shade.setAttribute('aria-label',zh?'关闭导航':'Close navigation');shade.hidden=true;
@@ -82,7 +80,7 @@
    L.require('menu-bootstrap').catch(()=>{});
   }
   const timer=setTimeout(fallback,6500);
-  function link(node,path){return E('a',{href:L.url(...path)},[_(node.title)])}
+  function link(node,path){const key=path.join('/');const title=key==='admin/system/tgeek-ui'||key==='admin/tgeek-download'?(zh?'软件下载':'Software downloads'):_(node.title);return E('a',{href:L.url(...path)},[title])}
   L.require('ui').then(ui=>ui.menu.load().then(tree=>({ui,tree}))).then(({ui,tree})=>{
    if(failed||document.body.classList.contains('tgeek-nav-fallback'))return;
    const children=n=>ui.menu.getChildren(n);

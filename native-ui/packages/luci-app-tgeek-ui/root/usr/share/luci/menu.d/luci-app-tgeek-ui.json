@@ -89,5 +89,18 @@
         "luci-app-tgeek-ui"
       ]
     }
+  },
+  "admin/tgeek-download": {
+    "title": "软件下载",
+    "order": 85,
+    "action": {
+      "type": "view",
+      "path": "tgeek-ui/apps"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-tgeek-ui"
+      ]
+    }
   }
 }

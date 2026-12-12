@@ -1,5 +1,5 @@
 include $(TOPDIR)/rules.mk
-PKG_VERSION:=1.1.3
+PKG_VERSION:=1.1.4
 PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0
 LUCI_TITLE:=TGEEK native application center
