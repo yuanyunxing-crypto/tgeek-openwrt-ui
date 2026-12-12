@@ -14,7 +14,12 @@ let saved=ctx.captureReading(root);
 assert.equal(queries,0);
 y=600;page.scrollTop=700;nested.scrollTop=200;nested.scrollLeft=60;
 ctx.restoreReading(saved);
-assert.equal(page.scrollTop,500);assert.equal(nested.scrollTop,40);assert.equal(nested.scrollLeft,12);assert.equal(scrollCalls,0);
+assert.equal(page.scrollTop,700);assert.equal(nested.scrollTop,40);assert.equal(nested.scrollLeft,12);assert.equal(scrollCalls,0);
 mobile=false;y=20;saved=ctx.captureReading(root);y=120;ctx.restoreReading(saved);
 assert.equal(queries,1);assert.equal(scrollCalls,1);
 console.log('Flow refresh scroll regression checks passed');
+
+const dashboard=fs.readFileSync(process.argv[3],'utf8');
+assert(dashboard.includes("!window.matchMedia('(max-width: 900px)').matches && root.isConnected"));
+assert(dashboard.includes("html:has(.tgeek-monitor-hardware)"));
+assert(!source.includes('saved.page.scrollTop=saved.pageTop'));
