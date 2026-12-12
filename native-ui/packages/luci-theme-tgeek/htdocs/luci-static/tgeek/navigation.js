@@ -44,7 +44,7 @@
    const a=g.querySelector(':scope > a'),sub=g.querySelector(':scope > ul'),label=a.textContent.trim(),sample=(sub&&sub.querySelector('a[href]'))||a;
    const parts=new URL(sample.href,location.href).pathname.split('/').filter(Boolean),i=parts.indexOf('admin'),key=i>=0?parts[i+1]:parts[parts.length-1];
    if(sub&&(!route(a.getAttribute('href'))||a.getAttribute('href')==='#'))g.classList.add('tgeek-category-only');
-   const b=document.createElement('button');b.type='button';b.title=key==='services'?(zh?'应用程序':'Applications'):label;b.setAttribute('aria-label',b.title);b.setAttribute('aria-controls','topmenu');b.appendChild(icon(key));const caption=document.createElement('span');caption.className='tgeek-rail-label';caption.textContent=b.title;b.appendChild(caption);
+   const b=document.createElement('button');b.type='button';b.title=key==='services'?(zh?'应用':'Applications'):label;b.setAttribute('aria-label',b.title);b.setAttribute('aria-controls','topmenu');b.appendChild(icon(key));const caption=document.createElement('span');caption.className='tgeek-rail-label';caption.textContent=b.title;b.appendChild(caption);
    b.addEventListener('click',()=>{if(!sub){a.click();return}if(key==='services'){const launch=sub.querySelector('a[href$="/tgeek-launcher"]');if(launch&&path!=='admin/services/tgeek-launcher'){location.assign(launch.href);return}}show(g,desktop.matches&&current===g&&!compact)});
    if(sub&&a.getAttribute('href')==='#')a.addEventListener('click',e=>{if(desktop.matches){e.preventDefault();show(g,false)}});
    buttons.push([g,b]);rail.appendChild(b)
@@ -80,7 +80,7 @@
    L.require('menu-bootstrap').catch(()=>{});
   }
   const timer=setTimeout(fallback,6500);
-  function link(node,path){const key=path.join('/');const title=key==='admin/system/tgeek-ui'||key==='admin/tgeek-download'?(zh?'软件下载':'Software downloads'):_(node.title);return E('a',{href:L.url(...path)},[title])}
+  function link(node,path){const key=path.join('/');const title=key==='admin/tgeek-download'?(zh?'仓库':'Repository'):key==='admin/system/tgeek-ui'?(zh?'软件下载':'Software downloads'):_(node.title);return E('a',{href:L.url(...path)},[title])}
   L.require('ui').then(ui=>ui.menu.load().then(tree=>({ui,tree}))).then(({ui,tree})=>{
    if(failed||document.body.classList.contains('tgeek-nav-fallback'))return;
    const children=n=>ui.menu.getChildren(n);
@@ -98,7 +98,7 @@
    for(const group of orderedGroups){
     const path=[active.name,group.name],items=children(group);
     const submenu=E('ul',{class:'dropdown-menu'},items.map(n=>E('li',{},[link(n,path.concat(n.name))])));
-    const a=items.length?E('a',{href:'#',class:'menu'},[group.name==='services'?(zh?'应用程序':'Applications'):_(group.title)]):link(group,path);
+    const a=items.length?E('a',{href:'#',class:'menu'},[group.name==='services'?(zh?'应用':'Applications'):_(group.title)]):link(group,path);
     fragment.appendChild(E('li',{class:items.length?'dropdown':''},items.length?[a,submenu]:[a]));
    }
    if(!fragment.childNodes.length)throw Error('No authorized navigation groups');

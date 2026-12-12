@@ -73,12 +73,13 @@ class StaticChecks(unittest.TestCase):
     def test_download_navigation(self):
         menu = json.loads((APP / "root/usr/share/luci/menu.d/luci-app-tgeek-ui.json").read_text())
         for route in ("admin/system/tgeek-ui", "admin/tgeek-download"):
-            self.assertEqual(menu[route]["title"], "软件下载")
+            self.assertEqual(menu[route]["title"], "仓库" if route == "admin/tgeek-download" else "软件下载")
             self.assertEqual(menu[route]["action"]["path"], "tgeek-ui/apps")
             self.assertEqual(menu[route]["depends"]["acl"], ["luci-app-tgeek-ui"])
         self.assertEqual(menu["admin/services/tgeek-launcher"]["title"], "应用中心")
         nav = (THEME / "htdocs/luci-static/tgeek/navigation.js").read_text()
-        self.assertIn("key==='admin/system/tgeek-ui'||key==='admin/tgeek-download'", nav)
+        self.assertIn("key==='admin/tgeek-download'?(zh?'仓库'", nav)
+        self.assertIn("zh?'应用':'Applications'", nav)
 
     def test_native_boundary(self):
         self.assertFalse(any(PKGS.rglob("luci.js")))

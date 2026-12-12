@@ -91,7 +91,7 @@
     }
   },
   "admin/tgeek-download": {
-    "title": "软件下载",
+    "title": "仓库",
     "order": 49,
     "action": {
       "type": "view",
