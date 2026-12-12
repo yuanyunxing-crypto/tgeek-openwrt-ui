@@ -1,0 +1,79 @@
+name: Publish verified TGEEK UI 1.1.5 Preview
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-preview-1.1.5.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: tgeek-publish-preview-1.1.5
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Retrieve previously validated exact artifacts
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/48967797931 --jq .head_sha)" = "39dfa80c03d6515838cb7dffb9123b16970cfaa2"
+          gh run watch 48967797931 --exit-status --interval 5
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/48967797931 --jq .conclusion)" = success
+          mkdir -p "$RUNNER_TEMP/ipk" "$RUNNER_TEMP/apk"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16614206089/zip" > "$RUNNER_TEMP/ipk.zip"
+          unzip -q "$RUNNER_TEMP/ipk.zip" -d "$RUNNER_TEMP/ipk"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16614002201/zip" > "$RUNNER_TEMP/apk.zip"
+          unzip -q "$RUNNER_TEMP/apk.zip" -d "$RUNNER_TEMP/apk"
+          cd "$RUNNER_TEMP/ipk"
+          sha256sum -c SHA256SUMS
+          cd "$RUNNER_TEMP/apk"
+          sha256sum -c SHA256SUMS
+      - name: Pin actual artifact hashes into installation guide
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, os
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          doc=pathlib.Path("TGEEK-UI-1.1.5-Install.md")
+          s=doc.read_text()
+          pairs={
+            "0a476f70f1576f2cb1a3ecb4346c22cdbb809bd14b0f4eec9b47b89dd125328d":root/"ipk/luci-theme-tgeek_1.1.5-1_all.ipk",
+            "356f9dd99d12787caf1ca43f5d7b008a46c5788b5bd8cc127fd62b1fa66f3f71":root/"ipk/luci-app-tgeek-ui_1.1.5-1_all.ipk",
+            "7b103e6ca2132284cdda2094e1128fddeba5e5e93b674beec45a7a43a6237e60":root/"apk/luci-theme-tgeek-1.1.5-r1.apk",
+            "718ac7854df8c67832bf432b12d1e15fa07d3418665c9bd3d23302762b07b400":root/"apk/luci-app-tgeek-ui-1.1.5-r1.apk",
+            "0e3d8dc7cff02d26756afee064a6bc90fbbc919dc282ddcc32ed23c57887a2bc":root/"apk/tgeek-ui-preview.pem",
+          }
+          for old,p in pairs.items():
+              marker="PENDING_"+old
+              assert s.count(marker)==1, marker
+              s=s.replace(marker,hashlib.sha256(p.read_bytes()).hexdigest())
+          doc.write_text(s)
+          PY
+      - name: Publish fixed package directory to main
+        run: |
+          mkdir -p release/v1.1.5/ipk release/v1.1.5/apk
+          cp "$RUNNER_TEMP/ipk/"*.ipk "$RUNNER_TEMP/ipk/SHA256SUMS" release/v1.1.5/ipk/
+          cp "$RUNNER_TEMP/apk/"*.apk "$RUNNER_TEMP/apk/SHA256SUMS" "$RUNNER_TEMP/apk/tgeek-ui-preview.pem" release/v1.1.5/apk/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add release/v1.1.5 TGEEK-UI-1.1.5-Install.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'release: publish verified TGEEK UI 1.1.5 IPK and signed APK'
+            git push origin HEAD:main
+          fi
+      - name: Publish immutable version branch
+        run: |
+          git push origin HEAD:refs/heads/release/v1.1.5
+      - name: Publish GitHub prerelease
+        run: |
+          tag=v1.1.5-preview
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target 39dfa80c03d6515838cb7dffb9123b16970cfaa2 --prerelease --title "TGEEK UI V1.1.5 Preview" --notes "Place Software Downloads immediately before Network in TGEEK navigation. Other menu order, routes, ACL and features retained. Verified IPK and signed APK. V1.1.4 remains available for rollback; device display pending."
+          fi
+          cp release/v1.1.5/ipk/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-IPK"
+          cp release/v1.1.5/apk/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-APK"
+          gh release upload "$tag" release/v1.1.5/ipk/*.ipk release/v1.1.5/apk/*.apk release/v1.1.5/apk/tgeek-ui-preview.pem "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.1.5-Install.md
