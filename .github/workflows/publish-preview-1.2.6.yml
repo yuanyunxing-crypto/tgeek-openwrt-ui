@@ -1,0 +1,82 @@
+name: Publish verified TGEEK UI 1.2.6
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-preview-1.2.6.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: tgeek-publish-preview-1.2.6
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: '49061929836'
+      BUILD_SHA: 62751f706cc32163e573dd06247e364bb4b5339b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Verify exact build and download artifacts
+        run: |
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN --jq .head_sha)" = "$BUILD_SHA"
+          git merge-base --is-ancestor "$BUILD_SHA" HEAD
+          git diff --exit-code "$BUILD_SHA" HEAD -- native-ui .github/workflows/tgeek-native-ui.yml
+          gh run watch "$BUILD_RUN" --exit-status --interval 10
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN --jq .conclusion)" = success
+          gh run download "$BUILD_RUN" --name TGEEK-UI-1.2.6-OpenWrt-24-IPK --dir "$RUNNER_TEMP/ipk"
+          gh run download "$BUILD_RUN" --name TGEEK-UI-1.2.6-OpenWrt-25-APK --dir "$RUNNER_TEMP/apk"
+          (cd "$RUNNER_TEMP/ipk" && sha256sum -c SHA256SUMS)
+          (cd "$RUNNER_TEMP/apk" && sha256sum -c SHA256SUMS)
+      - name: Publish package directory and pin hashes
+        run: |
+          mkdir -p release/v1.2.6/{ipk,apk}
+          cp "$RUNNER_TEMP/ipk/"*.ipk "$RUNNER_TEMP/ipk/SHA256SUMS" release/v1.2.6/ipk/
+          cp "$RUNNER_TEMP/apk/"*.apk "$RUNNER_TEMP/apk/SHA256SUMS" "$RUNNER_TEMP/apk/tgeek-ui-preview.pem" release/v1.2.6/apk/
+          python3 - <<'PY'
+          import hashlib,pathlib
+          root=pathlib.Path('release/v1.2.6')
+          doc=pathlib.Path('TGEEK-UI-1.2.6-Install.md')
+          s=doc.read_text()
+          for marker,file in {
+              'IPK_THEME':'ipk/luci-theme-tgeek_1.2.6-1_all.ipk',
+              'IPK_APP':'ipk/luci-app-tgeek-ui_1.2.6-1_all.ipk',
+              'APK_THEME':'apk/luci-theme-tgeek-1.2.6-r1.apk',
+              'APK_APP':'apk/luci-app-tgeek-ui-1.2.6-r1.apk',
+              'APK_KEY':'apk/tgeek-ui-preview.pem',
+          }.items():
+              key='PENDING_'+marker
+              digest=hashlib.sha256((root/file).read_bytes()).hexdigest()
+              if key in s:
+                  assert s.count(key)==1
+                  s=s.replace(key,digest)
+              else:
+                  assert digest in s
+          assert 'PENDING_' not in s
+          doc.write_text(s)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add release/v1.2.6 TGEEK-UI-1.2.6-Install.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'release: publish verified TGEEK UI 1.2.6 IPK and signed APK'
+            git push origin HEAD:main
+          fi
+      - name: Publish fixed version branch
+        run: |
+          git push origin HEAD:refs/heads/release/v1.2.6
+      - name: Publish GitHub release
+        run: |
+          tag=v1.2.6
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$(git rev-parse HEAD)" --title "TGEEK UI V1.2.6" --notes "Mobile two-column logical interface centered headings, CSS only. IPK/APK builds and regression checks passed. OAF and flow offloading unchanged. Real-device validation pending. V1.2.5 remains available for rollback."
+          fi
+          cp release/v1.2.6/ipk/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-IPK"
+          cp release/v1.2.6/apk/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-APK"
+          gh release upload "$tag" --clobber release/v1.2.6/ipk/*.ipk release/v1.2.6/apk/*.apk release/v1.2.6/apk/tgeek-ui-preview.pem "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.2.6-Install.md
