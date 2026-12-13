@@ -439,63 +439,7 @@ def main():
   guest_src=guest_src.replace(old,new)
  panel.write_text(guest_src)
  guest_sampler=a.output/"usr/libexec/tgeek-panel-rates-sample"
- guest_sampler.write_text(guest_sampler.read_text()+"\n"+"-- Guest NIC counters: read only device-backed virtual NICs, never host counters.\nlocal guestPaths=call('ls -d /sys/class/net/*/device 2>/dev/null',8192) or ''\nlocal guestCount=0\nfor path in guestPaths:gmatch('[^\\r\\n]+') do\n local name=path:match('^/sys/class/net/([%w_.:-]+)/device
- import subprocess
- for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
-  subprocess.run(["node","--check",str(generated)],check=True)
-
- print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
-if __name__=="__main__":main()
-)\n if name and guestCount<32 then\n  local driver=(call('readlink -f '..path..'/driver 2>/dev/null',1024) or ''):gsub('%s+
- import subprocess
- for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
-  subprocess.run(["node","--check",str(generated)],check=True)
-
- print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
-if __name__=="__main__":main()
-,'')\n  if driver:match('/virtio[^/]*
- import subprocess
- for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
-  subprocess.run(["node","--check",str(generated)],check=True)
-
- print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
-if __name__=="__main__":main()
-) or driver:match('/vmxnet[^/]*
- import subprocess
- for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
-  subprocess.run(["node","--check",str(generated)],check=True)
-
- print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
-if __name__=="__main__":main()
-) or driver:match('/xen[^/]*
- import subprocess
- for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
-  subprocess.run(["node","--check",str(generated)],check=True)
-
- print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
-if __name__=="__main__":main()
-) or driver:match('/hv_[^/]*
- import subprocess
- for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
-  subprocess.run(["node","--check",str(generated)],check=True)
-
- print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
-if __name__=="__main__":main()
-) then\n   guestCount=guestCount+1\n   local base='/sys/class/net/'..name\n   local mac=(read(base..'/address') or ''):lower()\n   local idx=read(base..'/ifindex') or ''\n   local carrier=read(base..'/carrier') or ''\n   local rx=read(base..'/statistics/rx_bytes') or ''\n   local tx=read(base..'/statistics/tx_bytes') or ''\n   if mac~='' and idx~='' and rx:match('^%d+
- import subprocess
- for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
-  subprocess.run(["node","--check",str(generated)],check=True)
-
- print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
-if __name__=="__main__":main()
-) and tx:match('^%d+
- import subprocess
- for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
-  subprocess.run(["node","--check",str(generated)],check=True)
-
- print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
-if __name__=="__main__":main()
-) then\n    io.write(table.concat({'TGEEK_GUEST_NIC',name,mac,idx,carrier,rx,tx,string.format('%.2f',uptime)},'\\t'),'\\n')\n   end\n  end\n end\nend\n")
+ guest_sampler.write_text(guest_sampler.read_text()+"\n"+"-- Guest NIC counters: read only device-backed virtual NICs, never host counters.\nlocal guestPaths=call('ls -d /sys/class/net/*/device 2>/dev/null',8192) or ''\nlocal guestCount=0\nfor path in guestPaths:gmatch('[^\\r\\n]+') do\n local name=path:match('^/sys/class/net/([%w_.:-]+)/device$')\n if name and guestCount<32 then\n  local driver=(call('readlink -f '..path..'/driver 2>/dev/null',1024) or ''):gsub('%s+$','')\n  if driver:match('/virtio[^/]*$') or driver:match('/vmxnet[^/]*$') or driver:match('/xen[^/]*$') or driver:match('/hv_[^/]*$') then\n   guestCount=guestCount+1\n   local base='/sys/class/net/'..name\n   local mac=(read(base..'/address') or ''):lower()\n   local idx=read(base..'/ifindex') or ''\n   local carrier=read(base..'/carrier') or ''\n   local rx=read(base..'/statistics/rx_bytes') or ''\n   local tx=read(base..'/statistics/tx_bytes') or ''\n   if mac~='' and idx~='' and rx:match('^%d+$') and tx:match('^%d+$') then\n    io.write(table.concat({'TGEEK_GUEST_NIC',name,mac,idx,carrier,rx,tx,string.format('%.2f',uptime)},'\\t'),'\\n')\n   end\n  end\n end\nend\n")
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
