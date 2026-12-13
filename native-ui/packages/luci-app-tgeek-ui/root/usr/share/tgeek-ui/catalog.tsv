@@ -14,3 +14,4 @@ transmission|official|luci-app-transmission transmission-web|luci-i18n-transmiss
 sqm|official|luci-app-sqm|luci-i18n-sqm-zh-cn|-|SQM
 terminal|official|luci-app-ttyd|luci-i18n-ttyd-zh-cn|-|Terminal TTYD
 diskman|package|luci-app-diskman|-|-|DiskMan
+frpc|official|frpc luci-app-frpc|luci-i18n-frpc-zh-cn|-|FRPC

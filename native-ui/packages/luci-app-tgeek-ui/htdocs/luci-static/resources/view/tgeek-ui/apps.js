@@ -6,7 +6,7 @@
 
 // Discover permitted native menu links; never invent plugin routes.
 const menuTree=()=>ui.menu.load();
-const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/mosdns/i,mosdns:/mosdns/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,terminal:/ttyd/i,diskman:/diskman/i};
+const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/mosdns/i,mosdns:/mosdns/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,frpc:/(?:^|\/)frpc(?:\/|$)/i,terminal:/ttyd/i,diskman:/diskman/i};
 function links(tree){const out=[];function walk(node,path){if(!node||typeof node!=='object')return;if(path.length>=3&&path[0]==='admin'&&node.action&&['view','template','form','cbi'].includes(node.action.type))out.push({path:path.join('/'),title:node.title||path[path.length-1]});Object.entries(node.children||{}).forEach(([k,v])=>walk(v,path.concat(k)))}walk(tree,[]);return out}
 const sourceDocs={
  'firewall-fix':'https://github.com/yuanyunxing-crypto/TGEEK-Firewall-Fix/releases',
@@ -22,10 +22,10 @@ const sourceDocs={
 const cmd='/usr/libexec/tgeek-ui-apps';
 const zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh');
 const tr=(a,b)=>zh?a:b;
-const names={diskman:tr('磁盘管理 DiskMan','DiskMan'),'device-routing':tr('Nikki 设备分流','Nikki Device Routing'),'mosdns-base':tr('MosDNS（原版）','MosDNS (base)'),terminal:tr('终端 TTYD','Terminal TTYD')};
+const names={frpc:tr('FRPC 内网穿透','FRPC Remote Access'),diskman:tr('磁盘管理 DiskMan','DiskMan'),'device-routing':tr('Nikki 设备分流','Nikki Device Routing'),'mosdns-base':tr('MosDNS（原版）','MosDNS (base)'),terminal:tr('终端 TTYD','Terminal TTYD')};
 const groups=[
  [tr('TGEEK 套件','TGEEK Suite'),['login','ddns']],
- [tr('网络与安全','Network & Security'),['nikki','device-routing','mosdns-base','mosdns','firewall-fix','wan-guard','oaf','sqm']],
+ [tr('网络与安全','Network & Security'),['nikki','device-routing','mosdns-base','mosdns','firewall-fix','wan-guard','oaf','sqm','frpc']],
  [tr('存储与下载','Storage & Downloads'),['samba','aria2','transmission']],
  [tr('系统工具','System Tools'),['docker','diskman','terminal']]
 ];
