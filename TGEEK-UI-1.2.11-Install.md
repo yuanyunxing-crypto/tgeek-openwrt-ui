@@ -37,16 +37,16 @@ echo "$BACKUP"
       FORMAT=ipk
       THEME=luci-theme-tgeek_1.2.11-1_all.ipk
       APP=luci-app-tgeek-ui_1.2.11-1_all.ipk
-      THEME_SHA=PENDING_IPK_THEME
-      APP_SHA=PENDING_IPK_APP
+      THEME_SHA=454d1afd08bca41bd5eb6fa22f6d4b559551e5bdf3538e16c57aa1ca0169524d
+      APP_SHA=9b7fc530381909e221e426a3b687ff675ec4be5025774512954b37971419256d
       ;;
     25.12.*)
       PM=apk
       FORMAT=apk
       THEME=luci-theme-tgeek-1.2.11-r1.apk
       APP=luci-app-tgeek-ui-1.2.11-r1.apk
-      THEME_SHA=PENDING_APK_THEME
-      APP_SHA=PENDING_APK_APP
+      THEME_SHA=e88f18383879e706ec2492dd3be7a99f024e358238ca6990d499a5468afbca1e
+      APP_SHA=9c8d2a4bcb2eec26e47e8987e7dffac1a66920802cf401119459c83dd66ed2cb
       ;;
     *) echo "不支持此系统版本: $DISTRIB_RELEASE"; exit 1 ;;
   esac
@@ -86,7 +86,7 @@ echo "$BACKUP"
     sha256sum -c -
 
   if [ "$PM" = apk ]; then
-    printf '%s\n' 'PENDING_APK_KEY  tgeek-ui-preview.pem' | sha256sum -c -
+    printf '%s\n' 'e0794cb997d0e70c12d609bae32ab88407f17103409e23ac4a199990c79e8b92  tgeek-ui-preview.pem' | sha256sum -c -
     mkdir -p /etc/apk/keys
     cp tgeek-ui-preview.pem /etc/apk/keys/tgeek-ui-v1.2.11-preview.pem
     chmod 644 /etc/apk/keys/tgeek-ui-v1.2.11-preview.pem
