@@ -1,6 +1,8 @@
 /* Native LuCI menu remains the single source of navigation. */
 (function(){
  'use strict';
+ // Only the server-rendered authenticated document may initialize navigation.
+ if(document.body?.dataset.tgeekAuth!=='1')return;
  const icons={'tgeek-download':'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',status:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',system:'M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2 2 M16.4 16.4l2 2 M18.4 5.6l-2 2 M7.6 16.4l-2 2 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',network:'M12 6v5 M5 11h14 M5 11v6 M19 11v6 M9 3h6v4H9z M2 17h6v4H2z M16 17h6v4h-6z',services:'M3 3h8v8H3z M13 3h8v8h-8z M3 13h8v8H3z M13 13h8v8h-8z',vpn:'M12 3l8 4v5c0 5-3 8-8 10-5-2-8-5-8-10V7z M9 12l2 2 4-4',logout:'M10 4H4v16h6 M14 8l4 4-4 4 M8 12h10',default:'M4 6h16 M4 12h16 M4 18h16'};
  const desktop=window.matchMedia('(min-width:901px)'),zh=(document.documentElement.lang||'').toLowerCase().startsWith('zh'),ns='http://www.w3.org/2000/svg';
  function icon(k){const s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',icons[k]||icons.default);s.appendChild(p);return s}
@@ -70,7 +72,7 @@
   const modes=document.getElementById('modemenu'),tabs=document.getElementById('tabmenu');
   let failed=false,finished=false;
   function fallback(){
-   if(failed||finished)return;failed=true;
+   if(document.body?.dataset.tgeekAuth!=='1'||failed||finished)return;failed=true;
    document.body.classList.remove('tgeek-nav-pending','tgeek-ready','tg-drawer-open','tgeek-compact');
    document.body.classList.add('tgeek-nav-fallback');
    menu.replaceChildren();menu.style.display='none';
@@ -82,7 +84,7 @@
   const timer=setTimeout(fallback,6500);
   function link(node,path){const key=path.join('/');const title=key==='admin/tgeek-download'?(zh?'仓库':'Repository'):key==='admin/system/tgeek-ui'?(zh?'软件下载':'Software downloads'):_(node.title);return E('a',{href:L.url(...path)},[title])}
   L.require('ui').then(ui=>ui.menu.load().then(tree=>({ui,tree}))).then(({ui,tree})=>{
-   if(failed||document.body.classList.contains('tgeek-nav-fallback'))return;
+   if(document.body?.dataset.tgeekAuth!=='1'||failed||document.body.classList.contains('tgeek-nav-fallback'))return;
    const children=n=>ui.menu.getChildren(n);
    const requested=L.env.requestpath||[],dispatched=L.env.dispatchpath||[];
    const roots=children(tree),active=roots.find(n=>n.name===requested[0])||roots[0];

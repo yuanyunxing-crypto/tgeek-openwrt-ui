@@ -257,3 +257,8 @@ body>footer .tgeek-footer-signature>.tgeek-footer-separator{padding:0 5px!import
  body.tgeek-ready.tg-drawer-open>header #topmenu a{background:transparent!important;background-image:none!important;box-shadow:none!important;border-radius:4px;text-shadow:none}
  body.tgeek-ready.tg-drawer-open>header #topmenu a:is(:hover,:focus-visible,:active,.tgeek-current),body.tgeek-ready.tg-drawer-open>header #topmenu .active>a{background:var(--tg-selected)!important;background-image:none!important;color:var(--primary-color-high)!important;box-shadow:none!important;text-decoration:none}
 }
+
+/* Guest page: no admin navigation, native authentication form remains intact. */
+body.tgeek-guest>header #topmenu,body.tgeek-guest>header .tgeek-rail,body.tgeek-guest>header .tg-nav-skeleton,body.tgeek-guest>header .tg-mobile-menu,body.tgeek-guest>header .tg-mobile-shade,body.tgeek-guest #tabmenu,body.tgeek-guest #modemenu,body.tgeek-guest #indicators{display:none!important}
+body.tgeek-guest #maincontent{box-sizing:border-box;width:calc(100% - 24px);max-width:760px;margin:24px auto;padding:12px}
+body.tgeek-guest>footer{box-sizing:border-box;width:calc(100% - 24px);max-width:760px;margin:12px auto}

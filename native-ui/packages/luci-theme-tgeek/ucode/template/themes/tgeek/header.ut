@@ -43,18 +43,20 @@
 		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
 		<script src="{{ resource }}/cbi.js"></script>
 	<script defer src="{{ media }}/branding.js?v={# PKG_VERSION #}"></script>
-{% if (!blank_page): %}
+{% if (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser): %}
 <script defer src="{{ media }}/navigation.js?v={# PKG_VERSION #}"></script>
 {% endif %}
 </head>
 
-	<body class="{{ !blank_page ? 'tgeek-nav-pending ' : '' }}lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}">
+	<body class="{{ (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser) ? 'tgeek-nav-pending ' : (!blank_page ? 'tgeek-guest ' : '') }}lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}" data-tgeek-auth="{{ (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser) ? '1' : '0' }}">
 		{% if (!blank_page): %}
 		<header>
 			<a class="brand" href="/">{{ striptags(boardinfo.hostname ?? '?') }}</a>
+			{% if (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser): %}
 			<ul class="nav" id="topmenu" style="display:none"></ul>
 			<nav class="tg-nav-skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></nav>
 			<div id="indicators" class="pull-right"></div>
+			{% endif %}
 		</header>
 
 		<div id="maincontent" class="container">
@@ -62,7 +64,7 @@
 				<div class="alert-message warning">
 					<h4>{{ _('No password set!') }}</h4>
 					<p>{{ _('There is no password set on this router. Please configure a root password to protect the web interface.') }}</p>
-					{% if (dispatcher.lookup("admin/system/admin")): %}
+					{% if ((!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser) && dispatcher.lookup("admin/system/admin")): %}
 					  <div class="right"><a class="btn" href="{{ dispatcher.build_url("admin/system/admin") }}">{{ _('Go to password configuration...') }}</a></div>
 					{% endif %}
 				</div>
@@ -85,5 +87,5 @@
 				</div>
 			</noscript>
 
-			<div id="tabmenu" style="display:none"></div>
+			{% if (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser): %}<div id="tabmenu" style="display:none"></div>{% endif %}
 		{% endif %}

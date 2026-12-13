@@ -5,18 +5,22 @@
 			<div class="tgeek-footer-signature" style="display:block;white-space:nowrap;font-size:12px;line-height:1.6;overflow-x:auto">
 				<a class="tgeek-footer-brand" href="https://www.tgeektech.com/" target="_blank" rel="noopener noreferrer">TGEEK · 钛极生活</a><span class="tgeek-footer-version">TGEEK UI V{# PKG_VERSION #}</span><span class="tgeek-footer-separator" aria-hidden="true"> | </span>Powered by <a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">{{ version.luciname }} ({{ version.luciversion }})</a> / <a href="{{ entityencode(version.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">{{ version.distname }} {{ version.distversion }} ({{ version.distrevision }})</a>{% if (lua_active): %} / {{ _('Lua compatibility mode active') }}{% endif %}
 			</div>
+			{% if (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser): %}
 			<ul class="breadcrumb pull-right" id="modemenu" style="display:none"></ul>
+			{% endif %}
 		</footer>
+		{% if (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser): %}
 		<script>
 /* Native menu is emergency fallback only, never the normal renderer. */
 window.setTimeout(function(){
- if (!document.body.classList.contains('tgeek-ready') && !document.body.classList.contains('tgeek-nav-fallback')) {
+ if (document.body.dataset.tgeekAuth === '1' && !document.body.classList.contains('tgeek-ready') && !document.body.classList.contains('tgeek-nav-fallback')) {
   document.body.classList.remove('tgeek-nav-pending');
   document.body.classList.add('tgeek-nav-fallback');
   L.require('menu-bootstrap');
  }
 }, 8000);
 </script>
+		{% endif %}
 		{% endif %}
 	</body>
 </html>
