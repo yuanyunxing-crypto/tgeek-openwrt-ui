@@ -4,7 +4,7 @@ import argparse, hashlib, io, os, shutil, subprocess, tarfile, tempfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION="1.2.15"
+VERSION="1.2.16"
 DEPS={
  "luci-theme-tgeek":("luci-base","luci-theme-bootstrap"),
  "luci-app-tgeek-ui":("luci-base","luci-app-package-manager","uclient-fetch","ca-bundle","jsonfilter","flock","coreutils-stat","rpcd-mod-file","ip-full","coreutils-timeout","smartmontools","lua","luci-lib-jsonc","curl","python3"),
@@ -34,7 +34,7 @@ def payload(name,dest):
   f.write_text(f.read_text().replace("{# PKG_VERSION #}",VERSION))
  for f in dest.rglob("*"):
   if not f.is_symlink():
-   f.chmod(0o700 if f.is_dir() and f.relative_to(dest).as_posix()=="etc/tgeek-panel" else 0o600 if f.is_file() and f.relative_to(dest).as_posix().startswith("etc/tgeek-panel/") else 0o755 if f.is_dir() or f.name=="tgeek-ui-apps" or f.stat().st_mode&0o111 else 0o644)
+   f.chmod(0o700 if f.is_dir() and f.relative_to(dest).as_posix()=="etc/tgeek-panel" else 0o600 if f.is_file() and f.relative_to(dest).as_posix().startswith("etc/tgeek-panel/") else 0o755 if f.is_dir() or f.name in ("tgeek-ui-apps","tgeek-pve-pair") or f.stat().st_mode&0o111 else 0o644)
 def archive(root=None,entries=None):
  buf=io.BytesIO()
  with tarfile.open(fileobj=buf,mode="w:gz",format=tarfile.GNU_FORMAT) as tf:

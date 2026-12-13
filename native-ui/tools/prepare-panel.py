@@ -40,6 +40,9 @@ def main():
  acl=a.output/"usr/share/rpcd/acl.d/tgeek-panel.json"
  grants=json.loads(acl.read_text())
  grants["tgeek-panel"]["read"]["ubus"]["tgeek-pve-pair"]=["sample","status"]
+ grants["tgeek-panel"]["read"].setdefault("file",{}).update({"/proc/sys/net/netfilter/nf_conntrack_count":["read"],"/proc/sys/net/netfilter/nf_conntrack_max":["read"]})
+ grants["tgeek-panel"]["read"]["ubus"].setdefault("file",[])
+ if "read" not in grants["tgeek-panel"]["read"]["ubus"]["file"]:grants["tgeek-panel"]["read"]["ubus"]["file"].append("read")
  acl.write_text(json.dumps(grants,indent=2)+"\n")
  panel=a.output/"www/luci-static/resources/tgeek/panel.js"
  q=panel.read_text()

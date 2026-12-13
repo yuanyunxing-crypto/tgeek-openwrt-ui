@@ -2,10 +2,11 @@
 'require view';
 'require rpc';
 'require ui';
+'require tgeek-ui.pve-settings as pveSettings';
 const status=rpc.declare({object:'tgeek-ui-brand',method:'status',expect:{'':{}}});
 const save=rpc.declare({object:'tgeek-ui-brand',method:'save',params:['png'],expect:{'':{}}});
 const reset=rpc.declare({object:'tgeek-ui-brand',method:'reset',expect:{'':{}}});
-return view.extend({handleSave:null,handleSaveApply:null,handleReset:null,load:status,render:function(data){
+return view.extend({handleSave:null,handleSaveApply:null,handleReset:null,load:function(){return Promise.all([status(),pveSettings.load()]).then(([brand,pve])=>({...brand,pve}));},render:function(data){
  const writable=L.hasViewPermission()===true;
  const defaultLogo='/luci-static/tgeek/logo.svg';
  const input=E('input',{type:'file',accept:'image/png,image/jpeg,image/webp'});
@@ -29,5 +30,11 @@ return view.extend({handleSave:null,handleSaveApply:null,handleReset:null,load:s
  }catch(e){ui.addNotification(null,E('p',{},e.message),'danger')}finally{if(url)URL.revokeObjectURL(url)}});
  apply.addEventListener('click',async()=>{apply.disabled=true;try{const r=await save(png);if(!r.ok)throw Error(r.error||'保存失败');location.reload()}catch(e){ui.addNotification(null,E('p',{},e.message),'danger');apply.disabled=false}});
  clear.addEventListener('click',async()=>{if(!writable||!data.custom||!confirm('恢复 TGEEK 默认 Logo？仅删除 UI 自定义 Logo，不会修改登录插件。'))return;clear.disabled=true;apply.disabled=true;input.disabled=true;try{const r=await reset();if(!r.ok||r.custom)throw Error(r.error||'恢复失败');location.reload()}catch(e){ui.addNotification(null,E('p',{},e.message),'danger');clear.disabled=false;input.disabled=false;apply.disabled=!png}});
- return E('div',{},[E('h2',{},'UI 品牌设置'),E('p',{},'自定义 Logo 用于顶部品牌及浏览器图标，可随时恢复 TGEEK 默认 Logo。支持透明 PNG，自动等比压缩。登录插件独立，不受影响。'),text,preview,E('p',{},input),E('div',{},[apply,' ',clear])]);
+ const brandPanel=E('div',{},[E('h3',{},'品牌设置'),E('p',{},'自定义 Logo 用于顶部品牌及浏览器图标，可随时恢复 TGEEK 默认 Logo。支持透明 PNG，自动等比压缩。登录插件独立，不受影响。'),text,preview,E('p',{},input),E('div',{},[apply,' ',clear])]);
+ if(!data.pve)return brandPanel;
+ const pvePanel=pveSettings.render(data.pve);pvePanel.hidden=true;
+ const brandTab=E('button',{type:'button',class:'btn cbi-button-action'},'品牌设置');const pveTab=E('button',{type:'button',class:'btn'},'PVE 宿主配对');
+ function select(pve){brandPanel.hidden=pve;pvePanel.hidden=!pve;brandTab.className=pve?'btn':'btn cbi-button-action';pveTab.className=pve?'btn cbi-button-action':'btn';}
+ brandTab.addEventListener('click',()=>select(false));pveTab.addEventListener('click',()=>select(true));
+ return E('div',{},[E('h2',{},'TGEEK UI 设置'),E('div',{style:'display:flex;gap:8px;margin-bottom:16px'},[brandTab,pveTab]),brandPanel,pvePanel]);
 }});

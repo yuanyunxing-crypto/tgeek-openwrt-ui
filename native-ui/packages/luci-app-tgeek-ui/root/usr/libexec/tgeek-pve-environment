@@ -7,5 +7,7 @@ case "$dmi" in
  *proxmox*) echo pve; exit 0;;
  *qemu*|*kvm*) echo qemu_candidate; exit 0;;
 esac
+# Generic PVE guests can expose only a QEMU CPU model, not a QEMU DMI vendor.
+if grep -Eiq 'model name[[:space:]]*:.*(QEMU Virtual CPU|KVM Virtual CPU)' /proc/cpuinfo 2>/dev/null; then echo qemu_candidate; exit 0; fi
 # Virtio alone is not proof of PVE; it can be passed through or emulated elsewhere.
 if grep -qw hypervisor /proc/cpuinfo 2>/dev/null; then echo other_virtual; else echo physical_or_unknown; fi

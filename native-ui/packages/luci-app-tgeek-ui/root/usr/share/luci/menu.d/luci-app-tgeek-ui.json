@@ -65,7 +65,7 @@
     }
   },
   "admin/system/tgeek-branding": {
-    "title": "UI 品牌设置",
+    "title": "TGEEK UI 设置",
     "order": 28,
     "action": {
       "type": "view",

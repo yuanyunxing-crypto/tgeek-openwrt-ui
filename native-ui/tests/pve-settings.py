@@ -1,0 +1,12 @@
+from pathlib import Path
+import subprocess,json
+root=Path(__file__).resolve().parents[2]
+assert (root/"native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/rpcd/tgeek-pve-pair").stat().st_mode & 0o111
+assert 'QEMU Virtual CPU' in (root/"native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-pve-environment").read_text()
+assert 'f.name in ("tgeek-ui-apps","tgeek-pve-pair")' in (root/"native-ui/tools/build-native.py").read_text()
+assert 'nf_conntrack_count' in (root/"native-ui/packages/luci-app-tgeek-ui/htdocs/luci-static/resources/view/tgeek-ui/hardware.js").read_text()
+assert 'nf_conntrack_max' in (root/"native-ui/packages/luci-app-tgeek-ui/htdocs/luci-static/resources/view/tgeek-ui/hardware.js").read_text()
+assert 'TGEEK UI 设置' in (root/"native-ui/packages/luci-app-tgeek-ui/root/usr/share/luci/menu.d/luci-app-tgeek-ui.json").read_text()
+assert 'access(\'ubus\',\'tgeek-pve-pair\',\'pair\')' in (root/"native-ui/packages/luci-app-tgeek-ui/htdocs/luci-static/resources/tgeek-ui/pve-settings.js").read_text()
+assert (root/"native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/rpcd/tgeek-pve-pair").read_bytes()==subprocess.check_output(['git','show','5c55ed2094586a4be170c2ac5f05f466ff22011e:native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/rpcd/tgeek-pve-pair'],cwd=root)
+print('PVE settings, executable RPC and counter checks passed')
