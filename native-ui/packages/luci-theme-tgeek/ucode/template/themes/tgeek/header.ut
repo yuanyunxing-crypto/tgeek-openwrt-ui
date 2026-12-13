@@ -51,7 +51,7 @@
 	<body class="{{ (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser) ? 'tgeek-nav-pending ' : (!blank_page ? 'tgeek-guest ' : '') }}lang_{{ dispatcher.lang }} {{ entityencode(striptags(node?.title ?? ''), true) }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}" data-tgeek-auth="{{ (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser) ? '1' : '0' }}">
 		{% if (!blank_page): %}
 		<header>
-			<a class="brand" href="/">{{ striptags(boardinfo.hostname ?? '?') }}</a>
+			<a class="brand" href="/"><span class="tg-hostname" title="{{ entityencode(boardinfo.hostname ?? '?', true) }}">{{ striptags(boardinfo.hostname ?? '?') }}</span></a>
 			{% if (!blank_page && ctx?.authsession && ctx.authsession != '00000000000000000000000000000000' && ctx?.authuser): %}
 			<ul class="nav" id="topmenu" style="display:none"></ul>
 			<nav class="tg-nav-skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i></nav>

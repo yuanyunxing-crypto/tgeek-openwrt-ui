@@ -262,3 +262,13 @@ body>footer .tgeek-footer-signature>.tgeek-footer-separator{padding:0 5px!import
 body.tgeek-guest>header #topmenu,body.tgeek-guest>header .tgeek-rail,body.tgeek-guest>header .tg-nav-skeleton,body.tgeek-guest>header .tg-mobile-menu,body.tgeek-guest>header .tg-mobile-shade,body.tgeek-guest #tabmenu,body.tgeek-guest #modemenu,body.tgeek-guest #indicators{display:none!important}
 body.tgeek-guest #maincontent{box-sizing:border-box;width:calc(100% - 24px);max-width:760px;margin:24px auto;padding:12px}
 body.tgeek-guest>footer{box-sizing:border-box;width:calc(100% - 24px);max-width:760px;margin:12px auto}
+
+/* Mobile brand: keep hostname on a single horizontal line, including Safari. */
+@media(max-width:900px){
+ body:is(.tgeek-ready,.tgeek-nav-pending,.tgeek-guest)>header>a.brand{display:flex!important;visibility:visible!important;flex:1 1 0%!important;min-width:0!important;max-width:none!important;align-items:center;white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;float:none!important;margin:0!important;gap:8px}
+ body>header>a.brand>.tg-hostname{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important}
+ body>header>a.brand>.tgeek-shared-brand{flex:0 0 auto!important;max-width:64px!important;max-height:26px!important}
+ body:is(.tgeek-ready,.tgeek-nav-pending)>header>#indicators{flex:0 1 auto!important;width:auto!important;max-width:40%;min-width:0!important;margin-left:auto;white-space:nowrap;overflow:hidden}
+ body:is(.tgeek-ready,.tgeek-nav-pending)>header>#indicators>*{width:auto!important;min-width:0!important;max-width:100%;white-space:nowrap}
+ body.tgeek-ready>header>.tg-mobile-menu{flex:0 0 44px!important;width:44px!important}
+}
