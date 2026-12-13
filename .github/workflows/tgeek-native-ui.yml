@@ -72,6 +72,7 @@ jobs:
           node native-ui/tests/app-launcher.js
           node native-ui/tests/brand-reset.js
           node native-ui/tests/guest-navigation.js
+          node native-ui/tests/connection-count.js
       - name: Embed verified Panel r50 source
         run: |
           curl -fL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel-r50.tar.gz"
