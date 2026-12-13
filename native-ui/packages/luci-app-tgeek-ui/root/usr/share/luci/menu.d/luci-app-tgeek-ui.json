@@ -39,7 +39,7 @@
     }
   },
   "admin/network/tgeek-ports": {
-    "title": "物理端口与流量",
+    "title": "网络接口与流量",
     "order": 5,
     "action": {
       "type": "view",

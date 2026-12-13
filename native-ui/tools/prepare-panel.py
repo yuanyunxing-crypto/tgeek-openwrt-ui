@@ -396,6 +396,13 @@ def main():
  if disk_ui_src.count("const inventoryNode = inventory(data[1] || {}, temperatures, uptimeNode);")!=1:raise ValueError("disk compact UI anchor missing")
  disk_ui_src=disk_ui_src.replace("const inventoryNode = inventory(data[1] || {}, temperatures, uptimeNode);","const inventoryNode = inventory(data[1] || {}, temperatures, uptimeNode);\n        compactDiskTemperatures(inventoryNode);\n        new MutationObserver(()=>compactDiskTemperatures(inventoryNode)).observe(temperatures,{childList:true,subtree:true,characterData:true});")
  disk_ui_file.write_text(disk_ui_src)
+ # Compact status on the dedicated interfaces page; preserve error and stale semantics.
+ port_status=panel.read_text()
+ if port_status.count("sampled ? '接口/无线每 2 秒 · CPU/温度每 5 秒 · 设备流量估算每 5 秒（连接表较大时 10 秒） · 前端每 2 秒同步 · 样本 ' + sampled + ' · ' + (age <= 12 ? '数据新鲜' : '速率已清空') + ' · 累计最多 30 天，重启清零' :")!=1:raise ValueError("port status anchor missing")
+ port_status=port_status.replace("sampled ? '接口/无线每 2 秒 · CPU/温度每 5 秒 · 设备流量估算每 5 秒（连接表较大时 10 秒） · 前端每 2 秒同步 · 样本 ' + sampled + ' · ' + (age <= 12 ? '数据新鲜' : '速率已清空') + ' · 累计最多 30 天，重启清零' :","sampled ? (this.rootNode?.closest('.tgeek-monitor-ports') ? '样本 ' + sampled + ' · ' + (age <= 12 ? '数据新鲜' : '速率已清空') : '接口/无线每 2 秒 · CPU/温度每 5 秒 · 设备流量估算每 5 秒（连接表较大时 10 秒） · 前端每 2 秒同步 · 样本 ' + sampled + ' · ' + (age <= 12 ? '数据新鲜' : '速率已清空') + ' · 累计最多 30 天，重启清零') :")
+ if port_status.count("'接口详情 · 累计 / 链路'")!=1:raise ValueError("port detail label anchor missing")
+ port_status=port_status.replace("'接口详情 · 累计 / 链路'","'接口详情'")
+ panel.write_text(port_status)
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
