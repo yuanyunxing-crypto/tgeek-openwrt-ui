@@ -1,4 +1,4 @@
-# TGEEK UI V1.2.14 在线安装
+# TGEEK UI V1.2.14 在线与离线安装
 
 适用于原版 OpenWrt 24.10.x（IPK）和 25.12.x（APK）。两种软件包已构建成功，尚待软路由实机验证。原生安装目录不变，下载均在 /tmp 下完成。
 
@@ -101,6 +101,102 @@ echo "$BACKUP"
 ```
 
 仅在信任此构建发布者后运行：APK 会导入经过固定 SHA256 校验的 Preview 公钥。不会绕过签名验证。安装包已同时保存在仓库固定版本目录和 GitHub Release，在线安装锁定发布分支及 SHA256，不依赖 Actions 产物的保留期限。当前公开仓库无需令牌；若未来转为私有，需改用认证下载。
+
+## 1A. 离线上传安装（24 / 25 自动识别）
+
+适用于路由器不能访问 GitHub、下载缓慢或希望提前保存安装包的场景。在线安装仍可使用第 1 节。两种方式使用完全相同的发布包。首次安装若缺少依赖，需提前准备与系统版本、架构一致的官方依赖包；完全断网时不能自动补齐。已有 TGEEK UI 的覆盖升级通常更适合此方式。独立 Panel 用户先完成第 0 节迁移。
+
+### A. 在电脑上下载安装文件
+
+| OpenWrt 24.10.x（IPK） | OpenWrt 25.12.x（APK） |
+| --- | --- |
+| [主题 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.14/luci-theme-tgeek_1.2.14-1_all.ipk) | [主题 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.14/luci-theme-tgeek-1.2.14-r1.apk) |
+| [应用 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.14/luci-app-tgeek-ui_1.2.14-1_all.ipk) | [应用 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.14/luci-app-tgeek-ui-1.2.14-r1.apk) |
+| [SHA256SUMS-IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.14/SHA256SUMS-IPK)（备用校验） | [SHA256SUMS-APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.14/SHA256SUMS-APK)（备用校验） |
+| 无需额外公钥 | [APK 签名公钥](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.14/tgeek-ui-preview.pem)（必需） |
+
+保留原始文件名，不要混用不同版本的包或公钥。仅在信任此发布者后安装。
+
+### B. 上传至 OpenWrt
+
+通过 LAN SSH 创建临时目录：
+
+```sh
+mkdir -p /tmp/tgeek-ui-1.2.14
+chmod 700 /tmp/tgeek-ui-1.2.14
+```
+
+使用已支持 SCP/SFTP 的文件传输工具将对应文件上传至该目录。Mac 终端也可直接使用以下命令（示例 LAN IP 为 192.168.2.1，请替换为实际地址；先进入电脑下载目录）：
+
+OpenWrt 24：
+
+```sh
+cd ~/Downloads
+scp -O luci-theme-tgeek_1.2.14-1_all.ipk luci-app-tgeek-ui_1.2.14-1_all.ipk root@192.168.2.1:/tmp/tgeek-ui-1.2.14/
+```
+
+OpenWrt 25：
+
+```sh
+cd ~/Downloads
+scp -O luci-theme-tgeek-1.2.14-r1.apk luci-app-tgeek-ui-1.2.14-r1.apk tgeek-ui-preview.pem root@192.168.2.1:/tmp/tgeek-ui-1.2.14/
+```
+
+### C. 校验并安装（路由器 SSH）
+
+以下脚本自动识别 24/25，使用与在线安装相同的固定 SHA256，APK 保留签名验证，不执行软件源更新。APK 禁止网络下载；IPK 使用本地包安装，若缺少依赖可能尝试访问已配置软件源，完全离线时须先准备依赖。不要使用强制忽略依赖或签名的参数。
+
+```sh
+(
+  set -e
+  umask 077
+  . /etc/openwrt_release
+
+  case "$DISTRIB_RELEASE" in
+    24.10.*)
+      PM=opkg
+      FORMAT=ipk
+      THEME=luci-theme-tgeek_1.2.14-1_all.ipk
+      APP=luci-app-tgeek-ui_1.2.14-1_all.ipk
+      THEME_SHA=9e4b7b078beb61b8ef475d95e7e477bc9eb2d52a78a711dc2940e822e1062dff
+      APP_SHA=c31f4e3dd59f197afffa154c8b7a6d7c57f61b9252a3aff711263adaf60fea0f
+      ;;
+    25.12.*)
+      PM=apk
+      FORMAT=apk
+      THEME=luci-theme-tgeek-1.2.14-r1.apk
+      APP=luci-app-tgeek-ui-1.2.14-r1.apk
+      THEME_SHA=6bc42bbe5c3f05f0ff221298d182a9b6a6f1e6fb1556c53c51b9198690277e8d
+      APP_SHA=080f278683304069a3b86f8f0d673c3f8320e0b0a1e9e006b515e9155f222052
+      ;;
+    *) echo "不支持此系统版本: $DISTRIB_RELEASE"; exit 1 ;;
+  esac
+
+  command -v "$PM" >/dev/null
+  if { [ "$PM" = apk ] && apk info -e luci-app-tgeek-panel; } || { [ "$PM" = opkg ] && opkg list-installed | grep -q '^luci-app-tgeek-panel '; }; then
+    echo '检测到独立 Panel，请先按上方迁移说明备份并卸载，再执行安装。'; exit 1
+  fi
+  cd /tmp/tgeek-ui-1.2.14
+  # 仅使用已上传文件，不更新软件索引，不下载 TGEEK 包。
+  printf '%s  %s\n%s  %s\n' "$THEME_SHA" "$THEME" "$APP_SHA" "$APP" |
+    sha256sum -c -
+
+  if [ "$PM" = apk ]; then
+    printf '%s\n' '7029453780fcbb3914e405ca52b3915e2b157d5fb60f9a9c9ef5618a16d2d604  tgeek-ui-preview.pem' | sha256sum -c -
+    mkdir -p /etc/apk/keys
+    cp tgeek-ui-preview.pem /etc/apk/keys/tgeek-ui-v1.2.14-preview.pem
+    chmod 644 /etc/apk/keys/tgeek-ui-v1.2.14-preview.pem
+    apk verify "./$THEME" "./$APP"
+    apk add --no-network "./$THEME" "./$APP"
+  else
+    opkg install "./$THEME" "./$APP"
+  fi
+
+  echo "TGEEK UI 本地安装完成"
+)
+```
+
+安装成功后按第 2 节启用主题并刷新浏览器。无需先卸载旧版 TGEEK UI 或重启路由器。离线流程尚待实机验证。
 
 ## 2. 启用主题
 

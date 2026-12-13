@@ -3,7 +3,7 @@
 原生 LuCI 极简主题，内嵌 Panel r50 监控与应用中心，无需单独安装 Panel。
 
 ## 下载与安装
-- [在线安装及升级文档](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.2.14/TGEEK-UI-1.2.14-Install.md)
+- [在线安装／离线上传及升级文档](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.2.14/TGEEK-UI-1.2.14-Install.md)
 - [V1.2.14 Release](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.2.14)
 - [OpenWrt 25 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.14/release/v1.2.14/apk)
 - [OpenWrt 24 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.14/release/v1.2.14/ipk)
