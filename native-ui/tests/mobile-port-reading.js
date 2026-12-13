@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync(process.argv[2],'utf8');
+const a=s.indexOf('function mobilePortReading('),b=s.indexOf('function refreshPortPanel(',a);
+assert(a>=0&&b>a);
+const ctx={window:{matchMedia:()=>({matches:true})}};vm.createContext(ctx);vm.runInContext(s.slice(a,b),ctx);
+let value=null;const node={isConnected:true,closest:()=>true,getBoundingClientRect:()=>({height:125.2}),style:{setProperty:(k,v)=>{assert.equal(k,'--tg-port-reading-height');value=v;}}};
+ctx.holdPortReading(node);assert.equal(value,'126px');
+value=null;node.isConnected=false;ctx.holdPortReading(node);assert.equal(value,null);
+node.isConnected=true;ctx.window.matchMedia=()=>({matches:false});ctx.holdPortReading(node);assert.equal(value,null);
+const old={nodeType:3,nodeName:'#text',nodeValue:'1 KB/s'},next={nodeType:3,nodeName:'#text',nodeValue:'2 KB/s'};
+assert(ctx.patchPortDetail(old,next));assert.equal(old.nodeValue,'2 KB/s');
+assert(!ctx.patchPortDetail(old,{nodeType:1,nodeName:'DIV'}));
+assert(!/scrollTo|scrollTop\s*=|scrollIntoView/.test(s.slice(a,b)));
+assert(s.includes('holdPortReading(root);'));
+assert(s.includes('holdPortReading(current,next);'));
+console.log('Mobile port reading checks passed');

@@ -1,5 +1,5 @@
 include $(TOPDIR)/rules.mk
-PKG_VERSION:=1.2.9
+PKG_VERSION:=1.2.10
 PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0
 LUCI_TITLE:=TGEEK minimal native LuCI theme
