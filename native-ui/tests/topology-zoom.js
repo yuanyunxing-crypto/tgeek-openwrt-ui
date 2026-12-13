@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const s=fs.readFileSync(process.argv[2],'utf8');
+const a=s.indexOf('function embeddedZoom('),b=s.indexOf('function adaptiveLayout(',a);
+assert(a>=0&&b>a);
+const ctx={};vm.createContext(ctx);vm.runInContext(s.slice(a,b),ctx);
+assert.equal(ctx.embeddedZoom(924,1000,true,false),1);
+assert.equal(ctx.embeddedZoom(924,1000,true,true),.9);
+assert.equal(ctx.embeddedZoom(924,1000,false,false),.9);
+assert.equal(ctx.embeddedZoom(500,1000,false,false),.85);
+assert(s.includes('if(!this.fullscreenShell)this.embeddedFitRequested=true;'));
+console.log('Topology zoom checks passed');
