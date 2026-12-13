@@ -432,6 +432,70 @@ def main():
   if reading_panel.count(old)!=1:raise ValueError("mobile port reading anchor missing: "+old)
   reading_panel=reading_panel.replace(old,new)
  panel.write_text(reading_panel)
+ # Guest NICs: merge verified host uplinks and guest-only byte rates.
+ guest_src=panel.read_text()
+ for old,new in [["function networkSample(output, previous) {","// Only use fresh, uniquely attached guest MAC evidence. Never copy host traffic.\nfunction guestUplink(p,data){\n    const t=data?.topology;\n    if(!t?.available||t.config_fresh!==true||t.partial===true||!Array.isArray(t.guests)||!Array.isArray(t.interfaces))return null;\n    const mac=String(p.mac||'').toLowerCase();\n    if(!/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac)||mac==='00:00:00:00:00:00')return null;\n    const matches=t.guests.flatMap(g=>(g.nics||[]).filter(n=>String(n.mac||'').toLowerCase()===mac).map(n=>({g,n})));\n    if(matches.length!==1)return null;\n    const {g,n}=matches[0];if(g.type!=='qemu'||n.attached!==true||n.disabled===true)return null;\n    const byName=new Map(t.interfaces.map(i=>[i.name,i]));\n    const bridge=byName.get(n.bridge);\n    if(bridge?.kind!=='bridge'||!Array.isArray(bridge.members)||!bridge.members.includes(n.host_interface))return null;\n    const ports=Array.isArray(data.ports)?data.ports:[];\n    // Resolve direct physical members or a VLAN lower link. No bond/OVS or ambiguous inference.\n    const candidates=new Set();let ambiguous=false;\n    for(const name of bridge.members){\n        if(name===n.host_interface)continue;\n        const member=byName.get(name);\n        if(!member){ambiguous=true;continue;}\n        if(member.physical===true){candidates.add(name);continue;}\n        if(member.kind==='vlan'&&byName.get(member.lower)?.physical===true){candidates.add(member.lower);continue;}\n        if(/^(?:tap|fwpr|veth)\\d+[ip]\\d+$/.test(name))continue;\n        ambiguous=true;\n    }\n    const base={bridge:n.bridge,nic:null,speed:null,carrier:null,duplex:null};\n    if(ambiguous||candidates.size!==1)return base;\n    const name=[...candidates][0], found=ports.filter(x=>x.name===name);\n    if(found.length!==1)return base;\n    const port=found[0];\n    // Legacy vm_links, when resolved, must agree with live topology.\n    const legacy=(data.vm_links||[]).filter(x=>String(x.mac||'').toLowerCase()===mac&&x.resolved===true);\n    if(legacy.length>1||legacy.some(x=>x.nic!==name||x.bridge!==n.bridge||x.vmid!==g.vmid))return base;\n    return {...base,nic:name,speed:Number(port.speed)>0?Number(port.speed):null,carrier:port.carrier,duplex:port.duplex};\n}\nfunction guestPortRecords(records,network,data){\n    return records.map(p=>{\n        if(p.virtual!==true&&p.virtual!==1)return p;\n        const local=network?.guestPorts?.get(p.name);\n        const same=local&&String(p.mac||'').toLowerCase()===local.mac;\n        const q=same?{...p,carrier:local.carrier,guestRx:local.rxRate,guestTx:local.txRate}: {...p};\n        return {...q,guest:true,uplink:guestUplink(q,data)};\n    });\n}\nfunction guestSample(output,previous,counters){\n    const records=new Map();\n    for(const line of String(output||'').split('\\n')){\n        const [tag,name,mac,index,carrier,rx,tx,time]=line.split('\\t');\n        if(tag!=='TGEEK_GUEST_NIC'||!name||!mac||!index||!/^\\d+$/.test(rx||'')||!/^\\d+$/.test(tx||'')||!time)continue;\n        const at=Number(time),r=Number(rx),t=Number(tx);if(!Number.isFinite(at)||!Number.isSafeInteger(r)||!Number.isSafeInteger(t))continue;\n        const key='@guest:'+name,old=previous[key],row={mac,index,carrier,time:at,rx:r,tx:t,rxRate:null,txRate:null};\n        if(old&&old.mac===mac&&old.index===index&&r>=old.rx&&t>=old.tx){\n            const dt=at-old.time;\n            if(dt>0&&dt<=12){row.rxRate=(r-old.rx)/dt;row.txRate=(t-old.tx)/dt;}\n            else if(dt===0&&r===old.rx&&t===old.tx){row.rxRate=old.rxRate;row.txRate=old.txRate;}\n        }\n        counters[key]=row;records.set(name,row);\n    }\n    return records;\n}\nfunction portPveData(response){\n    if(!response?.ok)return null;\n    try{const line=String(response.output||'').split('\\n').find(x=>x.startsWith('TGEEK_PVE\\t'));return line?JSON.parse(line.slice(10)):null;}catch(e){return null;}\n}\nfunction networkSample(output, previous) {"],["return { interfaces, ports, counters, wanTotals, details, portDetails };","return { interfaces, ports, counters, wanTotals, details, portDetails, guestPorts:guestSample(output,previous,counters) };"],["        ['TGEEK_BRIDGE_'],","        ['TGEEK_BRIDGE_'],\n        ['TGEEK_GUEST_NIC\\t'],"],["function nicPanel(hardware, network, stale) {","function nicPanel(hardware, network, stale, pveData=null) {"],["const virtual=records.filter(n=>n.virtual===true||n.virtual===1);","const virtual=guestPortRecords(records.filter(n=>n.virtual===true||n.virtual===1),network,pveData);"],["const unknown=records.filter(n=>!physical.includes(n)&&!virtual.includes(n));","const unknown=records.filter(n=>!physical.includes(n)&&n.virtual!==true&&n.virtual!==1);"],["const speed=p=>!stale&&connected(p)&&Number(p.speed)>0?","const speed=p=>p.guest&&p.uplink?.nic&&!stale? (p.uplink.carrier===true&&p.uplink.speed? (p.uplink.speed>=1000?p.uplink.speed/1000+' GbE':p.uplink.speed+' Mbps')+' · 宿主':p.uplink.carrier===false?'宿主未连接':'宿主速率未知'):!stale&&connected(p)&&Number(p.speed)>0?"],["const state=p=>stale||!known(p)?'unknown':!connected(p)?'down':Number(p.speed)>=10000?'fast':Number(p.speed)>=2500?'multi':Number(p.speed)>=1000?'gig':Number(p.speed)>0?'slow':'unknown';","const state=p=>stale||!known(p)?'unknown':!connected(p)?'down':p.guest&&p.uplink?.nic?(p.uplink.carrier===false?'down':p.uplink.carrier!==true?'unknown':p.uplink.speed>=10000?'fast':p.uplink.speed>=2500?'multi':p.uplink.speed>=1000?'gig':p.uplink.speed>0?'slow':'unknown'):Number(p.speed)>=10000?'fast':Number(p.speed)>=2500?'multi':Number(p.speed)>=1000?'gig':Number(p.speed)>0?'slow':'unknown';"],["        const links=linksFor(p);const d=links.length===1?links[0]:null;","        const links=linksFor(p);const d=links.length===1?links[0]:null;\n        if(p.guest){const rate=v=>!stale&&Number.isFinite(v)&&v>=0?formatRate(v):'—';return [linkState(p),'↓ '+rate(p.guestRx),'↑ '+rate(p.guestTx),[d?'逻辑接口 · '+d.name:'虚拟网卡独立计数',p.uplink?.bridge,p.uplink?.nic?'宿主 · '+p.uplink.nic:p.uplink?'物理链路未确认':'宿主未关联'].filter(Boolean).join(' · ')];}"],["field('链路',stale?'样本过期':!known(p)?'未知':connected(p)?'已连接':'未连接'),field('协商速率',speed(p)),field('双工',p.duplex==='full'?'全双工':p.duplex==='half'?'半双工':'—'),field('MAC',p.mac),field('驱动',p.driver)","field('链路',stale?'样本过期':!known(p)?'未知':connected(p)?'已连接':'未连接'),field(p.guest&&p.uplink?.nic?'宿主协商速率':'协商速率',speed(p)),field(p.guest&&p.uplink?.nic?'宿主双工':'双工',(p.guest&&p.uplink?.nic?p.uplink.duplex:p.duplex)==='full'?'全双工':(p.guest&&p.uplink?.nic?p.uplink.duplex:p.duplex)==='half'?'半双工':'—'),field('MAC',p.mac),field('驱动',p.driver),...(p.guest?[field('PVE 网桥',p.uplink?.bridge),field('宿主物理网卡',p.uplink?.nic),field('虚拟网卡实时接收',!stale&&Number.isFinite(p.guestRx)?formatRate(p.guestRx):'—'),field('虚拟网卡实时发送',!stale&&Number.isFinite(p.guestTx)?formatRate(p.guestTx):'—')]:[])"],["const initialPve = result && result.pveInitial;","const initialPve = result && result.pveInitial;\n        this.portPveData=scope==='ports'?portPveData(initialPve):null;\n        this.portPveAt=Date.now();"],["nicPanel(hardware,network,stale)","nicPanel(hardware,network,stale,this.portPveData)"],["nicPanel(this.hardwareData,sampled,rateStale)","nicPanel(this.hardwareData,sampled,rateStale,Date.now()-this.portPveAt<=15000?this.portPveData:null)"],["nicPanel(this.hardwareData, this.networkData || {interfaces:[],wanTotals:{},portDetails:[]}, !!this.dataStale)","nicPanel(this.hardwareData, this.networkData || {interfaces:[],wanTotals:{},portDetails:[]}, !!this.dataStale,Date.now()-this.portPveAt<=15000?this.portPveData:null)"],["if(result?.pveEnvironment?.supported===true && result.pveEnvironment.enabled===true && result.pveEnvironment.configured===true)root.appendChild(E('section',{class:'tgeek-box tgeek-pve-host-ports'},[]));","// Host NICs are shown only as verified guest uplink metadata."],["                this.pveTrend.lastError = true;","                this.pveTrend.lastError = true;\n                this.portPveData=null;\n                const nic=root.querySelector('.tgeek-nic-hardware');if(nic&&scope==='ports')refreshPortPanel(nic,nicPanel(this.hardwareData,this.networkData,rateSnapshotStale(this.fastRateOutput||'',this.rateError)));"],["                    const diskTemperatureNode = this.diskTemperatureNode;","                    if(scope==='ports'){this.portPveData=data;this.portPveAt=Date.now();const nic=root.querySelector('.tgeek-nic-hardware');if(nic)refreshPortPanel(nic,nicPanel(this.hardwareData,this.networkData,rateSnapshotStale(this.fastRateOutput||'',this.rateError),data));}\n                    const diskTemperatureNode = this.diskTemperatureNode;"]]:
+  if guest_src.count(old)!=1:raise ValueError("guest NIC anchor missing: "+old[:150])
+  guest_src=guest_src.replace(old,new)
+ panel.write_text(guest_src)
+ guest_sampler=a.output/"usr/libexec/tgeek-panel-rates-sample"
+ guest_sampler.write_text(guest_sampler.read_text()+"\n"+"-- Guest NIC counters: read only device-backed virtual NICs, never host counters.\nlocal guestPaths=call('ls -d /sys/class/net/*/device 2>/dev/null',8192) or ''\nlocal guestCount=0\nfor path in guestPaths:gmatch('[^\\r\\n]+') do\n local name=path:match('^/sys/class/net/([%w_.:-]+)/device
+ import subprocess
+ for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
+  subprocess.run(["node","--check",str(generated)],check=True)
+
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+if __name__=="__main__":main()
+)\n if name and guestCount<32 then\n  local driver=(call('readlink -f '..path..'/driver 2>/dev/null',1024) or ''):gsub('%s+
+ import subprocess
+ for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
+  subprocess.run(["node","--check",str(generated)],check=True)
+
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+if __name__=="__main__":main()
+,'')\n  if driver:match('/virtio[^/]*
+ import subprocess
+ for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
+  subprocess.run(["node","--check",str(generated)],check=True)
+
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+if __name__=="__main__":main()
+) or driver:match('/vmxnet[^/]*
+ import subprocess
+ for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
+  subprocess.run(["node","--check",str(generated)],check=True)
+
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+if __name__=="__main__":main()
+) or driver:match('/xen[^/]*
+ import subprocess
+ for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
+  subprocess.run(["node","--check",str(generated)],check=True)
+
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+if __name__=="__main__":main()
+) or driver:match('/hv_[^/]*
+ import subprocess
+ for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
+  subprocess.run(["node","--check",str(generated)],check=True)
+
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+if __name__=="__main__":main()
+) then\n   guestCount=guestCount+1\n   local base='/sys/class/net/'..name\n   local mac=(read(base..'/address') or ''):lower()\n   local idx=read(base..'/ifindex') or ''\n   local carrier=read(base..'/carrier') or ''\n   local rx=read(base..'/statistics/rx_bytes') or ''\n   local tx=read(base..'/statistics/tx_bytes') or ''\n   if mac~='' and idx~='' and rx:match('^%d+
+ import subprocess
+ for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
+  subprocess.run(["node","--check",str(generated)],check=True)
+
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+if __name__=="__main__":main()
+) and tx:match('^%d+
+ import subprocess
+ for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
+  subprocess.run(["node","--check",str(generated)],check=True)
+
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+if __name__=="__main__":main()
+) then\n    io.write(table.concat({'TGEEK_GUEST_NIC',name,mac,idx,carrier,rx,tx,string.format('%.2f',uptime)},'\\t'),'\\n')\n   end\n  end\n end\nend\n")
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):

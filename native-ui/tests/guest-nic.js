@@ -1,0 +1,9 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const s=fs.readFileSync(process.argv[2],'utf8'),a=s.indexOf('function guestUplink('),b=s.indexOf('function networkSample(',a);assert(a>=0&&b>a);const ctx={};vm.createContext(ctx);vm.runInContext(s.slice(a,b),ctx);
+const p={name:'eth0',mac:'02:00:00:00:00:01',virtual:true};const n={mac:p.mac,bridge:'vmbr0',attached:true,host_interface:'tap100i0'};const d={topology:{available:true,config_fresh:true,guests:[{type:'qemu',vmid:100,nics:[n]}],interfaces:[{name:'vmbr0',kind:'bridge',members:['tap100i0','nic0']},{name:'nic0',physical:true}]},ports:[{name:'nic0',carrier:true,speed:2500,rx:999999}]};
+assert.equal(ctx.guestUplink(p,d).speed,2500);assert.equal(ctx.guestUplink(p,d).rx,undefined);
+d.topology.guests.push(d.topology.guests[0]);assert.equal(ctx.guestUplink(p,d),null);d.topology.guests.pop();n.attached=false;assert.equal(ctx.guestUplink(p,d),null);n.attached=true;d.topology.config_fresh=false;assert.equal(ctx.guestUplink(p,d),null);d.topology.config_fresh=true;
+d.topology.interfaces[0].members.push('nic1');d.topology.interfaces.push({name:'nic1',physical:true});assert.equal(ctx.guestUplink(p,d).nic,null);
+const row=(rx,tx,t)=>['TGEEK_GUEST_NIC','eth0',p.mac,'2','1',rx,tx,t].join('\t');let c={};ctx.guestSample(row(100,200,10),{},c);let next={};let g=ctx.guestSample(row(300,500,12),c,next);assert.equal(g.get('eth0').rxRate,100);assert.equal(g.get('eth0').txRate,150);assert.equal(ctx.guestSample(row(1,1,14),next,{}).get('eth0').rxRate,null);const physical={name:'eth2',virtual:false};assert.equal(ctx.guestPortRecords([physical],{},d)[0],physical);assert.equal(ctx.guestPortRecords([p],{guestPorts:g},null)[0].guestRx,100);
+console.log('Guest NIC identity, ambiguity, counter reset and physical boundary passed');

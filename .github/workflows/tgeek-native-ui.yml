@@ -79,6 +79,8 @@ jobs:
           python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel-r50.tar.gz" "$RUNNER_TEMP/panel-root"
           find "$RUNNER_TEMP/panel-root" -name '*.js' -exec node --check {} \;
           echo "TGEEK_PANEL_ROOT=$RUNNER_TEMP/panel-root" >> "$GITHUB_ENV"
+      - name: Test guest NIC mapping and independent rates
+        run: node native-ui/tests/guest-nic.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
       - name: Test mobile flow refresh scroll
         run: node native-ui/tests/flow-scroll.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/overview.js" "$TGEEK_PANEL_ROOT/www/luci-static/resources/view/tgeek/dashboard.js"
       - name: Test desktop topology default zoom
@@ -98,7 +100,7 @@ jobs:
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.16-OpenWrt-24-IPK
+          name: TGEEK-UI-1.2.17-OpenWrt-24-IPK
           path: native-ui/dist/24.10/
           if-no-files-found: error
       - name: Obtain official OpenWrt APK tool
@@ -127,6 +129,6 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.16-OpenWrt-25-APK
+          name: TGEEK-UI-1.2.17-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error
