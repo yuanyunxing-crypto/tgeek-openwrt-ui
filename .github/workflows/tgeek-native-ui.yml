@@ -96,11 +96,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y lua5.1
           lua5.1 native-ui/tests/attachment-memory.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
+          lua5.1 native-ui/tests/ap-uplink-memory.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
       - name: Build OpenWrt 24 IPK
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.17-OpenWrt-24-IPK
+          name: TGEEK-UI-1.2.18-OpenWrt-24-IPK
           path: native-ui/dist/24.10/
           if-no-files-found: error
       - name: Obtain official OpenWrt APK tool
@@ -129,6 +130,6 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.17-OpenWrt-25-APK
+          name: TGEEK-UI-1.2.18-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error
