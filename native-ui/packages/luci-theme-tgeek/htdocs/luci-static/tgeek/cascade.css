@@ -243,3 +243,11 @@ body>footer .tgeek-footer-signature>.tgeek-footer-separator{padding:0 5px!import
 
 /* A fixed mobile detail viewport prevents a shrinking connection list from pulling the page upward. */
 @media(max-width:900px){.tgeek-monitor-hardware .tgfm-root .tgfm-detail[open]>.tgfm-detail-scroll{height:260px!important;min-height:260px!important;max-height:260px!important;box-sizing:border-box;overflow-y:auto!important;overscroll-behavior-y:contain;overflow-anchor:none}.tgeek-monitor-hardware .tgfm-root .tgfm-detail-scroll .tgfm-detail-item{overflow-anchor:none}}
+
+/* Mobile system overview: three local hardware metrics, no PVE or collector changes. */
+@media(max-width:900px){
+ body.tgeek-ready .tgeek-monitor-hardware .tgeek-panel .tgeek-overview-columns .tgeek-local-cpu-metrics{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+ body.tgeek-ready .tgeek-monitor-hardware .tgeek-panel .tgeek-overview-columns .tgeek-local-cpu-metrics>.tgeek-card{grid-column:auto!important;min-width:0!important;max-width:100%;box-sizing:border-box;padding:7px 5px!important;gap:4px!important}
+ body.tgeek-ready .tgeek-monitor-hardware .tgeek-panel .tgeek-local-cpu-metrics>.tgeek-card small{font-size:11px!important;line-height:1.4;overflow-wrap:anywhere}
+ body.tgeek-ready .tgeek-monitor-hardware .tgeek-panel .tgeek-local-cpu-metrics>.tgeek-card strong{font-size:clamp(14px,4.2vw,20px)!important;line-height:1.3;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+}
