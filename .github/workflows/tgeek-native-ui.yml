@@ -40,7 +40,10 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/mobile-menu-baseline" 2afaf52246999a536df506d71a96405803103fc1
           python3 "$RUNNER_TEMP/mobile-menu-baseline/native-ui/tests/mobile-menu-color.py"
           git worktree remove "$RUNNER_TEMP/mobile-menu-baseline"
-          python3 native-ui/tests/topology-zoom-boundary.py
+          git worktree add --detach "$RUNNER_TEMP/topology-zoom-baseline" 4468aaab2b8d9c1d84f80f46ee0b67aeed82a43d
+          python3 "$RUNNER_TEMP/topology-zoom-baseline/native-ui/tests/topology-zoom-boundary.py"
+          git worktree remove "$RUNNER_TEMP/topology-zoom-baseline"
+          python3 native-ui/tests/device-warm-boundary.py
       - name: Static source checks
         run: |
           python3 native-ui/tests/check.py
@@ -56,6 +59,8 @@ jobs:
         run: node native-ui/tests/flow-scroll.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/overview.js" "$TGEEK_PANEL_ROOT/www/luci-static/resources/view/tgeek/dashboard.js"
       - name: Test desktop topology default zoom
         run: node native-ui/tests/topology-zoom.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/topology.js"
+      - name: Test bounded device warm reads
+        run: node native-ui/tests/device-warm-read.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js" "$TGEEK_PANEL_ROOT/usr/libexec/tgeek-panel-trafficd"
       - name: Test compact logical interface labels
         run: node native-ui/tests/logical-card.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
       - name: Test terminal attachment memory
@@ -67,7 +72,7 @@ jobs:
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.8-OpenWrt-24-IPK
+          name: TGEEK-UI-1.2.9-OpenWrt-24-IPK
           path: native-ui/dist/24.10/
           if-no-files-found: error
       - name: Obtain official OpenWrt APK tool
@@ -96,6 +101,6 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.8-OpenWrt-25-APK
+          name: TGEEK-UI-1.2.9-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error
