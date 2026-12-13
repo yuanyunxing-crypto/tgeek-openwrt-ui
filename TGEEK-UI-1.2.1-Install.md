@@ -153,15 +153,8 @@ IPK/APK 文件和公钥已核对 SHA256，实机兼容性仍待测试。独立 P
 
 参考：[PassWall 配套仓库](https://github.com/moetayuko/openwrt-passwall-build)。配套来源实际可用包取决于第三方仓库；公钥摘要获取不能独立证明发布者身份。
 
-## 回退至 V1.1.9（保留旧版独立分支）
+## 旧版本清理说明
 
-在 LAN SSH 中操作。先确认仓库没有运行中的安装任务，备份 /etc/tgeek-panel、/etc/config/tgeek-panel（如存在）及 /etc/tgeek-ui（如存在）；备份含私密配置，请仅保存在本机。V1.1.9 已支持原生软件源管理，回退不必停用已启用的 TGEEK 软件源。回退只针对 TGEEK UI 和主题，不会自动卸载已经安装的第三方应用，也不删除自定义应用记录。
-
-打开 [V1.1.9 固定版本安装文档](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.1.9/TGEEK-UI-1.1.9-Install.md)，复制其中完整在线安装脚本（保留旧版 REF、SHA256 和公钥验证）。只替换最后安装命令：
-
-- OpenWrt 24：将 `opkg install "./$THEME" "./$APP"` 改为 `opkg install --force-downgrade "./$THEME" "./$APP"`。
-- OpenWrt 25：使用原脚本的 `apk add "./$THEME" "./$APP"`，显式指定旧版两个本地软件包；保留 APK 签名验证。如求解器拒绝降级，停止并检查日志，不强制忽略依赖。
-
-不需要先卸载 UI；完成后强制刷新浏览器，检查两个包均为 1.1.9。若安装失败，保留日志及备份，不执行强制覆盖、强制依赖或系统重置。回退流程未在实机验证。
+V1.2.0 之前的正式/预览发布入口已纳入清理范围。V1.2.1 为目前最早保留的发布版本；需要恢复原生界面时请参考第 3 节，不强制安装已退役版本。已有本地备份仍可按原签名验证流程自行恢复。
 
 [本版修复说明](native-ui/UI-FIX-1.2.1.md) · [原生页面视觉边界](native-ui/UI-FEATURE-1.2.0.md) · [原生软件源说明](native-ui/UI-FEATURE-1.1.6.md)
