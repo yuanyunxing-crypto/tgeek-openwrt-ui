@@ -240,3 +240,6 @@ body>footer .tgeek-footer-signature>.tgeek-footer-separator{padding:0 5px!import
 .tgeek-panel .tg-logical-card .tg-logical-ip,.tgeek-panel .tg-logical-card .tgeek-net-subline{margin:0!important;line-height:1.4!important}
 .tgeek-panel .tg-logical-card .tgeek-compact-fold{margin-top:4px!important;padding-top:4px!important}
 @media(max-width:480px){.tgeek-panel .tg-logical-card .tgeek-net-mini{gap:6px!important;font-size:11px!important}}
+
+/* A fixed mobile detail viewport prevents a shrinking connection list from pulling the page upward. */
+@media(max-width:900px){.tgeek-monitor-hardware .tgfm-root .tgfm-detail[open]>.tgfm-detail-scroll{height:260px!important;min-height:260px!important;max-height:260px!important;box-sizing:border-box;overflow-y:auto!important;overscroll-behavior-y:contain;overflow-anchor:none}.tgeek-monitor-hardware .tgfm-root .tgfm-detail-scroll .tgfm-detail-item{overflow-anchor:none}}

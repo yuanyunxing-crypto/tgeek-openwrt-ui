@@ -23,3 +23,18 @@ const dashboard=fs.readFileSync(process.argv[3],'utf8');
 assert(dashboard.includes("!window.matchMedia('(max-width: 900px)').matches && root.isConnected"));
 assert(dashboard.includes("html:has(.tgeek-monitor-hardware)"));
 assert(!source.includes('saved.page.scrollTop=saved.pageTop'));
+
+const helperStart=source.indexOf('function mobileDetailLayout('),helperEnd=source.indexOf('function captureReading(',helperStart);
+assert(helperStart>=0&&helperEnd>helperStart);
+vm.runInContext(source.slice(helperStart,helperEnd),ctx);
+mobile=true;
+const style=()=>({minHeight:'',removeProperty(k){if(k==='min-height')this.minHeight='';}});
+const detail={open:true};
+const section={style:style(),getBoundingClientRect:()=>({height:300})};
+const body={style:style(),querySelector:s=>s==='.tgfm-detail'?detail:section,getBoundingClientRect:()=>({height:1100,top:-400})};
+let layout=ctx.mobileDetailLayout(body,false);
+ctx.retainMobileDetailLayout(body,layout);
+assert.equal(body.style.minHeight,'1100px');assert.equal(section.style.minHeight,'300px');
+detail.open=false;assert.equal(ctx.mobileDetailLayout(body,false),null);assert.equal(body.style.minHeight,'');
+detail.open=true;mobile=false;assert.equal(ctx.mobileDetailLayout(body,false),null);
+console.log('Mobile detail layout regression passed');
