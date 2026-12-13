@@ -33,7 +33,6 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
 		<link rel="stylesheet" href="{{ media }}/cascade.css?v={# PKG_VERSION #}">
 		<link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="{{ media }}/mobile.css?v={# PKG_VERSION #}" />
-		<link rel="icon" href="{{ media }}/logo_48.png" sizes="48x48">
 		<link rel="icon" href="{{ media }}/logo.svg" sizes="any">
 		{% if (node?.css): %}
 		<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">
@@ -43,8 +42,7 @@
 		{% endif %}
 		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
 		<script src="{{ resource }}/cbi.js"></script>
-	{% let tg_brand_logo = uci.get('tgeek-login', 'main', 'logo') ?? '' %}
-<script defer src="{{ media }}/branding.js?v={# PKG_VERSION #}" data-logo="{{ entityencode(tg_brand_logo, true) }}"></script>
+	<script defer src="{{ media }}/branding.js?v={# PKG_VERSION #}"></script>
 {% if (!blank_page): %}
 <script defer src="{{ media }}/navigation.js?v={# PKG_VERSION #}"></script>
 {% endif %}

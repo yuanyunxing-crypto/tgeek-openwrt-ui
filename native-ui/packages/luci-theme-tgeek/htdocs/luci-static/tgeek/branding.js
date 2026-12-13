@@ -1,10 +1,7 @@
-/* Reuse the selected TGEEK Login image without touching its config. */
+/* TGEEK UI uses its own custom image or the bundled TGEEK default. */
 (function(){
  'use strict';
- const script=document.currentScript;
- const raw=script&&script.dataset.logo||'';
- const path=raw.startsWith('/www/')?raw.slice(4):raw;
- const fallback=/^\/luci-static\/tgeek-login\/uploads\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|svg)$/i.test(path)?path:'';
+ const fallback='/luci-static/tgeek/logo.svg';
  const img=new Image();
  img.alt='TGEEK';img.className='tgeek-shared-brand';
  img.onload=function(){
