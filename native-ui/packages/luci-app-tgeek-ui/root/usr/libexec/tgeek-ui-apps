@@ -326,7 +326,8 @@ start() {
 }
 [ "$#" -gt 0 ] || fail "Invalid operation"
 case "$1" in
- mosdns-releases) [ "$#" -eq 1 ] || fail "Invalid arguments"; python3 /usr/libexec/tgeek-mosdns-releases.py list ;;
+ mosdns-releases) [ "$#" -eq 1 ] || fail "Invalid arguments"; [ -r /usr/libexec/tgeek-mosdns-releases.py ] || fail "MosDNS release helper missing; verify installed TGEEK UI package"; python3 /usr/libexec/tgeek-mosdns-releases.py list ;;
+ mosdns-local-list) [ "$#" -eq 1 ] || fail "Invalid arguments"; python3 /usr/libexec/tgeek-mosdns-releases.py local-list ;;
  status) [ "$#" -eq 1 ] || fail "Invalid arguments"; status ;;
  job) [ "$#" -eq 1 ] || fail "Invalid arguments"; job_status ;;
  start) shift; start "$@" ;;

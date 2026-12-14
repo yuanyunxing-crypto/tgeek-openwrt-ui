@@ -4,7 +4,7 @@ import argparse, hashlib, io, os, shutil, subprocess, tarfile, tempfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION="1.2.20"
+VERSION="1.2.21"
 DEPS={
  "luci-theme-tgeek":("luci-base","luci-theme-bootstrap"),
  "luci-app-tgeek-ui":("luci-base","luci-app-package-manager","uclient-fetch","ca-bundle","jsonfilter","flock","coreutils-stat","rpcd-mod-file","ip-full","coreutils-timeout","smartmontools","lua","luci-lib-jsonc","curl","python3"),
@@ -49,6 +49,16 @@ def archive(root=None,entries=None):
    for name,data,mode in entries:
     info=tarfile.TarInfo("./"+name);info.uid=info.gid=0;info.uname=info.gname="root";info.mode=mode;info.size=len(data);tf.addfile(info,io.BytesIO(data))
  return buf.getvalue()
+MOSDNS_FILES={
+ "usr/libexec/tgeek-mosdns-releases.py":"root/usr/libexec/tgeek-mosdns-releases.py",
+ "usr/libexec/tgeek-ui-apps":"root/usr/libexec/tgeek-ui-apps",
+ "www/luci-static/resources/view/tgeek-ui/apps.js":"htdocs/luci-static/resources/view/tgeek-ui/apps.js",
+}
+def verify_mosdns_files(read):
+ src=ROOT/"packages/luci-app-tgeek-ui"
+ for path,source in MOSDNS_FILES.items():
+  if read(path)!=(src/source).read_bytes():raise RuntimeError("MosDNS payload mismatch: "+path)
+ print("Verified actual MosDNS package files against source")
 def ipk(name,dest,out):
  control=f"Package: {name}\nVersion: {VERSION}-1\nArchitecture: all\nDepends: {', '.join(DEPS[name])}\nSection: luci\nDescription: TGEEK native UI preview\n"
  if name=="luci-app-tgeek-ui":control+="Conflicts: luci-app-tgeek-panel\n"
@@ -58,6 +68,10 @@ def ipk(name,dest,out):
  path.write_bytes(archive(entries=[("debian-binary",b"2.0\n",0o644),("control.tar.gz",archive(entries=entries),0o644),("data.tar.gz",archive(root=dest),0o644)]))
  with tarfile.open(path) as tf:
   assert {m.name.lstrip("./") for m in tf}=={"debian-binary","control.tar.gz","data.tar.gz"}
+  if name=="luci-app-tgeek-ui":
+   with tarfile.open(fileobj=io.BytesIO(tf.extractfile("./data.tar.gz").read()),mode="r:gz") as data:
+    verify_mosdns_files(lambda p:data.extractfile("./"+p).read())
+    assert data.getmember("./usr/libexec/tgeek-ui-apps").mode & 0o111
 def apk_pkg(name,dest,out,apk,key,keys,tmp):
  metadata=dest/"lib/apk/packages";metadata.mkdir(parents=True)
  listing=sorted("/"+str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file() or p.is_symlink())
@@ -73,6 +87,11 @@ def apk_pkg(name,dest,out,apk,key,keys,tmp):
  run(apk,"mkpkg","--xattrs=no","--files",dest,"--output",file,"--info","name:"+name,"--info","version:"+VERSION+"-r1","--info","arch:noarch","--info","description:TGEEK native UI preview","--info","license:Apache-2.0","--info","depends:"+" ".join(DEPS[name])+((" !luci-app-tgeek-panel") if name=="luci-app-tgeek-ui" else ""),*hooks)
  run(apk,"--allow-untrusted","adbsign","--sign-key",key,file)
  run(apk,"--keys-dir",keys,"verify",file)
+ if name=="luci-app-tgeek-ui":
+  with tempfile.TemporaryDirectory(dir=tmp) as extracted:
+   run(apk,"--keys-dir",keys,"extract","--destination",extracted,file)
+   verify_mosdns_files(lambda p:(Path(extracted)/p).read_bytes())
+   assert (Path(extracted)/"usr/libexec/tgeek-ui-apps").stat().st_mode & 0o111
  dump=subprocess.check_output([apk,"adbdump",str(file)],text=True)
  if any(l.strip().split(": ",1)[1]!="root" for l in dump.splitlines() if l.strip().startswith(("user: ","group: "))):
   raise RuntimeError("Non-root package ownership")

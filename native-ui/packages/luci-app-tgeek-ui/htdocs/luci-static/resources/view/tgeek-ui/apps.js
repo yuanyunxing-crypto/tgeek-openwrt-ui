@@ -54,7 +54,14 @@ return view.extend({
    const choices=E('select',{},[E('option',{value:'stable'},tr('最新正式版（自动）','Latest stable (automatic)'))]);
    const apply=E('button',{type:'button',class:'btn cbi-button-action',disabled:true,click:()=>{mosdnsRelease=choices.value;releaseLabel.textContent=choices.options[choices.selectedIndex].text;ui.hideModal();}},tr('选择','Select'));
    ui.showModal('TGEEK MosDNS',[note,choices,E('p',{},tr('RC 为测试版；仅下载暂存，不自动执行。','RC is a preview; stage only, never execute.')),E('button',{type:'button',class:'btn',click:ui.hideModal},tr('取消','Cancel')),apply]);
-   call(['mosdns-releases']).then(raw=>{const rows=JSON.parse(raw);if(!Array.isArray(rows))throw Error('Invalid release list');rows.forEach(r=>choices.appendChild(E('option',{value:r.tag},r.tag+(r.preview?' · RC / Preview':' · Stable'))));choices.value=mosdnsRelease;if(!choices.value)choices.value='stable';note.textContent=tr('仅显示有 SHA256 的归档文件','Only archives with SHA256');apply.disabled=false;}).catch(()=>{note.textContent=tr('版本查询失败，请检查 GitHub API 连接','Release query failed; check GitHub API');});
+   call(['mosdns-releases']).then(raw=>{
+    let info;try{info=JSON.parse(raw)}catch(e){throw Error(String(raw).includes('Invalid operation')?'后端仍为旧版，请检查 TGEEK UI 安装版本及文件':'版本查询返回非 JSON，请检查后端脚本')}
+    if(!info||!Array.isArray(info.rows)||!info.rows.length)throw Error('后端版本不一致或未返回可校验版本，请检查安装');
+    info.rows.forEach(r=>choices.appendChild(E('option',{value:r.tag},r.tag+(r.preview?' · RC / Preview':' · Stable'))));
+    choices.value=mosdnsRelease;if(!choices.value)choices.value='stable';
+    note.textContent=info.source==='local'?'已使用本地备用版本列表：'+info.reason+'；仍可下载并校验 SHA256。':tr('在线查询成功 · 仅显示有 SHA256 的归档文件','Online · Only archives with SHA256');
+    apply.disabled=false;
+   }).catch(e=>{note.textContent='版本查询程序异常：'+(e.message||String(e))+'。请检查安装版本；不会修改 DNS。';});
   }
   const search=E('input',{type:'search',placeholder:tr('搜索应用','Search applications'),'aria-label':tr('搜索应用','Search applications')});
   const openApp=a=>{const pattern=aliases[a.id];return pattern&&(data.links||[]).find(m=>pattern.test(m.path)&&!(a.id==='nikki'&&aliases['device-routing'].test(m.path)))};
