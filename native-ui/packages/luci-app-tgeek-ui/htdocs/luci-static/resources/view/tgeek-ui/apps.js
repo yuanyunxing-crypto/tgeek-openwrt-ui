@@ -10,6 +10,7 @@ const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-
 function links(tree){const out=[];function walk(node,path){if(!node||typeof node!=='object')return;if(path.length>=3&&path[0]==='admin'&&node.action&&['view','template','form','cbi'].includes(node.action.type))out.push({path:path.join('/'),title:node.title||path[path.length-1]});Object.entries(node.children||{}).forEach(([k,v])=>walk(v,path.concat(k)))}walk(tree,[]);return out}
 const sourceDocs={
  'firewall-fix':'https://github.com/yuanyunxing-crypto/TGEEK-Firewall-Fix/releases',
+ mosdns:'https://github.com/yuanyunxing-crypto/tgeek-mosdns/releases',
  'mosdns-base':'https://github.com/sbwml/luci-app-mosdns#how-to-install-prebuilt-packages',
  nikki:'https://github.com/nikkinikki-org/OpenWrt-nikki#install--update',
  'device-routing':'https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing#安装',
@@ -45,11 +46,22 @@ return view.extend({
  load:function(){return Promise.all([call(['status']).then(parse),menuTree().catch(()=>({}))]).then(([d,m])=>{d.links=links(m);return d})},
  render:function(data){
   const writable=L.hasViewPermission(),checked=new Set(),controls=[];
+  let mosdnsRelease='stable';
+  const releaseLabel=E('span',{},tr('最新正式版','Latest stable'));
+  function chooseMosdns(){
+   if(busy||!writable)return;
+   const note=E('p',{},tr('正在查询版本…','Loading releases…'));
+   const choices=E('select',{},[E('option',{value:'stable'},tr('最新正式版（自动）','Latest stable (automatic)'))]);
+   const apply=E('button',{type:'button',class:'btn cbi-button-action',disabled:true,click:()=>{mosdnsRelease=choices.value;releaseLabel.textContent=choices.options[choices.selectedIndex].text;ui.hideModal();}},tr('选择','Select'));
+   ui.showModal('TGEEK MosDNS',[note,choices,E('p',{},tr('RC 为测试版；仅下载暂存，不自动执行。','RC is a preview; stage only, never execute.')),E('button',{type:'button',class:'btn',click:ui.hideModal},tr('取消','Cancel')),apply]);
+   call(['mosdns-releases']).then(raw=>{const rows=JSON.parse(raw);if(!Array.isArray(rows))throw Error('Invalid release list');rows.forEach(r=>choices.appendChild(E('option',{value:r.tag},r.tag+(r.preview?' · RC / Preview':' · Stable'))));choices.value=mosdnsRelease;if(!choices.value)choices.value='stable';note.textContent=tr('仅显示有 SHA256 的归档文件','Only archives with SHA256');apply.disabled=false;}).catch(()=>{note.textContent=tr('版本查询失败，请检查 GitHub API 连接','Release query failed; check GitHub API');});
+  }
   const search=E('input',{type:'search',placeholder:tr('搜索应用','Search applications'),'aria-label':tr('搜索应用','Search applications')});
   const openApp=a=>{const pattern=aliases[a.id];return pattern&&(data.links||[]).find(m=>pattern.test(m.path)&&!(a.id==='nikki'&&aliases['device-routing'].test(m.path)))};
   function actions(a){
    const target=openApp(a),href=sourceDocs[a.id],items=[];
    if(target&&a.state==='installed')items.push(E('a',{class:'btn tgeek-app-open',href:L.url(...target.path.split('/'))},tr('打开','Open')));
+   if(a.id==='mosdns'&&writable)items.push(E('button',{type:'button',class:'btn',click:chooseMosdns},tr('选择版本','Choose release')),releaseLabel);
    if(href)items.push(E('a',{class:'tgeek-app-guide',href,target:'_blank',rel:'noopener noreferrer'},tr('教程','Guide')));
    return items.length?items:[E('span',{},'—')];
   }
@@ -98,12 +110,12 @@ return view.extend({
    ui.showModal(tr('确认安装任务','Confirm application task'),[
     E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁和未验证组合包仅校验暂存，不自动执行。选择 Nikki 会添加其官方专用订阅源及中文包。第三方本地 APK 默认单次免签名安装，仍校验固定 SHA256；官方源保持原生验证。','Uses native package management and /tmp. Package hooks may start services. Network patches and unverified bundles are staged, not executed. Third-party APKs use a per-command signature exception after pinned SHA256 verification; official feeds retain native verification.')),
     ...(selection.some(a=>a.mode==='script')?[E('p',{},'防火墙修复将执行原版预检、备份、安装和验证；可能重启 Docker 或重载防火墙，短暂影响网络，运行中容器不自动停止。请在 LAN 本地维护窗口确认。')]:[]),
-    E('ul',{},selection.map(a=>E('li',{},a.label+(a.mode==='stage'?tr(' · 仅暂存',' · Stage only'):tr(' · 安装',' · Install'))))),
+    E('ul',{},selection.map(a=>E('li',{},a.label+(a.id==='mosdns'?' · '+releaseLabel.textContent:'')+(a.mode==='stage'?tr(' · 仅暂存',' · Stage only'):tr(' · 安装',' · Install'))))),
     E('div',{'class':'right'},[
      E('button',{type:'button','class':'btn','click':ui.hideModal},tr('取消','Cancel')),' ',
      E('button',{type:'button','class':'btn cbi-button-action','click':()=>{
       ui.hideModal();busy=true;sync();statusNode.textContent=tr('提交任务…','Submitting…');
-      call(['start',lang.checked?'zh-cn':'no-i18n'].concat(selection.map(a=>a.id))).then(v=>{
+      call(['start',lang.checked?'zh-cn':'no-i18n'].concat(selection.some(a=>a.id==='mosdns')?['mosdns-release='+mosdnsRelease]:[],selection.map(a=>a.id))).then(v=>{
        if(!String(v).startsWith('started|'))throw new Error(String(v));
        checked.clear();return refreshJob()
       }).catch(e=>{busy=false;sync();statusNode.textContent=e.message;refreshJob()})
