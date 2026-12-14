@@ -3,7 +3,7 @@
 ## 已安装 Exporter
 PVE root SSH 执行：
 ```sh
-sudo bash -c 'f=/etc/default/tgeek-pve-exporter; systemctl is-active --quiet tgeek-pve-exporter.service || exit 1; printf "TGEEK-PVE1|%s|%s|%s\n" "$(sed -n "s/^BIND=//p" "$f")" "$(sed -n "s/^PORT=//p" "$f")" "$(sed -n "s/^TOKEN=//p" "$f")"'
+bash -c 'f=/etc/default/tgeek-pve-exporter; systemctl is-active --quiet tgeek-pve-exporter.service || exit 1; printf "TGEEK-PVE1|%s|%s|%s\n" "$(sed -n "s/^BIND=//p" "$f")" "$(sed -n "s/^PORT=//p" "$f")" "$(sed -n "s/^TOKEN=//p" "$f")"'
 ```
 复制完整配对码，不要发送给别人。已配对正常则无需重新操作。
 ## 首次安装
