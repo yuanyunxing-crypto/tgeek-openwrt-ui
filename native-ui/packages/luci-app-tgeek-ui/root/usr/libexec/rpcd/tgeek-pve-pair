@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import sys,json,subprocess,ipaddress,re,urllib.request,os,fcntl
+import sys,json,subprocess,ipaddress,re,urllib.request,os,fcntl,stat,urllib.error
 def uci(key):
     p=subprocess.run(["uci","-q","get","tgeek-panel.main."+key],capture_output=True,text=True)
     return p.stdout.strip()
@@ -29,37 +29,49 @@ def sample():
         return {"ok":True,"state":"connected","output":output,"host":metrics["host"]}
     except Exception:
         return {"ok":False,"state":"failed","output":"","error":"宿主采集失败，请检查 Exporter、来源 IP 和 Token"}
+class PairError(Exception):
+    def __init__(self,stage,message):
+        self.stage=stage
+        super().__init__(message)
 def pair(data):
+    if not isinstance(data,dict):raise PairError("input","配对参数必须为对象")
     if not eligible(environment()):return {"ok":False,"error":"当前设备不属于 PVE/QEMU 候选环境，禁止宿主配对"}
-    code=data.get("code","")
-    if not isinstance(code,str):raise ValueError()
+    code=data.get("code") or ""
+    if not isinstance(code,str):raise PairError("input","配对码格式错误")
     m=re.fullmatch(r"TGEEK-PVE1\|([0-9.]+)\|([0-9]{1,5})\|([A-Za-z0-9_=-]{32,128})",code.strip())
     if code.strip():
-        if not m:raise ValueError()
+        if not m:raise PairError("input","配对码格式错误，Token 需为 32–128 字符")
         host,port,token=m.groups()
     else:
         host=str(data.get("host","")).strip()
         port=str(data.get("port","18765")).strip()
-        token=str(data.get("token","")).strip()
+        token=str(data.get("token") or "").strip()
         if not token and uci("pve_url")=="http://"+host+":"+port+"/metrics":token=uci("pve_token")
-        if not re.fullmatch(r"[A-Za-z0-9_=-]{32,128}",token) or not re.fullmatch(r"[0-9]{1,5}",port):raise ValueError()
-    addr=ipaddress.IPv4Address(host)
-    if not any(addr in ipaddress.IPv4Network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")):raise ValueError()
-    if not 1<=int(port)<=65535:raise ValueError()
+        if not re.fullmatch(r"[A-Za-z0-9_=-]{32,128}",token) or not re.fullmatch(r"[0-9]{1,5}",port):raise PairError("input","端口或 Token 格式错误；Token 需为 32–128 字符")
+    try:addr=ipaddress.IPv4Address(host)
+    except ValueError:raise PairError("input","请输入有效的宿主 IPv4 地址")
+    if not any(addr in ipaddress.IPv4Network(n) for n in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16")):raise PairError("input","仅允许可信内网 IPv4")
+    if not 1<=int(port)<=65535:raise PairError("input","端口超出范围")
     url="http://"+host+":"+port+"/metrics"
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs):return None
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     req=urllib.request.Request(url,headers={"Authorization":"Bearer "+token})
-    with opener.open(req,timeout=4) as res:
-        raw=res.read(2097153)
-    if len(raw)>2097152:raise ValueError()
-    metrics=json.loads(raw)
-    if not isinstance(metrics,dict) or not isinstance(metrics.get("host"),str) or not (isinstance(metrics.get("sensors"),str) or isinstance(metrics.get("temperatures"),dict)):raise ValueError()
+    try:
+        with opener.open(req,timeout=4) as res:
+            raw=res.read(2097153)
+    except urllib.error.HTTPError as e:
+        raise PairError("http","Exporter HTTP "+str(e.code)+"；检查认证及来源白名单")
+    except (OSError,urllib.error.URLError):
+        raise PairError("network","无法连接 Exporter 或请求超时")
+    if len(raw)>2097152:raise PairError("response","Exporter 响应超出大小限制")
+    try:metrics=json.loads(raw)
+    except (ValueError,UnicodeError):raise PairError("response","Exporter 返回非有效 JSON")
+    if not isinstance(metrics,dict) or not isinstance(metrics.get("host"),str) or not (isinstance(metrics.get("sensors"),str) or isinstance(metrics.get("temperatures"),dict)):raise PairError("response","Exporter 缺少基础硬件字段")
     # For generic QEMU, the authenticated PVE exporter must match this VM.
     if environment()=="qemu_candidate":
         topology=metrics.get("topology") or {}
-        if not isinstance(topology,dict) or topology.get("available") is not True: return {"ok":False,"error":"PVE Exporter 未提供可验证的虚拟机拓扑"}
+        if not isinstance(topology,dict) or topology.get("available") is not True: return {"ok":False,"stage":"identity","error":"PVE Exporter 未提供可验证的虚拟机拓扑"}
         def local_read(path):
             try:
                 with open(path) as f:return f.read(128).strip().lower()
@@ -78,28 +90,56 @@ def pair(data):
             uuid_match=bool(guest_uuid and guest_uuid not in ("00000000-0000-0000-0000-000000000000","ffffffff-ffff-ffff-ffff-ffffffffffff") and uid==guest_uuid)
             mac_match=any(isinstance(n,dict) and str(n.get("mac","")).lower() in local_macs for n in g.get("nics",[]))
             if uuid_match or mac_match:matches.append(g)
-        if len(matches)!=1:return {"ok":False,"error":"PVE 宿主未唯一匹配本机 UUID 或网卡 MAC，未保存配对"}
-    subprocess.run(["sh","/usr/share/tgeek-panel/configure-pve.sh","enable",host,port,token],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        if len(matches)!=1:return {"ok":False,"stage":"identity","error":"PVE 宿主未唯一匹配本机 UUID 或网卡 MAC，未保存配对"}
+    try:
+        subprocess.run(["sh","/usr/share/tgeek-panel/configure-pve.sh","enable",host,port,token],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    except (OSError,subprocess.CalledProcessError):raise PairError("save","身份验证成功，但保存 UCI 配置失败")
+    if uci("pve_enabled")!="1" or uci("pve_url")!=url or uci("pve_token")!=token:
+        raise PairError("save","配置写入后校验失败，请检查 UCI")
+
     return {"ok":True,"url":url,"host":metrics["host"],"cpu":isinstance(metrics.get("cpu"),dict),"ports":len(metrics.get("ports",[])) if isinstance(metrics.get("ports"),list) else 0}
+def read_request():
+    # rpcd sends a JSON object through stdin; parse a complete object without
+    # waiting for EOF (rpcd may keep the pipe open until the child exits).
+    raw=""
+    while len(raw)<8193:
+        c=sys.stdin.read(1)
+        if not c:break
+        raw+=c
+        if c=="}":
+            try:
+                data=json.loads(raw)
+                if isinstance(data,dict):return data
+            except ValueError:pass
+    raise PairError("input","RPC 配对参数不完整或超出限制")
+def locked_call(method,data):
+    os.umask(0o077)
+    try:
+        fd=os.open("/var/lock/tgeek-pve-pair.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW|os.O_NONBLOCK,0o600)
+    except OSError:raise PairError("lock","无法打开 PVE 配对锁，请检查 /var/lock")
+    with os.fdopen(fd,"r+") as lock:
+        st=os.fstat(lock.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.geteuid():raise PairError("lock","PVE 配对锁文件类型或所有者异常")
+        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:raise PairError("busy","已有配对操作正在执行")
+        except OSError:raise PairError("lock","无法取得 PVE 配对锁")
+        if method=="pair":return pair(data)
+        if method=="disable":
+            try:subprocess.run(["sh","/usr/share/tgeek-panel/configure-pve.sh","disable"],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            except (OSError,subprocess.CalledProcessError):raise PairError("save","解除配对配置保存失败")
+            return {"ok":True}
+        raise PairError("input","未知 RPC 方法")
 def main():
     if len(sys.argv)==2 and sys.argv[1]=="list":
         print(json.dumps({"status":{},"sample":{},"pair":{"code":"","host":"","port":"","token":""},"disable":{}}));return
-    if len(sys.argv)!=3 or sys.argv[1]!="call":raise ValueError()
+    if len(sys.argv)!=3 or sys.argv[1]!="call":raise PairError("input","无效 RPC 调用")
     method=sys.argv[2]
     if method=="status":result=status()
     elif method=="sample":result=sample()
-    else:
-        os.umask(0o077)
-        with open("/var/lock/tgeek-pve-pair.lock","a") as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            if method=="pair":
-                raw=sys.stdin.read(8193)
-                if len(raw)>8192:raise ValueError()
-                result=pair(json.loads(raw or "{}"))
-            elif method=="disable":
-                subprocess.run(["sh","/usr/share/tgeek-panel/configure-pve.sh","disable"],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-                result={"ok":True}
-            else:raise ValueError()
+    elif method in ("pair","disable"):result=locked_call(method,read_request() if method=="pair" else {})
+    else:raise PairError("input","未知 RPC 方法")
     print(json.dumps(result,ensure_ascii=False))
-try:main()
-except Exception:print(json.dumps({"ok":False,"error":"配对失败：请检查配对码、PVE 服务、内网连接及来源 IP 白名单"},ensure_ascii=False))
+if __name__=="__main__":
+    try:main()
+    except PairError as e:print(json.dumps({"ok":False,"stage":e.stage,"error":str(e)},ensure_ascii=False))
+    except Exception:print(json.dumps({"ok":False,"stage":"internal","error":"PVE 配对内部执行异常"},ensure_ascii=False))
