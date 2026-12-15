@@ -95,6 +95,8 @@ jobs:
         run: node native-ui/tests/guest-nic.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
       - name: Test mobile flow refresh scroll
         run: node native-ui/tests/flow-scroll.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/overview.js" "$TGEEK_PANEL_ROOT/www/luci-static/resources/view/tgeek/dashboard.js"
+      - name: Test compact responsive device layout
+        run: node native-ui/tests/compact-layout-1.2.24.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/topology.js" "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
       - name: Test desktop topology default zoom
         run: node native-ui/tests/topology-zoom.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/topology.js"
       - name: Test bounded device warm reads

@@ -1,0 +1,22 @@
+[
+  {
+    "path": "www/luci-static/resources/tgeek/topology.js",
+    "old": "const columns=Math.max(1,Math.min(Math.ceil(source.length/2),Math.floor((limit-gutter)/pitch)));",
+    "new": "const columns=Math.max(1,Math.min(source.length,Math.floor(limit/pitch)));"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/topology.js",
+    "old": "(child.n.kind!=='switch'&&child.n.info.manual_icon!=='switch'))continue;",
+    "new": "(child.n.kind!=='switch'&&child.n.kind!=='wifi'&&child.n.info.manual_icon!=='switch'&&!(children.get(child.n.id)||[]).every(k=>k.kind==='client'&&!(children.get(k.id)||[]).length)))continue;"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/panel.js",
+    "old": "E('span',{class:'tgeek-lan-volume'},[E('b',{class:'tgeek-up'},'↑ '+d.up),E('small',{},d.speedSource || '暂无设备级速率数据')])",
+    "new": "E('span',{class:'tgeek-lan-volume'},[E('b',{class:'tgeek-up'},'↑ '+d.up),E('small',{},d.speedSource || '暂无设备级速率数据')]),\n                E('span',{class:'tg-lan-extra',title:d.speedSource||'暂无设备级速率数据'},[E('span',{'data-lan-source':''},d.speedSource||'暂无设备级速率数据'),E('span',{class:'tg-lan-totals','data-lan-totals':''},'累计 ↓ '+d.totalRx+' / ↑ '+d.totalTx),E('span',{class:'tg-lan-mac'},d.mac)])"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/panel.js",
+    "old": "        const details = row.closest('details');",
+    "new": "        const extra=row.querySelector('.tg-lan-extra');\n        if(extra){const source=d.speedSource||'暂无设备级速率数据';extra.title=source;extra.querySelector('[data-lan-source]').textContent=source;extra.querySelector('[data-lan-totals]').textContent='累计 ↓ '+d.totalRx+' / ↑ '+d.totalTx;}\n        const details = row.closest('details');"
+  }
+]

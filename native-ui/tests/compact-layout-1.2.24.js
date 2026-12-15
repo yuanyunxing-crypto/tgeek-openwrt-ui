@@ -1,0 +1,15 @@
+const fs=require('fs'),assert=require('assert'),vm=require('vm');
+const src=fs.readFileSync(process.argv[2],'utf8');
+const start=src.indexOf('const naturalNodeOrder='),end=src.indexOf('// Fit the arrangement',start);
+assert(start>=0&&end>start);
+const fixture=Array.from({length:11},(_,i)=>({id:'c'+i,parent:'ap',kind:'client',label:'Client '+i,info:{}}));
+const nodes=[{id:'router',kind:'router',label:'Router',info:{}},{id:'ap',parent:'router',kind:'wifi',label:'AP',info:{}},...fixture];
+const fn=vm.runInNewContext(src.slice(start,end)+'\nlayoutNodes',{Intl,projectNodes:x=>x,records:x=>Array.isArray(x)?x:[],arr:x=>Array.isArray(x)?x:[],cardWidth:150,cardHeight:90,cardTop:45,deviceIcons:{}});
+const wide=fn(nodes,'',false,new Map(),1200,false,true),narrow=fn(nodes,'',false,new Map(),240,false,true);
+const clients=x=>x.nodes.filter(n=>n.kind==='client');
+assert.equal(clients(wide).length,11);assert.equal(clients(narrow).length,11);
+assert(new Set(clients(wide).map(n=>n.x)).size>1);assert.equal(new Set(clients(narrow).map(n=>n.x)).size,1);
+for(const n of clients(wide))assert.equal(n.parent,'ap');
+assert(wide.height<narrow.height);
+const panel=fs.readFileSync(process.argv[3],'utf8');assert(panel.includes('data-lan-totals'));assert(panel.includes('container-name:tgdevices'));assert(panel.includes('extra.querySelector'));
+console.log('Responsive layout fixture passed');
