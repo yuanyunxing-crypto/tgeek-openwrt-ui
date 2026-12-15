@@ -7,7 +7,7 @@ bridge=(root/"usr/share/tgeek-panel/topology-wireless-engine-bridge.lua").read_t
 mode=(root/"usr/libexec/tgeek-wireless-engine-mode").read_text()
 init=(root/"etc/init.d/tgeek-wireless-engine").read_text()
 assert 'wireless-engine-enabled' in collect
-assert 'wireless-engine.json' in collect
+assert '/var/run/tgeek-wireless/engine.json' in collect
 assert 'tgeek-topology-wireless.lua' in collect
 assert 'topology-wireless-engine-bridge.lua' in normalize
 assert "bridge.snapshot(engineProjection,s.at)" in normalize
