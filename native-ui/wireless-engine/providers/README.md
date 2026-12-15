@@ -6,9 +6,10 @@ Implemented request sequences:
 - Linksys: JNAP GetDevices3 and GetBackhaulInfo.
 - ASUS: login.cgi and appGet.cgi get_cfg_clientlist/get_allclientlist.
 - Xiaomi: init_info, web challenge, xqsystem/login, misystem/devicelist and status.
-- Omada: Open API authorize/token and current site clients pagination.
+- TP-Link Omada: Open API authorize/token and current site clients pagination.
 - H3C: SNMP station OID or SSH display wlan client.
 - Ruijie: SSH show ac-config client.
+- Auto: identify ASUS login page; otherwise attempt Linksys JNAP.
 
 Transport contract:
 - http(target, method, path, headers, body, max_bytes) returns a decoded JSON object.
@@ -17,4 +18,4 @@ Transport contract:
 - snmp_walk(target, oid, timeout) returns {ok:boolean, body:string, authoritative?:boolean}.
 - ssh_exec(target, fixed_command, timeout) returns {ok:boolean, body:string}.
 
-The service must validate private-LAN targets, pin scheme/port, enforce timeouts and response limits, disable proxy inheritance, use verified SSH host keys, restrict SSH commands to this allowlist, and never log credentials. These providers are not yet connected to a production transport or service. H3C NX54 remains unverified on hardware. Parser availability does not mean a model is confirmed compatible.
+The transport implementation pins private IPv4 targets, fixed scheme/port, bounded responses, no redirects and no proxy inheritance. SNMP OID and SSH commands are allowlisted. Before deployment, the service still needs a full security review, per-target worker concurrency limits, atomic history handling, config reload, topology projection and package rollback tests. H3C NX54 remains unverified on hardware.
