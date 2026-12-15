@@ -56,9 +56,28 @@ if [ "$PM" = apk ]; then
     cp "$KEY" /etc/apk/keys/tgeek-ui-v1.2.27-preview.pem
     chmod 644 /etc/apk/keys/tgeek-ui-v1.2.27-preview.pem
     apk verify "./$THEME" "./$APP"
-    apk add --force-downgrade "./$THEME" "./$APP"
+    # apk-tools does not provide a general --force-downgrade option.
+    # Remove only the two TGEEK UI packages, then install the verified old packages.
+    apk del luci-app-tgeek-ui luci-theme-tgeek
+    apk add "./$THEME" "./$APP"
 else
     opkg install --force-downgrade "./$THEME" "./$APP"
+fi
+
+# Restore the pre-upgrade TGEEK-owned configuration if the installer created it.
+BACKUP=''
+if [ -r /root/tgeek-ui-1.2.28-backup-path ]; then
+    BACKUP="$(cat /root/tgeek-ui-1.2.28-backup-path 2>/dev/null || :)"
+    case "$BACKUP" in /root/tgeek-ui-1.2.28-preupgrade-*) ;; *) BACKUP='' ;; esac
+fi
+if [ -n "$BACKUP" ] && [ -d "$BACKUP" ]; then
+    if [ -d "$BACKUP/etc/tgeek-panel" ]; then
+        mkdir -p /etc/tgeek-panel
+        cp -a "$BACKUP/etc/tgeek-panel/." /etc/tgeek-panel/
+    fi
+    for f in tgeek-panel tgeek-pve; do
+        [ ! -f "$BACKUP/etc/config/$f" ] || cp -p "$BACKUP/etc/config/$f" "/etc/config/$f"
+    done
 fi
 
 # Restore only the TGEEK theme selection; no network settings are changed.
