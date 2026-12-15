@@ -1,5 +1,7 @@
 # V1.3.0 wireless engine test matrix
 
+Development baseline: TGEEK UI V1.2.28 (`release/v1.2.28`). Full UI rollback target: V1.2.28 IPK/APK. Immediate wireless-only fallback: `/usr/libexec/tgeek-wireless-engine-mode disable`.
+
 ## Automated fixture coverage
 | Scenario | Expected invariant | Fixture |
 |---|---|---|
