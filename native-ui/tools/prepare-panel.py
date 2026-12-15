@@ -556,7 +556,7 @@ function lanDevices(output, flowState, stale) {''')
  f=panel;src=f.read_text();anchor_css="                 '.tgeek-panel .tgeek-cards{"
  if src.count(anchor_css)!=1:raise ValueError("compact CSS anchor")
  css=".tg-lan-extra{display:none}"+(pathlib.Path(__file__).parent/"compact-devices-1.2.24.css").read_text()
- f.write_text(src.replace(anchor_css,"                 "+json.dumps(css)+",\\n"+anchor_css))
+ f.write_text(src.replace(anchor_css,"                 "+json.dumps(css)+",\n"+anchor_css))
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
