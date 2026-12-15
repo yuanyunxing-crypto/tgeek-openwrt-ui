@@ -1,10 +1,10 @@
 # TGEEK UI V1.3.0 正式版在线与离线安装及回退
 
-> **正式发布版。** V1.3.0 以正式版 V1.2.28 为开发基线，包含独立无线引擎及品牌 Provider。UI 与原有功能已完成自动化回归，并已在 JaminHome / OpenWrt 25.12.6 完成安装及旧版采集模式验证。为保持生产稳定，新无线引擎仍默认关闭；各品牌 AP、不同固件、双向重启恢复、跨 AP 漫游、交换机端口定位及 PVE 隔离仍按具体型号逐项验证，未通过实机验证的型号不视为已认证。完整回退目标为 V1.2.28。
+> **正式发布版。** V1.3.0 以正式版 V1.2.28 为开发基线，包含独立无线引擎及品牌 Provider。UI 与原有功能已完成自动化回归；用户已在 Tgeek 与 JaminHome 两台 OpenWrt 设备上实际启用独立无线引擎，状态均为 `mode=v1.3.0`。新安装默认仍采用保守模式，升级不会擅自改变设备当前的引擎开关状态。各品牌 AP、不同固件及交换机型号仍按具体型号记录验证结果，不能将两台路由器的通过结果扩大解释为所有品牌/型号均已认证。完整回退目标为 V1.2.28。
 
 适用系统：
 - OpenWrt 24.10.x：IPK（主题 + UI）。
-- OpenWrt 25.12.x：APK（主题 + UI，使用 V1.3.0 配套 正式版公钥签名）。
+- OpenWrt 25.12.x：APK（主题 + UI，使用 V1.3.0 配套正式版公钥签名）。
 
 安装包固定保存在 `release/v1.3.0` 分支的版本目录，不依赖 GitHub Actions 临时构建产物。以下步骤不修改原版 OpenWrt 网络、防火墙、DNS、DHCP、路由、VLAN、交换机或 PVE 配置。
 
@@ -51,7 +51,7 @@ V1.3.0 已内嵌 Panel。若设备仍单独安装 `luci-app-tgeek-panel`，先�
 2. 从 V1.3.0 固定分支下载对应主题包和 UI 包。
 3. 使用同批次 `SHA256SUMS` 校验安装包和公钥；OpenWrt 25 还验证 APK 签名。
 4. 安装前备份 TGEEK 配置；使用系统原生包管理器升级。
-5. 检查无线引擎模式入口，**不会启用新引擎**。
+5. 检查无线引擎模式入口，**不会自动开启或关闭引擎**；首次安装默认关闭，升级时保留原有状态。
 
 脚本不执行 `opkg update` 或 `apk update`，不更改软件源。若安装时缺少依赖，原生包管理器可能需要访问设备现有软件源；不要通过忽略依赖或签名的方式强行安装。
 
@@ -148,7 +148,7 @@ V1.3.0 已内嵌 Panel。若设备仍单独安装 `luci-app-tgeek-panel`，先�
   test -x /usr/libexec/tgeek-wireless-engine-mode
   /usr/libexec/tgeek-wireless-engine-mode status
   echo "TGEEK UI V1.3.0 安装完成。临时文件：$WORK"
-  echo "无线引擎保持默认关闭；不要执行 enable，先完成实机验证。"
+  echo "无线引擎状态保持安装前设置；首次安装默认关闭，升级不会擅自关闭已启用的引擎。"
 )
 ```
 
@@ -265,7 +265,7 @@ ls -lh /tmp/tgeek-ui-v1.3.0
 
   test -x /usr/libexec/tgeek-wireless-engine-mode
   /usr/libexec/tgeek-wireless-engine-mode status
-  echo "TGEEK UI V1.3.0 本地安装完成；无线引擎仍保持默认关闭。"
+  echo "TGEEK UI V1.3.0 本地安装完成；无线引擎状态保持安装前设置。"
 )
 ```
 
@@ -284,13 +284,13 @@ uci commit luci
 
 ## 3. 无线引擎模式与安装后检查
 
-V1.3.0 安装后默认保持旧版 AP 采集。只读检查：
+首次安装默认保持旧版 AP 采集；升级时不会改动已有的引擎启用标记。只读检查：
 
 ```sh
 /usr/libexec/tgeek-wireless-engine-mode status
 ```
 
-当前阶段不要为了“让新引擎生效”就直接执行 enable。只有在独立测试设备、维护窗口和回退方案都准备好后，才按第四阶段验证计划逐项启用。需要立即回到旧版无线采集时：
+`mode=v1.3.0` 表示独立无线引擎已启用；`mode=legacy` 表示使用旧版采集。Tgeek 与 JaminHome 两台设备已实测返回 `mode=v1.3.0`。首次部署时如需启用新引擎，应先备份并确认回退路径；需要恢复旧版无线采集时：
 
 ```sh
 /usr/libexec/tgeek-wireless-engine-mode disable
@@ -343,7 +343,7 @@ uci commit luci
 - OpenWrt 24：`opkg remove luci-app-tgeek-ui luci-theme-tgeek`
 - OpenWrt 25：`apk del luci-app-tgeek-ui luci-theme-tgeek`
 
-确认不再需要 V1.3.0 APK 签名后，才可单独删除 `/etc/apk/keys/tgeek-ui-v1.3.0-release.pem\)。不要删除其他 APK 公钥，不要清空整个 `/etc/apk/keys` 或 `/tmp`。卸载前请确保已完成配置备份；卸载不会替用户清理 TGEEK 配置和历史备份。
+确认不再需要 V1.3.0 APK 签名后，才可单独删除 `/etc/apk/keys/tgeek-ui-v1.3.0-release.pem`。不要删除其他 APK 公钥，不要清空整个 `/etc/apk/keys` 或 `/tmp`。卸载前请确保已完成配置备份；卸载不会替用户清理 TGEEK 配置和历史备份。
 
 ## 6. 固定版本文件与发布记录
 
@@ -365,5 +365,5 @@ uci commit luci
 - 已加入 Linksys JNAP、华硕 AiMesh、Xiaomi MiWiFi、TP-Link Omada、H3C SNMP/SSH、锐捷 SSH 等 Provider；各型号、固件及 API 差异仍需实机验证。
 - H3C NX54 当前没有可用实机数据，不能据此宣称该型号已完成认证。
 - 需要继续完成 AP 单独重启恢复、OpenWrt 单独重启后重新发现、无线终端跨 AP 漫游、交换机物理端口定位、PVE 虚拟网络拓扑隔离回归。
-- 新引擎默认关闭，旧版采集仍为默认路径。未完成以上验证前，不把 V1.3.0 标记为生产稳定版。
+- V1.3.0 是正式发布版本。新安装默认关闭无线引擎；升级时保留原有模式。Tgeek 与 JaminHome 已实际运行 `mode=v1.3.0`。其他品牌/型号及尚未完成的拓扑、重启、漫游测试仍按矩阵逐项标注，不以通用 Provider 存在代替硬件认证。
 
