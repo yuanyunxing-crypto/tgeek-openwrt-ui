@@ -1,13 +1,13 @@
-# TGEEK UI V1.2.27
+# TGEEK UI V1.2.28
 
-原生 LuCI 极简主题，内嵌 TGEEK Panel r50 监控与应用中心。
+原生 LuCI 极简主题，内嵌 TGEEK Panel r51 监控与应用中心。
 
 ## 下载与安装
-- [在线安装／离线升级文档](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.2.27/TGEEK-UI-1.2.27-Install.md)
-- [V1.2.27 发布分支](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.27)
+- [在线安装／离线升级文档](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.2.28/TGEEK-UI-1.2.28-Install.md)
+- [V1.2.28 发布分支](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.27)
 - [OpenWrt 25 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.27/release/v1.2.27/apk)
 - [OpenWrt 24 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.27/release/v1.2.27/ipk)
-- [构建记录](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/workflows/tgeek-native-ui.yml?query=branch%3Adevelop%2Fv1.2.27-pve-host-cpu)
+- [构建记录](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/workflows/tgeek-native-ui.yml?query=branch%3Adevelop%2Fv1.2.28-wireless-recovery)
 - [应用下载及原版安装教程](native-ui/APP-INSTALL-1.0.7.md)
 - [PVE 配对](TGEEK-UI-PVE-Install.md)
 
