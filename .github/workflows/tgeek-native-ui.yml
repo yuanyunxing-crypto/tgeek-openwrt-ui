@@ -168,24 +168,27 @@ jobs:
           text=doc.read_text()
           ipk=root/"native-ui/dist/24.10"
           apk=root/"native-ui/dist/25.12"
-          ipk_hashes={
-            "THEME_SHA":hashlib.sha256((ipk/"luci-theme-tgeek_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
-            "APP_SHA":hashlib.sha256((ipk/"luci-app-tgeek-ui_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
+          values={
+            "THEME_SHA":[
+              hashlib.sha256((ipk/"luci-theme-tgeek_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
+              hashlib.sha256((apk/"luci-theme-tgeek-1.2.27-r1.apk").read_bytes()).hexdigest(),
+            ],
+            "APP_SHA":[
+              hashlib.sha256((ipk/"luci-app-tgeek-ui_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
+              hashlib.sha256((apk/"luci-app-tgeek-ui-1.2.27-r1.apk").read_bytes()).hexdigest(),
+            ],
           }
-          for key,value in ipk_hashes.items():
-            text=re.sub(r"(?m)^(\s*"+key+r"=)[0-9a-f]{64}$",r"\g<1>"+value,text,count=1)
-          apk_hashes={
-            "THEME_SHA":hashlib.sha256((apk/"luci-theme-tgeek-1.2.27-r1.apk").read_bytes()).hexdigest(),
-            "APP_SHA":hashlib.sha256((apk/"luci-app-tgeek-ui-1.2.27-r1.apk").read_bytes()).hexdigest(),
-          }
-          for key,value in apk_hashes.items():
-            matches=list(re.finditer(r"(?m)^(\s*"+key+r"=)[0-9a-f]{64}$",text))
-            if len(matches)!=2: raise SystemExit(f"Expected two {key} entries before APK replacement")
-            m=matches[1]
-            text=text[:m.start()]+m.group(1)+value+text[m.end():]
+          for key,pair in values.items():
+            pattern=r"(?m)^([ \\t]*"+key+r"=)[0-9a-f]{64}$"
+            matches=list(re.finditer(pattern,text))
+            if len(matches)!=4: raise SystemExit(f"Expected four {key} entries, found {len(matches)}")
+            for i in range(3,-1,-1):
+              m=matches[i]
+              text=text[:m.start()]+m.group(1)+pair[i%2]+text[m.end():]
           key_hash=hashlib.sha256((apk/"tgeek-ui-preview.pem").read_bytes()).hexdigest()
-          pattern=r"(?m)^(\s*printf '%s\\n' ')[0-9a-f]{64}(  tgeek-ui-preview\.pem' \| sha256sum -c -)$"
-          text=re.sub(pattern,lambda m:m.group(1)+key_hash+m.group(2),text)
+          pattern=r"(?m)^([ \\t]*printf '%s\\\\n' ')[0-9a-f]{64}(  tgeek-ui-preview\\.pem' \\| sha256sum -c -)$"
+          text,count=re.subn(pattern,lambda m:m.group(1)+key_hash+m.group(2),text)
+          if count!=2: raise SystemExit(f"Expected two APK key checks, found {count}")
           if "PENDING_" in text: raise SystemExit("Unresolved checksum placeholder")
           doc.write_text(text)
           readme=root/"README.md"
