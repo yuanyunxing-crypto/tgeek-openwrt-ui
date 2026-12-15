@@ -17,14 +17,21 @@ return function(root)
  function M.cli(body,at)
   local out=C.base(at,'H3C display wlan client')
   if type(body)~='string'or #body>131072 then return out end
-  local header=false
+  local header
   for line in body:gmatch('[^\r\n]+')do
    local low=line:lower():gsub('%s+',' ')
-   if low:find('mac address username ap name rid ip address',1,true)or(low:find('mac',1,true)and low:find('state',1,true))then header=true;out.valid=true
+   if low:find('mac',1,true)and low:find('state',1,true)then header='state';out.valid=true
+   elseif low:find('mac address username ap name rid ip address',1,true)then header='brief';out.valid=true
    elseif header then
-    local m=C.mac(line:match('^%s*(%S+)'));local bad=low:find('offline',1,true)or low:find('disassoc',1,true)or low:find('failed',1,true)
+    local first,rest=line:match('^%s*(%S+)%s+(.+)');local m=C.mac(first)
+    local bad=low:find('offline',1,true)or low:find('disassoc',1,true)or low:find('failed',1,true)
     if m and bad then out.disconnects[#out.disconnects+1]={mac=m,at=at,source=out.source}
-    elseif m then out.clients[#out.clients+1]=C.row(m,true,nil,nil,nil,out.source)end
+    elseif m and header=='brief'then
+     local ap,ip=rest:match('^%S+%s+(%S+)%s+%d+%s+(%S+)%s+')
+     if ap and C.ip(ip)then out.clients[#out.clients+1]=C.row(m,true,nil,ip,nil,out.source)end
+    elseif m and header=='state'and(low:match('%f[%a]running%f[%A]')or low:match('%f[%a]online%f[%A]')or low:match('%f[%a]run%f[%A]'))then
+     out.clients[#out.clients+1]=C.row(m,true,nil,nil,nil,out.source)
+    end
    end
   end
   return out

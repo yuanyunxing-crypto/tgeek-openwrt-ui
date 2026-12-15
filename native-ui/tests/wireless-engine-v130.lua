@@ -159,3 +159,10 @@ assert(roam_disconnect:collect('ap-a',100) and roam_disconnect:collect('ap-b',10
 assert(roam_disconnect:collect('ap-a',130))
 assert(roam_disconnect:resolve({},130)[mac].online=='online' and roam_disconnect:resolve({},130)[mac].ap=='ap-b')
 assert(roam_disconnect:resolve({},251)[mac].online=='offline')
+
+local AsusParser=dofile(root..'/adapters/asus.lua')(root)
+local asus_parent='02:00:00:00:00:10'
+local ap_hint=AsusParser.parse({get_cfg_clientlist={{mac=asus_parent,online='1',alias='mesh'}}},{get_allclientlist={[asus_parent]={['5G']={[mac]={isOnline=1}}}}},700,'192.168.2.3')
+assert(ap_hint.aps[1].online==true and ap_hint.aps[1].hint_online==false and ap_hint.clients[1].parent==asus_parent)
+local h3c_off=H.cli('MAC Address Username AP Name RID IP Address State\n'..mac..' phone ap1 1 192.168.2.20 Offline\n',700)
+assert(h3c_off.valid and #h3c_off.clients==0 and #h3c_off.disconnects==1)

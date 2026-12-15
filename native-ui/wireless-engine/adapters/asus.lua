@@ -15,7 +15,7 @@ return function(root)
      if online==nil then online=C.bool(c.online)end
      if m and online==false then out.disconnects[#out.disconnects+1]={mac=m,at=at,source=out.source}
      elseif m and online~=false then
-      if ap then local found=false;for _,known in ipairs(out.aps)do if known.id==ap then found=true end end;if not found then out.aps[#out.aps+1]={id=ap,mac=ap,online=true,discovered=true,source=out.source}end end
+      if ap then local known=nil;for _,candidate in ipairs(out.aps)do if candidate.id==ap then known=candidate;break end end;if known then known.online=true;known.discovered=true;known.hint_online=false else out.aps[#out.aps+1]={id=ap,mac=ap,online=true,discovered=true,source=out.source}end end
       out.clients[#out.clients+1]=C.row(m,true,ap,c.ip,c.name or c.nickName,out.source,{radio=band,ssid=c.ssid,bssid=c.bssid})end
     end
    end
