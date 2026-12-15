@@ -359,11 +359,11 @@ uci commit luci
 
 | 平台 | 文件 | SHA256 |
 |---|---|---|
-| OpenWrt 24 | `luci-theme-tgeek_1.3.0-2_all.ipk` | `0ce4be961812b2a6dab4dac7f40863b8b8423570aa4b5a72ea46a3789fd53752` |
-| OpenWrt 24 | `luci-app-tgeek-ui_1.3.0-2_all.ipk` | `cd632875ae9615da1ec9ccf9fdcf25ebb95774b50215a7f7a55cfecc640c5358` |
-| OpenWrt 25 | `luci-theme-tgeek-1.3.0-r2.apk` | `1b258b942ffaa073f37ca2aa891749070d747cdde1b4b973f7adc0ca195d29bc` |
-| OpenWrt 25 | `luci-app-tgeek-ui-1.3.0-r2.apk` | `fdab65b727c17d986cfae1946fa5ad8f07889154127b62968bbbd28f292e2c69` |
-| OpenWrt 25 | `tgeek-ui-release.pem（APK 公钥）` | `859a4a8e7d41d46c5d3647275e605f75f958bd19d17aea2572fab64fc7a7be95` |
+| OpenWrt 24 | `luci-theme-tgeek_1.3.0-2_all.ipk` | `a5e66a587b021d1435ac85cfa43ea05a93916241822036b54c5409add2546e9c` |
+| OpenWrt 24 | `luci-app-tgeek-ui_1.3.0-2_all.ipk` | `39365955de7a37890db0eb709c0bddc2b962a242130729c669e2a4179160bf56` |
+| OpenWrt 25 | `luci-theme-tgeek-1.3.0-r2.apk` | `e8bbd8fc06ffcd7d5786a1393c5b57c5b70d75bb280c3a295eafe646d3c33620` |
+| OpenWrt 25 | `luci-app-tgeek-ui-1.3.0-r2.apk` | `178d192eed3b69adb08b9c19eb3d95e849ffbe041654c97f2bb71e9e3284981f` |
+| OpenWrt 25 | `tgeek-ui-release.pem（APK 公钥）` | `ab9e12b00ee65014e83420df843d1c49ad2ee7155321f44e734c3efa991fa572` |
 
 ## 7. 兼容性与验证范围
 
