@@ -1,0 +1,15 @@
+name: TGEEK independent wireless engine
+on:
+  push:
+    branches: [develop/v1.3.0-wireless-engine]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y lua5.1
+      - run: find native-ui/wireless-engine -name '*.lua' -exec luac5.1 -p {} \;
+      - run: lua5.1 native-ui/tests/wireless-engine-v130.lua native-ui/wireless-engine
