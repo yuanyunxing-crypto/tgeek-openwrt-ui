@@ -56,6 +56,6 @@ function M.snapshot(target,raw,now)
   else partial=true end
  end
  local complete=raw.authoritative==true and not partial
- return {target=target.id,status=complete and 'complete' or 'partial',authoritative=complete,aps=aps,aps_authoritative=raw.aps_authoritative==true,at=raw.at,rows=rows,disconnects=disconnects,source=text(raw.source,96)}
+ return {target=target.id,status=complete and 'complete' or 'partial',authoritative=complete,aps=aps,aps_authoritative=raw.aps_authoritative==true,controller_address=text(raw.controller_address or target.address,15),at=raw.at,rows=rows,disconnects=disconnects,source=text(raw.source,96)}
 end
 return M

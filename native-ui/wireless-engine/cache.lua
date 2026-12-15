@@ -38,7 +38,7 @@ function M.accept(slot,snapshot)
   local old=slot.disconnects[d.mac]
   if not old or d.at>=old.at then slot.disconnects[d.mac]=d end
  end
- slot.snapshot={target=snapshot.target,status=snapshot.status,authoritative=snapshot.authoritative==true,at=snapshot.at,source=snapshot.source}
+ slot.snapshot={target=snapshot.target,status=snapshot.status,authoritative=snapshot.authoritative==true,controller_address=snapshot.controller_address,at=snapshot.at,source=snapshot.source}
  return true
 end
 function M.prune(slot,now,ttl)

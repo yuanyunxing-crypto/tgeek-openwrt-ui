@@ -1,9 +1,10 @@
 return function(root)
  local C=dofile(root..'/adapters/common.lua');local M={}
- function M.parse(nodes,clients,at)
+ function M.parse(nodes,clients,at,address)
   clients=C.obj(clients);local out=C.base(at,'ASUS AiMesh get_allclientlist station table');out.aps={}
   if type(clients.get_allclientlist)~='table'then return out end
   out.valid=true
+  if C.ip(address)then out.aps[#out.aps+1]={id='asus-controller:'..address,addresses={address},name='ASUS 控制器',online=true,controller=true,source=out.source}end
   for _,d in ipairs(C.obj(C.obj(nodes).get_cfg_clientlist))do
    local m=C.mac(d.mac);if m then out.aps[#out.aps+1]={id=m,mac=m,addresses=C.ip(d.ip)and {d.ip}or {},name=C.text(d.alias),online=C.bool(d.online)==true,source=out.source}end
   end

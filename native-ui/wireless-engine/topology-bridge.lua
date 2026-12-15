@@ -1,0 +1,22 @@
+local M={}
+function M.snapshot(projection)
+ if type(projection)~='table'or projection.version~=1 or type(projection.sampled_at)~='number'then return nil end
+ local out={at=projection.sampled_at,valid=false,nodes={},clients={},source='TGEEK V1.3.0 unified wireless engine',controller_address=projection.controller_address}
+ for _,d in pairs(projection.diagnostics or {})do if d.status=='partial'or d.status=='complete'then out.valid=true;break end end
+ for _,a in ipairs(projection.aps or {})do
+  if type(a.id)=='string'and #a.id<=96 then
+   out.nodes[#out.nodes+1]={id=a.id,mac=a.mac,macs=a.macs,addresses=a.addresses,name=a.name,online=a.online==true,discovered=true,controller=a.controller==true,parent=a.parent,wireless=a.backhaul_wireless==true,source=a.source or out.source}
+  end
+ end
+ for _,c in ipairs(projection.clients or {})do
+  if c.online=='online'and c.association=='current'and type(c.mac)=='string'then
+   out.clients[#out.clients+1]={mac=c.mac,parent=c.parent,wireless=true,address=c.ip,name=c.name,band=c.radio,source=c.source or out.source}
+   out.valid=true
+  end
+ end
+ -- Stale and historical associations intentionally stay out of clients:
+ -- the legacy topology merge treats every client row as current evidence.
+ out.truncated=false
+ return out
+end
+return M

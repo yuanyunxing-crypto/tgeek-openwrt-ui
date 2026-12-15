@@ -109,3 +109,11 @@ withap:collect('l',500);local devs,apnodes=withap:resolve({},500)
 assert(apnodes['mesh-ap-1'] and apnodes['mesh-ap-1'].mac=='02:00:00:00:00:10')
 local projected_ap=Projection.build(devs,500,{},apnodes)
 assert(#projected_ap.aps==1 and projected_ap.aps[1].id=='mesh-ap-1')
+
+local Bridge=dofile(root..'/topology-bridge.lua')
+local bridged=Bridge.snapshot(projected_ap)
+assert(bridged and bridged.valid and #bridged.nodes==1 and #bridged.clients==1)
+assert(bridged.clients[1].parent=='ap-a' and bridged.clients[1].wireless==true)
+local stale_projection={version=1,sampled_at=600,aps={},diagnostics={},clients={{mac=mac,wireless=true,online='stale',association='stale',parent='ap-a'}}}
+local stale_bridge=Bridge.snapshot(stale_projection)
+assert(stale_bridge and #stale_bridge.clients==0)

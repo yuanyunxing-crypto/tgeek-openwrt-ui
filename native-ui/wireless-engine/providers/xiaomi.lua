@@ -19,6 +19,6 @@ return function(root)
   local prefix='/cgi-bin/luci/;stok='..token..'/api/misystem/'
   local devices=io.http(target,'GET',prefix..'devicelist?mlo=1',{},nil,262144)
   local status=io.http(target,'GET',prefix..'status',{},nil,65536)
-  return parse.parse(devices,init,now,status)
+  return parse.parse(devices,init,now,status,target.address)
  end
 end

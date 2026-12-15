@@ -14,6 +14,6 @@ return function(root)
   local headers={ua,'Cookie: asus_token='..token,'Content-Type: application/x-www-form-urlencoded'}
   local nodes=io.http(target,'POST','/appGet.cgi',headers,'hook=get_cfg_clientlist()',131072)
   local clients=io.http(target,'POST','/appGet.cgi',headers,'hook=get_allclientlist()',262144)
-  return parse.parse(nodes,clients,now)
+  return parse.parse(nodes,clients,now,target.address)
  end
 end
