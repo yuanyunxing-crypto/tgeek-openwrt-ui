@@ -9,10 +9,10 @@ local rows={ap,
  dev('e',{macAddress='02:00:00:00:00:05',parentDeviceID='ap1'},{{macAddress='0200.0000.0005',interfaceType='Wireless'}}),
  dev('f',{macAddress='02:00:00:00:00:06',parentDeviceID='ap1',interfaceType='Ethernet'})}
 local extra={result='OK',output={nodeWirelessConnections={{deviceID='ap1',connections={
- {macAddress='02:00:00:00:00:03',timestamp=1797305400,wireless={band='5GHz'}},
- {macAddress='02:00:00:00:00:07',timestamp=1797305000,wireless={band='5GHz'}}
+ {macAddress='02:00:00:00:00:03',timestamp='2026-12-15T02:10:00Z',wireless={band='5GHz'}},
+ {macAddress='02:00:00:00:00:07',timestamp='2026-12-15T01:55:00Z',wireless={band='5GHz'}}
 }}}}}
-local s=M.linksys({result='OK',output={devices=rows}},{},1797305420,'192.168.2.3',extra)
+local s=M.linksys({result='OK',output={devices=rows}},{},1797300620,'192.168.2.3',extra)
 assert(#s.clients==5)
 assert(s.clients[1].wireless and s.clients[1].parent==nil)
 assert(s.clients[2].wireless and s.clients[2].parent=='ap1')

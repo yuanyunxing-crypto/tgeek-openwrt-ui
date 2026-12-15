@@ -4,6 +4,8 @@
 
 ## 领势 MX5300 及 H3C Magic
 
-GetDevices3 连接字段和 MAC 格式归一化；缺少父级但明确无线时保留无线待定位；未知类型仅保留诊断，不写死设备。已有 Linksys 缓存周期内增加一次只读 GetNodesWirelessNetworkConnections 查询，仅接受带有效近90秒 epoch 时间戳的站点记录，不执行 Refresh/Set。依据：https://github.com/uvjim/pyvelop/blob/main/pyvelop/action_registry.py 。未验证时间戳或固件不支持则保留原路径。缓存新增 linksys_diagnostics 和 linksys_pending_clients。共享 FDB 中间组同样纳入 AP 边界，交换机完整 uplink_port ID 纳入速率排除。
+GetDevices3 连接字段和 MAC 格式归一化；缺少父级但明确无线时保留无线待定位；未知类型仅保留诊断，不写死设备。已有 Linksys 缓存周期内增加一次只读 GetNodesWirelessNetworkConnections 查询，仅接受带有效近90秒 epoch 或 ISO 8601 UTC/时区时间戳的站点记录，不执行 Refresh/Set。依据：https://github.com/uvjim/pyvelop/blob/main/pyvelop/action_registry.py 。未验证时间戳或固件不支持则保留原路径。缓存新增 linksys_diagnostics 和 linksys_pending_clients。共享 FDB 中间组同样纳入 AP 边界，交换机完整 uplink_port ID 纳入速率排除。
 
 H3C Magic NX54 增加显式实验性管理可达性诊断，依据官方用户手册 https://wwwsg.h3c.com/cn/d_202206/1628899_30005_0.htm 。官方文档未确认原厂固件可公开读取无线客户端的 API；未实现原厂 NX54 自动无线客户端采集，不发送密码、不使用猜测的 CGI、不启用服务；企业 H3C SNMP/SSH 路径不变。实机未验证。其他品牌不改。
+
+公开 pyvelop 代码使用 ISO 8601 站点时间戳；新增严格时区/日期解析，保留数值 epoch 兼容，旧记录不生成新关联。未调用刷新或配置写入接口。
