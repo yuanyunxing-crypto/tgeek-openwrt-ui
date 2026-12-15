@@ -150,3 +150,12 @@ local auto_h3c=Auto({kind='ssh',address='192.168.2.5',port=22,username='readonly
  return {ok=true,body='unknown command\n'}
 end})
 assert(auto_h3c and auto_h3c.valid and #auto_h3c.clients==1 and h3c_commands[2]=='display wlan client')
+
+local roam_disconnect=E.new(root,{{id='ap-a',vendor='a',interval=30},{id='ap-b',vendor='b',interval=30}},{
+ a=function(t,now)if now==100 then return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-a'}}}end;return {valid=true,at=now,clients={},disconnects={{mac=mac,at=now}}}end,
+ b=function(t,now)return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-b'}}}end
+})
+assert(roam_disconnect:collect('ap-a',100) and roam_disconnect:collect('ap-b',100))
+assert(roam_disconnect:collect('ap-a',130))
+assert(roam_disconnect:resolve({},130)[mac].online=='online' and roam_disconnect:resolve({},130)[mac].ap=='ap-b')
+assert(roam_disconnect:resolve({},251)[mac].online=='offline')

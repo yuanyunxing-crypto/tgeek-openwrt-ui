@@ -14,7 +14,7 @@ function M.resolve(slots,activity,now)
    if dis and dis.at>=r.at and (not d.disconnect or dis.at>d.disconnect.at)then d.disconnect=dis end
    if fresh(r.at,now,p.grace) and (not dis or dis.at<r.at)then d.candidates[#d.candidates+1]={row=r,age=now-r.at,fresh=fresh(r.at,now,p.fresh),target=s.target.id}end
   end
-  for mac,dis in pairs(s.disconnects or {})do local d=get(mac);if not d.disconnect or dis.at>d.disconnect.at then d.disconnect=dis end end
+  for mac,dis in pairs(s.disconnects or {})do local d=get(mac);if not d.disconnect or dis.at>d.disconnect.at then d.disconnect={at=dis.at,target=s.target.id,source=dis.source}end end
  end
  for _,s in pairs(slots)do
   for id,a in pairs(s.aps or {})do
@@ -42,7 +42,7 @@ function M.resolve(slots,activity,now)
    return (a.row.bssid or '')<(b.row.bssid or '')
   end)
   local latest=d.candidates[1]
-  if latest and (not d.disconnect or latest.row.at>d.disconnect.at)then
+  if latest then
    local ap_set,radio_set,bssid_set={},{},{}
    for _,c in ipairs(d.candidates)do if c.row.at==latest.row.at and c.row.medium==latest.row.medium then
     if c.row.ap then ap_set[c.row.ap]=true end;if c.row.radio then radio_set[c.row.radio]=true end;if c.row.bssid then bssid_set[c.row.bssid]=true end
