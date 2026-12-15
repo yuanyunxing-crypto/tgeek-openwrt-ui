@@ -35,6 +35,7 @@ for forbidden in (
 assert "TGEEK-UI-1.2.28-Rollback.sh" in doc
 assert "不会执行 `apk update`/`opkg update`" in doc
 assert "/root/tgeek-ui-1.2.28-preupgrade-" in doc
-assert "last-known-good" in doc
+assert "最近有效无线关联历史" in doc
+assert "历史数据不代表当前在线" in doc
 assert "不会重启 network" in doc
 print("PASS: rollback is package-only, checksum/signature verified, and does not alter network/firewall/PVE")
