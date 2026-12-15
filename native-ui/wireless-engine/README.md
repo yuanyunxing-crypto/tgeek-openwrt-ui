@@ -38,7 +38,7 @@ Do not interpret parser presence as verified compatibility with every model in a
 - Current, stale, pending-confirmation, historical and explicitly disconnected states remain distinct. A single timeout retains a still-fresh last-known online state; repeated failures progress through stale to pending, not offline.
 
 ## Runtime and safety
-The independent daemon polls up to four configured sources sequentially outside the topology request path. Each network operation is bounded by transport timeouts and each source has its own retry schedule. It does not run an unbounded parallel worker pool.
+The independent daemon polls up to four configured sources sequentially outside the topology request path. Each source can set its own interval, retry, fresh and grace windows in access-points.json; bounded defaults are applied when omitted. Each network operation is bounded by transport timeouts and each source has its own retry schedule. It does not run an unbounded parallel worker pool.
 
 The topology bridge is opt-in. The package preparation script installs the service and bridge but does not enable them. The explicit mode helper switches only remote AP polling:
 - '/usr/libexec/tgeek-wireless-engine-mode enable' enables the new service and skips the legacy remote-AP jobs.
@@ -47,7 +47,7 @@ The topology bridge is opt-in. The package preparation script installs the servi
 
 No changes are made to OpenWrt network/firewall/DHCP/routing/hostapd settings. The bridge does not write switch FDB or PVE records. Switch physical-port and PVE topology collectors are not modified. The legacy wireless path remains the default after package installation.
 
-History is limited to 192 MAC/AP relationships, expires after 24 hours, is written atomically to a root-only file and never contains AP credentials. HTTP is restricted to private IPv4 targets, fixed configured ports/schemes, bounded bodies, no redirects and no proxy inheritance. SSH uses a fixed command allowlist, a dedicated key and strict known_hosts validation. H3C SNMP is restricted to the station-table OID.
+History is limited to 192 MAC/AP relationships, expires after 24 hours, is written atomically beneath a root-only directory and never contains AP credentials. HTTP is restricted to private IPv4 targets, fixed configured ports/schemes, bounded bodies, no redirects and no proxy inheritance. SSH uses a fixed command allowlist, a dedicated key and strict known_hosts validation. H3C SNMP is restricted to the station-table OID.
 
 ## Current development status
 Core, parser/provider fixtures, transport/config checks, daemon, history persistence, topology bridge, opt-in switch and Panel r50 integration are implemented. GitHub Actions runs both Lua fixture tests and a generated Panel r50 integration test. No production package has been released or installed. Real-device validation is still required before enabling V1.3.0 on a production router.

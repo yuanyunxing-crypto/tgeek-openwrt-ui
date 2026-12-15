@@ -25,7 +25,7 @@ function M.normalize(rows)
    if port%1~=0 or port<1 or port>65535 then return nil,'AP 管理端口无效'end
    local id=address..'-'..kind..'-'..port..(kind=='omada'and '-'..tostring(c.site_id)or '')
    if ids[id]then return nil,'检测到重复的无线采集来源'end;ids[id]=true
-   local t={id=id,address=address,kind=kind,vendor=vendor,port=port,https=kind=='omada'or c.https==true,enabled=true,interval=tonumber(c.interval)or 30}
+   local t={id=id,address=address,kind=kind,vendor=vendor,port=port,https=kind=='omada'or c.https==true,enabled=true,interval=tonumber(c.interval)or 30,retry=tonumber(c.retry),fresh=tonumber(c.fresh),grace=tonumber(c.grace)}
    if kind=='http'then
     t.username=clean(c.username or 'admin',128);t.password=clean(c.password,256)
     if not t.username or not t.password or t.password==''then return nil,'HTTP API 登录信息不完整'end

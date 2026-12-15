@@ -203,3 +203,8 @@ assert(not hold:collect('hold',2030))
 assert(hold:resolve({},2030)[mac].online=='online' and hold:resolve({},2030)[mac].ap=='ap-hold')
 assert(hold:resolve({},2100)[mac].online=='stale')
 assert(hold:resolve({},2151)[mac].online=='pending')
+
+local Scheduler=dofile(root..'/scheduler.lua')
+local tuned=Config.normalize({{address='192.168.2.44',kind='http',vendor='linksys',username='admin',password='secret',interval=45,retry=8,fresh=120,grace=300}})
+local tuned_policy=Scheduler.policy(tuned[1])
+assert(tuned_policy.interval==45 and tuned_policy.retry==8 and tuned_policy.fresh==120 and tuned_policy.grace==300)
