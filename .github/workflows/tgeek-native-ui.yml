@@ -71,6 +71,7 @@ jobs:
           python3 "$RUNNER_TEMP/pve-pair-baseline/native-ui/tests/pve-pair-rpc.py"
           git worktree remove "$RUNNER_TEMP/pve-pair-baseline"
           python3 native-ui/tests/pve-settings.py
+          python3 native-ui/tests/pve-environment.py
           sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-pve-environment
           python3 native-ui/tests/mosdns-releases.py
           python3 native-ui/tests/switch-rates.py

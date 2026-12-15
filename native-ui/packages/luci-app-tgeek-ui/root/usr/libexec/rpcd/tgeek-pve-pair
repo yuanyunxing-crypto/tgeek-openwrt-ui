@@ -7,7 +7,7 @@ def environment():
     try:
         kind=subprocess.run(["sh","/usr/libexec/tgeek-pve-environment"],capture_output=True,text=True,timeout=2).stdout.strip()
     except Exception:kind="physical_or_unknown"
-    return kind if kind in ("pve","qemu_candidate","other_virtual","physical","physical_or_unknown") else "physical_or_unknown"
+    return kind if kind in ("pve","qemu_candidate","other_virtual","physical_or_unknown") else "physical_or_unknown"
 def eligible(kind):return kind in ("pve","qemu_candidate")
 def status():
     kind=environment()

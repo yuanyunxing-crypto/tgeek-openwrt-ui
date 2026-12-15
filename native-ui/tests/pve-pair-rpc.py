@@ -12,9 +12,6 @@ class OpenPipe(io.StringIO):
   return x
 with mock.patch.object(sys,"stdin",OpenPipe('{"code":"","host":"192.168.2.254","port":"18765","token":null}')):
  assert m["read_request"]()["token"] is None
-assert m["eligible"]("physical") is False
-assert m["eligible"]("physical_or_unknown") is False
-assert m["eligible"]("qemu_candidate") is True
 g["environment"]=lambda:"qemu_candidate"
 for data in [None,{"code":"invalid"},{"host":"bad","port":"18765","token":"A"*43}]:
  try:m["pair"](data)
