@@ -3,7 +3,9 @@ set -eu
 MARKER=/etc/tgeek-panel/wireless-engine-enabled
 SERVICE=/etc/init.d/tgeek-wireless-engine
 CONFIG=/etc/tgeek-panel/access-points.json
-case "\${1:-status}" in
+ACTION="$1"
+[ -n "$ACTION" ] || ACTION=status
+case "$ACTION" in
  enable)
   [ -s "$CONFIG" ] || { echo "未找到 AP/AC 无线接入配置"; exit 1; }
   /usr/bin/lua -e 'local t,e=dofile("/usr/share/tgeek-wireless-engine/config.lua").read("/etc/tgeek-panel/access-points.json"); if not t or #t==0 then io.stderr:write(tostring(e or "没有启用的 AP 来源"),"\n"); os.exit(1) end' || exit 1

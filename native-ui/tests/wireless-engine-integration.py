@@ -14,6 +14,7 @@ assert "bridge.snapshot(engineProjection,s.at)" in normalize
 assert "c.online=='online'and c.association=='current'" in bridge
 assert 'switch' not in bridge.lower() and 'pve' not in bridge.lower() and 'fdb' not in bridge.lower()
 assert 'enable|disable|status' in mode
+assert 'ACTION="$1"' in mode
 assert 'rm -f "$MARKER"' in mode
 assert '[ -f /etc/tgeek-panel/wireless-engine-enabled ] || return 0' in init
 assert (root/"usr/libexec/tgeek-wireless-engine-daemon.lua").is_file()
