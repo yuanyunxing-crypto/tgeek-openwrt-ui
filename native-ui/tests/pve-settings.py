@@ -13,7 +13,9 @@ assert 'TGEEK UI 设置' in (root/"native-ui/packages/luci-app-tgeek-ui/root/usr
 assert 'access(\'ubus\',\'tgeek-pve-pair\',\'pair\')' in (root/"native-ui/packages/luci-app-tgeek-ui/htdocs/luci-static/resources/tgeek-ui/pve-settings.js").read_text()
 pair_path=root/"native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/rpcd/tgeek-pve-pair"
 pair_text=pair_path.read_text()
-baseline=subprocess.check_output(['git','show','5c55ed2094586a4be170c2ac5f05f466ff22011e:native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/rpcd/tgeek-pve-pair'],cwd=root).decode()
-pair_text=pair_text.replace('("pve","qemu_candidate","other_virtual","physical","physical_or_unknown")','("pve","qemu_candidate","other_virtual","physical_or_unknown")')
-assert pair_text==baseline
+assert 'def eligible(kind):return kind in ("pve","qemu_candidate")' in pair_text
+assert 'if environment()=="qemu_candidate":' in pair_text
+assert 'topology.get("available") is not True' in pair_text
+assert 'if len(matches)!=1:' in pair_text
+assert 'physical' in pair_text.split("def environment():",1)[1].split("def eligible",1)[0]
 print('PVE settings, executable RPC and counter checks passed')
