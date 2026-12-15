@@ -10,9 +10,9 @@ const layoutCSS = `
 .tgeek-monitor-devices .tgeek-panel .tgeek-lan-list .tgeek-lan-row{display:grid!important;grid-template-columns:minmax(110px,1fr) 48px minmax(70px,.65fr) minmax(70px,.65fr) minmax(120px,1.3fr)!important;width:0!important;flex:1 1 0!important;min-width:0!important;gap:8px!important;align-items:center!important}
 .tgeek-monitor-devices .tgeek-panel .tgeek-lan-row .tg-lan-extra{grid-column:auto!important;display:flex!important;min-width:0;gap:2px}
 @container tgdevices (min-width:960px){
-.tgeek-monitor-devices .tgeek-panel .tgeek-lan-list .tgeek-lan-row{grid-template-columns:minmax(170px,1.25fr) 48px minmax(70px,.6fr) minmax(70px,.6fr) minmax(460px,3fr)!important}
+.tgeek-monitor-devices .tgeek-panel .tgeek-lan-list .tgeek-lan-row{grid-template-columns:minmax(170px,1.25fr) 48px minmax(70px,.6fr) minmax(70px,.6fr) minmax(300px,2fr)!important}
 .tgeek-monitor-devices .tgeek-panel .tgeek-lan-row .tgeek-lan-name{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0}
-.tgeek-monitor-devices .tgeek-panel .tgeek-lan-row .tg-lan-extra{display:grid!important;grid-template-columns:minmax(110px,1fr) minmax(150px,1.2fr) minmax(106px,.8fr);align-items:center;gap:10px}
+.tgeek-monitor-devices .tgeek-panel .tgeek-lan-row .tg-lan-extra{display:grid!important;grid-template-columns:minmax(150px,1.2fr) minmax(106px,.8fr);align-items:center;gap:10px}
 .tgeek-monitor-devices .tgeek-panel .tgeek-lan-row .tg-lan-totals{display:block!important}
 }
 @container tgdevices (max-width:600px){
@@ -26,6 +26,8 @@ const layoutCSS = `
 .tgeek-monitor-devices .tg-lan-header .tg-lan-extra span{white-space:nowrap}
 @container tgdevices (max-width:959px){.tgeek-monitor-devices .tg-lan-header .tg-lan-totals{display:none!important}}
 @container tgdevices (max-width:600px){.tgeek-monitor-devices .tgeek-panel .tgeek-lan-list>.tg-lan-header{padding:5px 2px}.tgeek-monitor-devices .tg-lan-header .tg-lan-extra{display:none!important}}
+.tgeek-monitor-devices .tgeek-panel .tgeek-lan-row [data-lan-source]{display:none!important}
+.tgeek-monitor-devices .tgeek-panel .tgeek-lan-detail .tg-lan-detail-source{display:inline-block}
 `;
 function ensureListHeader(list){
  if(list.firstElementChild?.classList.contains('tg-lan-header'))return;
@@ -34,7 +36,7 @@ function ensureListHeader(list){
    E('span',{},'设备名称 / IP'),E('span',{style:'text-align:center'},'状态'),
    E('span',{},'实时下载'),E('span',{},'实时上传'),
    E('span',{class:'tg-lan-extra'},[
-    E('span',{},'速率来源'),E('span',{class:'tg-lan-totals'},'累计收发'),E('span',{},'MAC 地址')
+    E('span',{class:'tg-lan-totals'},'累计收发'),E('span',{},'MAC 地址')
    ])
   ])
  ]);
