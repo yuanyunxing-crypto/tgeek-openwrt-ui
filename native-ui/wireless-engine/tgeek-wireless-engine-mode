@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+MARKER=/etc/tgeek-panel/wireless-engine-enabled
+SERVICE=/etc/init.d/tgeek-wireless-engine
+CONFIG=/etc/tgeek-panel/access-points.json
+case "\${1:-status}" in
+ enable)
+  [ -s "$CONFIG" ] || { echo "未找到 AP/AC 无线接入配置"; exit 1; }
+  /usr/bin/lua -e 'local t,e=dofile("/usr/share/tgeek-wireless-engine/config.lua").read("/etc/tgeek-panel/access-points.json"); if not t or #t==0 then io.stderr:write(tostring(e or "没有启用的 AP 来源"),"\n"); os.exit(1) end' || exit 1
+  umask 077
+  : > "$MARKER"
+  chmod 600 "$MARKER"
+  if "$SERVICE" enable && "$SERVICE" start; then
+   echo "V1.3.0 无线引擎已启用；旧 AP 采集任务已切换为桥接模式"
+  else
+   "$SERVICE" stop >/dev/null 2>&1 || :
+   "$SERVICE" disable >/dev/null 2>&1 || :
+   rm -f "$MARKER"
+   echo "新引擎启动失败，已恢复旧版 AP 采集路径" >&2
+   exit 1
+  fi
+  ;;
+ disable)
+  "$SERVICE" stop >/dev/null 2>&1 || :
+  "$SERVICE" disable >/dev/null 2>&1 || :
+  rm -f "$MARKER"
+  echo "V1.3.0 无线引擎已停用；下一轮拓扑采集恢复旧版 AP 采集"
+  ;;
+ status)
+  if [ -f "$MARKER" ]; then echo "mode=v1.3.0"; else echo "mode=legacy"; fi
+  ;;
+ *)
+  echo "用法: tgeek-wireless-engine-mode enable|disable|status" >&2
+  exit 2
+  ;;
+esac

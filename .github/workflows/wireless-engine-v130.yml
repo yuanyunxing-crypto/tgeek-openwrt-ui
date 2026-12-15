@@ -14,3 +14,19 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y lua5.1
       - run: find native-ui/wireless-engine -name '*.lua' -exec luac5.1 -p {} \;
       - run: lua5.1 native-ui/tests/wireless-engine-v130.lua native-ui/wireless-engine
+
+  panel-integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y lua5.1
+      - name: Fetch verified Panel r50 source
+        run: curl -fL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel-r50.tar.gz"
+      - name: Prepare independent engine integration
+        run: |
+          python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel-r50.tar.gz" "$RUNNER_TEMP/panel-root"
+          python3 native-ui/tests/wireless-engine-integration.py "$RUNNER_TEMP/panel-root"
+          sh -n "$RUNNER_TEMP/panel-root/usr/libexec/tgeek-topology-collect"
+          lua5.1 -e "assert(loadfile('$RUNNER_TEMP/panel-root/usr/libexec/tgeek-topology-normalize.lua'))"
+          lua5.1 -e "assert(loadfile('$RUNNER_TEMP/panel-root/usr/share/tgeek-panel/topology-wireless-engine-bridge.lua'))"
+          lua5.1 -e "assert(loadfile('$RUNNER_TEMP/panel-root/usr/share/tgeek-wireless-engine/daemon.lua'))"
