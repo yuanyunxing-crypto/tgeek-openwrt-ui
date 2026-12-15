@@ -1,0 +1,115 @@
+name: Publish TGEEK UI versioned GitHub Releases
+
+on:
+  push:
+    branches:
+      - release/v1.2.28
+      - release/v1.3.0
+    paths:
+      - .github/workflows/publish-version-release.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tgeek-release-\${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: \${{ github.token }}
+      VERSION: \${{ github.ref_name == 'release/v1.2.28' && '1.2.28' || '1.3.0' }}
+    steps:
+      - name: Checkout exact version branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify versioned packages and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="release/v\${VERSION}"
+          test -s "$ROOT/ipk/SHA256SUMS"
+          test -s "$ROOT/apk/SHA256SUMS"
+          test -s "$ROOT/ipk/"*.ipk
+          test -s "$ROOT/apk/"*.apk
+          (cd "$ROOT/ipk" && sha256sum -c SHA256SUMS)
+          (cd "$ROOT/apk" && sha256sum -c SHA256SUMS)
+          test -s "$ROOT/apk/tgeek-ui-preview.pem"
+          if [ "$VERSION" = "1.2.28" ]; then
+            test -s TGEEK-UI-1.2.28-Install.md
+            test -s TGEEK-UI-1.2.28-Rollback.sh
+          else
+            test -s TGEEK-UI-1.3.0-DEV-Install.md
+            test -s TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh
+            grep -q '开发预览' TGEEK-UI-1.3.0-DEV-Install.md
+          fi
+
+      - name: Prepare release notes and assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="release/v\${VERSION}"
+          mkdir -p "$RUNNER_TEMP/tgeek-release-assets"
+          cp "$ROOT"/ipk/*.ipk "$RUNNER_TEMP/tgeek-release-assets/"
+          cp "$ROOT"/apk/*.apk "$RUNNER_TEMP/tgeek-release-assets/"
+          cp "$ROOT"/apk/tgeek-ui-preview.pem "$RUNNER_TEMP/tgeek-release-assets/"
+          cp "$ROOT"/ipk/SHA256SUMS "$RUNNER_TEMP/tgeek-release-assets/SHA256SUMS-IPK"
+          cp "$ROOT"/apk/SHA256SUMS "$RUNNER_TEMP/tgeek-release-assets/SHA256SUMS-APK"
+          if [ "$VERSION" = "1.2.28" ]; then
+            cp TGEEK-UI-1.2.28-Install.md "$RUNNER_TEMP/tgeek-release-assets/"
+            cp TGEEK-UI-1.2.28-Rollback.sh "$RUNNER_TEMP/tgeek-release-assets/"
+            cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          ## TGEEK UI V1.2.28 — 稳定基线版
+
+          - 以 V1.2.28 作为 V1.3.0 独立无线引擎的稳定开发基线和完整回退目标。
+          - 包含 OpenWrt 24.10 IPK 与 OpenWrt 25.12 APK。
+          - 附带 SHA256 校验文件、APK 验证公钥、安装文档及回滚脚本。
+          - 无线关联历史只在有效采集时更新；失败不会刷新历史证据时间。
+
+          请先阅读安装文档并核对 SHA256，再进行升级。
+          NOTES
+          else
+            cp TGEEK-UI-1.3.0-DEV-Install.md "$RUNNER_TEMP/tgeek-release-assets/"
+            cp TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh "$RUNNER_TEMP/tgeek-release-assets/"
+            cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          ## TGEEK UI V1.3.0 — 开发预览版
+
+          **预览版本，尚未完成全品牌 AP 实机兼容认证，不作为生产环境稳定版。**
+
+          - 独立无线引擎及品牌 Provider 架构。
+          - 独立 AP 采集、传输层、标准化数据和拓扑桥接。
+          - 新引擎默认关闭，安装后继续使用旧版无线采集。
+          - 提供切换工具及回退至 V1.2.28 的脚本。
+          - 包含 OpenWrt 24.10 IPK 与 OpenWrt 25.12 APK，以及 SHA256 和 APK 验证公钥。
+
+          AP 重启恢复、OpenWrt 重启重新发现、跨 AP 漫游、交换机物理端口定位及 PVE 拓扑隔离仍需按实际设备逐项回归验证。
+          NOTES
+          fi
+
+      - name: Create versioned GitHub Release and upload assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="v\${VERSION}"
+          TITLE="TGEEK UI V\${VERSION}"
+          if [ "$VERSION" = "1.3.0" ]; then
+            TITLE="TGEEK UI V1.3.0 (Preview)"
+            gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "$TITLE" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              --prerelease
+          else
+            gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "$TITLE" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP"/tgeek-release-assets/*
+          gh release view "$TAG" --json tagName,isPrerelease,url,assets \
+            --jq '{tagName,isPrerelease,url,assets: [.assets[].name]}'
