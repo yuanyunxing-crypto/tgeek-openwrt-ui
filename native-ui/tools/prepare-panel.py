@@ -563,7 +563,6 @@ function lanDevices(output, flowState, stale) {''')
   "usr/libexec/tgeek-topology-switches.lua",
   "usr/libexec/tgeek-topology-pve.lua",
   "usr/share/tgeek-panel/topology-access.lua",
-  "usr/share/tgeek-panel/topology-ap.lua",
   "usr/share/tgeek-panel/topology-pve.lua",
   "usr/share/tgeek-panel/topology-snmp.lua",
   "usr/share/tgeek-panel/topology-wireless.lua",
@@ -590,6 +589,21 @@ function lanDevices(output, flowState, stale) {''')
  init_dst=a.output/"etc/init.d/tgeek-wireless-engine"
  init_dst.parent.mkdir(parents=True,exist_ok=True)
  shutil.copy2(init_src,init_dst);init_dst.chmod(0o755)
+ ap_merge=a.output/"usr/share/tgeek-panel/topology-ap.lua"
+ ap_text=ap_merge.read_text()
+ old_controller="""if a.controller and n.kind=='router' then
+      n.info.linksys_controller={source='领势 JNAP 登录成功',at=s.at};n.evidence='领势控制器本轮 JNAP 登录成功';ids[id]=n
+     else"""
+ new_controller="""if a.controller and n.kind=='router' then
+      if a.controller_protocol and a.controller_protocol~='linksys' then
+       n.info.ap_controller={vendor=txt(a.controller_protocol),source=s.source,at=s.at};n.evidence='AP 控制器本轮管理接口认证成功'
+      else
+       n.info.linksys_controller={source='领势 JNAP 登录成功',at=s.at};n.evidence='领势控制器本轮 JNAP 登录成功'
+      end
+      ids[id]=n
+     else"""
+ if ap_text.count(old_controller)!=1:raise ValueError("V1.3.0 generic AP controller anchor missing")
+ ap_merge.write_text(ap_text.replace(old_controller,new_controller))
  collect=a.output/"usr/libexec/tgeek-topology-collect"
  collect_text=collect.read_text()
  old_wireless='''lua /usr/libexec/tgeek-topology-wireless.lua "$work" prepare 2>/dev/null || :
