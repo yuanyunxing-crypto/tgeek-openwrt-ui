@@ -8,7 +8,7 @@ TGEEK UI V1.3.0 基于正式版 V1.2.28，增加独立无线引擎、统一设�
 - **完整安装、升级、离线部署与回退说明**：[TGEEK-UI-1.3.0-Install.md](TGEEK-UI-1.3.0-Install.md)
 - OpenWrt 24.10.x：[IPK 安装包、SHA256 校验文件](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.0/release/v1.3.0/ipk)
 - OpenWrt 25.12.x：[APK 安装包、签名公钥、SHA256 校验文件](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.0/release/v1.3.0/apk)
-- [V1.3.0 → V1.2.28 回退脚本](TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh)
+- [V1.3.0 → V1.2.28 回退脚本](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.0/TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh)
 - [V1.2.28 正式版回退基线](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.28)
 - [PVE 配对说明](TGEEK-UI-PVE-Install.md)
 - [应用下载及原版安装教程](native-ui/APP-INSTALL-1.0.7.md)
