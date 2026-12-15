@@ -178,10 +178,18 @@ end})
 assert(capengine:collect('cap',1000));assert(capengine:collect('cap',1030))
 assert((function()local n=0;for _ in pairs(capengine.slots.cap.current)do n=n+1 end;return n end)()<=192)
 assert((function()local n=0;for _ in pairs(capengine.slots.cap.history)do n=n+1 end;return n end)()<=192)
-local many={},{}
+local many={}
 for i=1,140 do
  local m=string.format('02:01:00:00:%02x:%02x',math.floor(i/256),i%256)
  many[m]={medium='wireless',association='current',online='online',ap='ap',last_seen=1000+i}
 end
 local limited=Projection.build(many,1200,{}, {})
 assert(#limited.clients==96)
+
+local many_history={}
+for i=1,140 do
+ local m=string.format('02:02:00:00:%02x:%02x',math.floor(i/256),i%256)
+ many_history[m]={medium='wireless',association='historical',online='unknown',last_ap='ap',last_seen=1000+i}
+end
+local limited_history=Projection.build(many_history,1200,{}, {})
+assert(#limited_history.history==96)
