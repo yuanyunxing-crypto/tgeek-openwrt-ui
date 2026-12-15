@@ -1,6 +1,6 @@
 # TGEEK V1.3.0 independent wireless engine
 
-Development branch based on the stable UI V1.2.27 baseline. The wireless engine is a separate Lua subsystem; it does not patch the Panel r50 wireless decision code in place.
+Development branch based on the published TGEEK UI V1.2.28 baseline (`release/v1.2.28`). V1.2.28 is the full UI downgrade target for every V1.3.0 preview build. The wireless engine is a separate Lua subsystem; it does not patch the Panel r50 wireless decision code in place. The canonical development branch is `develop/v1.3.0-wireless-engine-v1.2.28`.
 
 ## Architecture
 - 'collector.lua': injected provider registry and per-target collection lifecycle.
