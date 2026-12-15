@@ -2,7 +2,14 @@
 
 适用于原版 OpenWrt 24.10.x（IPK）和 25.12.x（APK）。本版修复物理机与 PVE/KVM 候选识别；实体机继续使用本机硬件及硬盘采集。两种软件包以本版 CI 构建结果为准，硬盘温度仍取决于设备、驱动及硬盘盒 SMART 透传能力。原生安装目录不变，下载均在 /tmp 下完成。
 
-## V1.2.27 环境识别与本机硬件采集\n\n- OpenWrt 裸机：依据本机 DMI 与虚拟化标志识别为物理机；CPU 具备 `vmx` / `svm` 能力不会被误判为虚拟机。\n- PVE + OpenWrt：即使 CPU 类型设为 `host`，仍依据 QEMU/KVM DMI 或 hypervisor CPUID 标志进入候选识别；PVE 配对仍需认证 Exporter 并唯一匹配来宾身份。\n- 物理机不显示 PVE 宿主配对入口，硬件页继续读取 OpenWrt 本机 CPU、内存、磁盘型号与容量；NVMe 温度及 SATA/mSATA SMART 温度按硬件支持情况显示。USB 硬盘盒若不透传 SMART，仍可显示块设备信息但不保证温度。\n- 不对 Ubuntu/PVE 宿主机发起扫描，不更改其他服务器、虚拟机或网络配置。\n\n## 0. 已安装独立 Panel 的设备迁移
+## V1.2.27 环境识别与本机硬件采集
+
+- OpenWrt 裸机：依据本机 DMI 与虚拟化标志识别为物理机；CPU 具备 `vmx` / `svm` 能力不会被误判为虚拟机。
+- PVE + OpenWrt：即使 CPU 类型设为 `host`，仍依据 QEMU/KVM DMI 或 hypervisor CPUID 标志进入候选识别；PVE 配对仍需认证 Exporter 并唯一匹配来宾身份。
+- 物理机不显示 PVE 宿主配对入口，硬件页继续读取 OpenWrt 本机 CPU、内存、磁盘型号与容量；NVMe 温度及 SATA/mSATA SMART 温度按硬件支持情况显示。USB 硬盘盒若不透传 SMART，仍可显示块设备信息但不保证温度。
+- 不对 Ubuntu/PVE 宿主机发起扫描，不更改其他服务器、虚拟机或网络配置。
+
+## 0. 已安装独立 Panel 的设备迁移
 
 新版内嵌 r50，与独立 Panel 文件冲突。先通过 LAN SSH 备份监控配置（含私密凭据，请勿分享）：
 
