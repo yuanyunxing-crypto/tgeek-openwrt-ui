@@ -2,7 +2,7 @@ local M={}
 local function fresh(at,now,ttl)return type(at)=='number' and at<=now and now-at<=ttl end
 local function newer(a,b)return not b or a.at>b.at end
 function M.resolve(slots,activity,now)
- local devices={}
+ local devices={};local access_points={}
  local function get(mac)local d=devices[mac];if not d then d={mac=mac,candidates={},history=nil,disconnect=nil,activity=false};devices[mac]=d end;return d end
  local function add_history(d,r)if newer(r,d.history)then d.history=r end end
  for _,s in pairs(slots)do
@@ -15,6 +15,12 @@ function M.resolve(slots,activity,now)
    if fresh(r.at,now,p.grace) and (not dis or dis.at<r.at)then d.candidates[#d.candidates+1]={row=r,age=now-r.at,fresh=fresh(r.at,now,p.fresh),target=s.target.id}end
   end
   for mac,dis in pairs(s.disconnects or {})do local d=get(mac);if not d.disconnect or dis.at>d.disconnect.at then d.disconnect=dis end end
+ end
+ for _,s in pairs(slots)do
+  for id,a in pairs(s.aps or {})do
+   local old=access_points[id]
+   if not old or a.at>=old.at then access_points[id]=a end
+  end
  end
  for mac,a in pairs(activity or {})do
   local d=get(mac)
@@ -55,6 +61,6 @@ function M.resolve(slots,activity,now)
   end
   d.candidates=nil;d.history=nil;d.disconnect=nil;d.activity=nil
  end
- return devices
+ return devices,access_points
 end
 return M

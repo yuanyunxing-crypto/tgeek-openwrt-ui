@@ -55,8 +55,8 @@ while true do
  if sig~=last_signature or (#export.rows>0 and now-last_persist>=21600)then
   if atomic_json(history_path,export)then last_signature=sig;last_persist=now end
  end
- local devices=engine:resolve({},now)
- local snapshot=Projection.build(devices,now,engine:diagnostics())
+ local devices,aps=engine:resolve({},now)
+ local snapshot=Projection.build(devices,now,engine:diagnostics(),aps)
  atomic_json('/var/run/tgeek-wireless/engine.json',snapshot)
  os.execute('sleep 2')
 end

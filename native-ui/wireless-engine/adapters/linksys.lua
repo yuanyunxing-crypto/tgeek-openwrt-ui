@@ -1,12 +1,28 @@
 return function(root)
  local C=dofile(root..'/adapters/common.lua');local M={}
  function M.parse(devices,backhaul,at,address)
-  devices=C.obj(devices);backhaul=C.obj(backhaul);local out=C.base(at,'Linksys JNAP GetDevices3')
+  devices=C.obj(devices);backhaul=C.obj(backhaul);local out=C.base(at,'Linksys JNAP GetDevices3');out.aps={}
   local list=C.obj(devices.output).devices
   if devices.result~='OK'or type(list)~='table'then return out end
   out.valid=true;out.partial=devices.truncated==true
-  local node_ids={}
-  for _,d in ipairs(list)do if type(d)=='table'and type(d.nodeType)=='string'and type(d.deviceID)=='string'and #d.deviceID<=80 then node_ids[d.deviceID]=true end end
+  local node_ids={};local node_map={}
+  for _,d in ipairs(list)do if type(d)=='table'and type(d.nodeType)=='string'and type(d.deviceID)=='string'and #d.deviceID<=80 then
+   node_ids[d.deviceID]=true;local macs,addresses={},{}
+   for _,c in ipairs(C.obj(d.connections))do local m=C.mac(c.macAddress);if m then macs[#macs+1]=m end;if C.ip(c.ipAddress)then addresses[#addresses+1]=c.ipAddress end end
+   for _,i in ipairs(C.obj(d.knownInterfaces))do local m=C.mac(i.macAddress);if m then macs[#macs+1]=m end end
+   local unique,seen={},{};for _,m in ipairs(macs)do if not seen[m]then unique[#unique+1]=m;seen[m]=true end end
+   local ap={id=d.deviceID,mac=unique[1],macs=unique,addresses=addresses,name=C.text(d.friendlyName),online=#C.obj(d.connections)>0,controller=false,source=out.source}
+   for _,ip in ipairs(addresses)do if ip==address then ap.controller=true;ap.online=true end end
+   node_map[d.deviceID]=ap;out.aps[#out.aps+1]=ap
+  end end
+  for _,b in ipairs(C.obj(C.obj(backhaul.output).backhaulDevices))do
+   local id=b.deviceUUID or b.deviceID;local ap=node_map[id];if ap then
+    local parent,count=nil,0
+    for _,candidate in ipairs(out.aps)do for _,ip in ipairs(candidate.addresses)do if ip==b.parentIPAddress then parent=candidate.id;count=count+1 end end end
+    if count==1 and parent~=id then ap.parent=parent end
+    ap.backhaul_wireless=C.medium(b.connectionType)=='wireless'
+   end
+  end
   for _,d in ipairs(list)do if type(d)=='table'and not d.nodeType then
    local types,conflicts={},{}
    for _,i in ipairs(C.obj(d.knownInterfaces))do local m=C.mac(i.macAddress or i.mac);local medium=C.medium(i.interfaceType or i.medium)

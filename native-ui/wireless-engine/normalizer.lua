@@ -20,7 +20,7 @@ function M.snapshot(target,raw,now)
  if type(raw)~='table' or raw.valid~=true or type(raw.clients)~='table' or type(raw.at)~='number' or raw.at>now or raw.at<0 then
   return {target=target.id,status='unavailable',rows={},disconnects={}}
  end
- local rows,partial,seen={},raw.partial==true or raw.truncated==true,{}
+ local rows,aps,partial,seen={}, {},raw.partial==true or raw.truncated==true,{}
  for _,c in ipairs(raw.clients) do
   if #rows>=192 then partial=true;break end
   if type(c)=='table' then
@@ -34,6 +34,20 @@ function M.snapshot(target,raw,now)
    else partial=true end
   else partial=true end
  end
+ local ap_seen={}
+ for _,a in ipairs(type(raw.aps)=='table' and raw.aps or {})do
+  if #aps>=16 then partial=true;break end
+  if type(a)=='table' then
+   local id=text(a.id or a.mac,96);local m=M.mac(a.mac);local aliases={}
+   for _,v in ipairs(type(a.macs)=='table' and a.macs or {})do local x=M.mac(v);if x then aliases[#aliases+1]=x end end
+   if m and not ap_seen[m]then aliases[#aliases+1]=m end
+   local addresses={};for _,v in ipairs(type(a.addresses)=='table' and a.addresses or {})do local x=ip(v);if x and #addresses<8 then addresses[#addresses+1]=x end end
+   if id and not ap_seen[id]then
+    aps[#aps+1]={id=id,mac=m,macs=aliases,addresses=addresses,name=text(a.name,96),parent=text(a.parent,96),online=a.online==true,controller=a.controller==true,backhaul_wireless=a.backhaul_wireless==true,source=text(a.source or raw.source,96),at=raw.at,target=target.id}
+    ap_seen[id]=true;if m then ap_seen[m]=true end
+   end
+  end
+ end
  local disconnects={}
  for _,d in ipairs(type(raw.disconnects)=='table' and raw.disconnects or {}) do
   local m=type(d)=='table' and M.mac(d.mac);local at=type(d)=='table' and (d.at or raw.at)
@@ -42,6 +56,6 @@ function M.snapshot(target,raw,now)
   else partial=true end
  end
  local complete=raw.authoritative==true and not partial
- return {target=target.id,status=complete and 'complete' or 'partial',authoritative=complete,at=raw.at,rows=rows,disconnects=disconnects,source=text(raw.source,96)}
+ return {target=target.id,status=complete and 'complete' or 'partial',authoritative=complete,aps=aps,aps_authoritative=raw.aps_authoritative==true,at=raw.at,rows=rows,disconnects=disconnects,source=text(raw.source,96)}
 end
 return M

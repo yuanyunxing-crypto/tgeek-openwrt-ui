@@ -97,3 +97,15 @@ local recover=E.new(root,{{id='one',vendor='one',interval=30}},{one=function(t,n
 end})
 assert(recover:collect('one',100));assert(recover:resolve({},100)[mac].online=='offline')
 assert(recover:collect('one',130));assert(recover:resolve({},130)[mac].online=='online' and recover:resolve({},130)[mac].ap=='ap-new')
+
+local linknodes=L.parse({result='OK',output={devices={
+ {nodeType='mesh',deviceID='mesh-ap-1',friendlyName='Mesh AP',connections={{macAddress='02:00:00:00:00:10',ipAddress='192.168.2.10'}}},
+ {friendlyName='phone',connections={{macAddress=mac,connectionType='Wireless',parentDeviceID='mesh-ap-1'}}
+}}}},{result='OK'},500,'192.168.2.3')
+assert(linknodes.valid and #linknodes.aps==1 and linknodes.aps[1].mac=='02:00:00:00:00:10')
+assert(linknodes.clients[1].parent=='mesh-ap-1')
+local withap=E.new(root,{{id='l',vendor='linksys',interval=30}},{linksys=function(t,now)return linknodes end})
+withap:collect('l',500);local devs,apnodes=withap:resolve({},500)
+assert(apnodes['mesh-ap-1'] and apnodes['mesh-ap-1'].mac=='02:00:00:00:00:10')
+local projected_ap=Projection.build(devs,500,{},apnodes)
+assert(#projected_ap.aps==1 and projected_ap.aps[1].id=='mesh-ap-1')
