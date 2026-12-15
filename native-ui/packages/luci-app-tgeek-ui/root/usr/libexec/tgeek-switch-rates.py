@@ -91,7 +91,17 @@ def fdb_members(tables,mapping):
         if set(ports)!=set(states):raise Unavailable()
         for suffix,val in ports.items():
             nums=suffix.split(".")
-            if len(nums)!=(7 if root==QFDB else 6) or not all(x.isdecimal() for x in nums):raise Unavailable()
+            if not all(x.isdecimal() for x in nums):raise Unavailable()
+            # Accept a nonstandard flat Q-FDB index only when corroborated
+            # by the complete classic BRIDGE table; never infer a VLAN.
+            if root==QFDB and len(nums)==6:
+                classic=next((data for base,data in tables if base==FDB),{})
+                if (FDB+".2."+suffix not in classic or FDB+".3."+suffix not in classic
+                    or number(classic[FDB+".2."+suffix])!=number(val)
+                    or number(classic[FDB+".3."+suffix])!=number(states[suffix])):
+                    raise Unavailable("nonstandard Q-FDB index conflicts with BRIDGE FDB")
+            elif len(nums)!=(7 if root==QFDB else 6):
+                raise Unavailable("unsupported FDB index")
             octets=list(map(int,nums[-6:]))
             if any(x>255 for x in octets):raise Unavailable()
             if octets[0]&1 or not any(octets):continue
@@ -132,8 +142,15 @@ def candidates(addr,wanted,ift,xt,bridge,fdb,qfdb,clock,at,blocked_macs,blocked_
         if not mac or mac in blocked_macs or key in blocked_ports:continue
         try:
             if number(ift.get(IF+".3."+idx))!=6 or number(ift.get(IF+".8."+idx))!=1:continue
-            speed=number(xt.get(X+".15."+idx))
-            if not 0<speed<=400000:continue
+            # ifHighSpeed may be zero. Use non-saturated ifSpeed if available.
+            try:speed=number(xt.get(X+".15."+idx))
+            except Unavailable:speed=0
+            if not speed:
+                try:
+                    bps=number(ift.get(IF+".5."+idx))
+                    speed=bps/1000000 if 0<bps<4294967295 else 0
+                except Unavailable:speed=0
+            if not 0<=speed<=400000:continue
             rx=number(xt.get(X+".6."+idx),"Counter64")
             tx=number(xt.get(X+".10."+idx),"Counter64")
             disc=number(xt.get(X+".19."+idx));change=number(ift.get(IF+".9."+idx))
@@ -188,7 +205,7 @@ def walk_once(tool,addr,ver,env,root):
     args+=["udp:"+addr+":161",root]
     try:
         with tempfile.TemporaryFile(dir=DIR) as f:
-            result=subprocess.run(args,env=env,stdout=f,stderr=subprocess.DEVNULL,timeout=1.8 if tool.endswith('snmpbulkwalk') else 3.0)
+            result=subprocess.run(args,env=env,stdout=f,stderr=subprocess.DEVNULL,timeout=2.5 if tool.endswith('snmpbulkwalk') else 5.0)
             if result.returncode:raise Unavailable('SNMP exit '+str(result.returncode))
             f.seek(0);data=f.read(CAP+1)
         if len(data)>CAP:raise Unavailable()
@@ -212,22 +229,36 @@ def collect(target,tool,blocked_macs,blocked_ports,known_macs=None,diagnostics=N
             env=dict(os.environ,LC_ALL="C",SNMPCONFPATH=d,SNMP_PERSISTENT_DIR=d,MIBS="")
             stage='uptime'
             before=number(walk(tool,addr,ver,env,UP).get(UP+".0"))
-            stage='interfaces'
-            ift=walk(tool,addr,ver,env,IF)
-            stage='ifx'
-            xt=walk(tool,addr,ver,env,X);at=uptime()
+            started=time.monotonic()
+            def read_column(base,colnum):
+                nonlocal stage
+                stage=('if' if base==IF else 'ifx')+'-column-'+str(colnum)
+                if time.monotonic()-started>28:raise Unavailable('column collection deadline')
+                return walk(tool,addr,ver,env,base+'.'+str(colnum))
+            ift={};xt={}
+            for n in (2,3,8,9):
+                ift.update(read_column(IF,n))
+            for n in (1,15,19):
+                xt.update(read_column(X,n))
+            if any(number(v)==0 for v in col(xt,X,15).values()) or not col(xt,X,15):
+                try:ift.update(read_column(IF,5))
+                except Unavailable:pass
             stage='bridge-map'
             bridge=walk(tool,addr,ver,env,MAP)
             stage='fdb'
             fdb=walk(tool,addr,ver,env,FDB)
             stage='qfdb'
             qfdb=walk(tool,addr,ver,env,QFDB)
+            # Adjacent counter columns, timestamp their midpoint.
+            a=uptime()
+            xt.update(read_column(X,6));xt.update(read_column(X,10))
+            at=(a+uptime())/2
             stage='uptime-end'
             after=number(walk(tool,addr,ver,env,UP).get(UP+".0"))
             stage='validation'
-            if after<before or after-before>2200:raise Unavailable('unstable sample window')
+            if after<before or after-before>3500:raise Unavailable('unstable sample window')
             rows=candidates(addr,wanted,ift,xt,bridge,fdb,qfdb,after,at,blocked_macs,blocked_ports,known_macs)
-            if diagnostics is not None:diagnostics[addr]={'stage':'complete','eligible_ports':len(rows),'manual_ports':len(wanted),'known_lan_macs':len(known_macs or set()),'bridge_mappings':len(bridge),'fdb_entries':len(col(fdb,FDB,2)),'qfdb_entries':len(col(qfdb,QFDB,2)),'if_counter64_rx':len(col(xt,X,6)),'if_counter64_tx':len(col(xt,X,10)),'reason':'ok' if rows else 'no eligible exclusive mapped port with Counter64'}
+            if diagnostics is not None:diagnostics[addr]={'stage':'complete','eligible_ports':len(rows),'manual_ports':len(wanted),'known_lan_macs':len(known_macs or set()),'bridge_mappings':len(bridge),'fdb_entries':len(col(fdb,FDB,2)),'qfdb_entries':len(col(qfdb,QFDB,2)),'if_counter64_rx':len(col(xt,X,6)),'if_counter64_tx':len(col(xt,X,10)),'unknown_link_speed_ports':sum(r['speed']==0 for r in rows.values()),'reason':'ok' if rows else 'no eligible exclusive mapped port with Counter64'}
             return rows
     except (Unavailable,OSError,ValueError,TypeError) as e:
         if diagnostics is not None:diagnostics[addr]={'stage':stage,'reason':str(e) if isinstance(e,Unavailable) and str(e) else 'missing, malformed or incomplete MIB data'}
@@ -243,7 +274,9 @@ def rate(old,new):
         if any(old[k]!=new[k] for k in ("mac","disc","change","speed","scope")):return None
         dr=new["rx"]-old["rx"];ds=new["tx"]-old["tx"]
         if min(dr,ds)<0:return None
-        if max(dr,ds)/dt>new["speed"]*125000*1.25:return None
+        # Unknown speed is not negotiated speed; retain a global anomaly ceiling.
+        ceiling=new["speed"] or 400000
+        if max(dr,ds)/dt>ceiling*125000*1.25:return None
         # Switch egress goes to client (download); ingress comes from client (upload).
         return ds/dt,dr/dt,dt
     except (KeyError,TypeError,ValueError):return None

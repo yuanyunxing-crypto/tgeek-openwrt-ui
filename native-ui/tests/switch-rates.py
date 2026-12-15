@@ -47,3 +47,19 @@ assert not candidate()
 print("Switch opt-in, exact Counter64, FDB uniqueness, mapping, direction and reset tests passed")
 
 assert m["walk_once"] and m["walk"]
+
+# Reported firmware: zero ifHighSpeed, with or without valid ifSpeed.
+xt[X+".6.101"]="Counter64: 90071992547409999"
+xt[X+".15.101"]="Gauge32: 0"
+ift[IF+".5.101"]="Gauge32: 1000000000"
+assert candidate()[key]["speed"]==1000
+ift[IF+".5.101"]="Gauge32: 0"
+unknown=candidate()[key]
+assert unknown["speed"]==0
+assert m["rate"](unknown,dict(unknown,rx=unknown["rx"]+1000,tx=unknown["tx"]+2000,clock=11000,at=30))==(200,100,10)
+flat={QFDB+".2."+suffix:"INTEGER: 4",QFDB+".3."+suffix:"INTEGER: 3"}
+assert candidate(q=flat)[key]["mac"]==mac
+try:candidate(q={**flat,QFDB+".2."+suffix:"INTEGER: 5"})
+except m["Unavailable"]:pass
+else:raise AssertionError("conflicting flat Q-FDB accepted")
+print("Zero ifHighSpeed and corroborated nonstandard Q-FDB fixtures passed")
