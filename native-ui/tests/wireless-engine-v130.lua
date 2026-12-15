@@ -111,17 +111,17 @@ local projected_ap=Projection.build(devs,500,{},apnodes)
 assert(#projected_ap.aps==1 and projected_ap.aps[1].id=='mesh-ap-1')
 
 local Bridge=dofile(root..'/topology-bridge.lua')
-local bridged=Bridge.snapshot(projected_ap)
+local bridged=Bridge.snapshot(projected_ap,500)
 assert(bridged and bridged.valid and #bridged.nodes==1 and #bridged.clients==1)
 assert(bridged.clients[1].parent=='mesh-ap-1' and bridged.clients[1].wireless==true)
 local stale_projection={version=1,sampled_at=600,aps={},diagnostics={},clients={{mac=mac,wireless=true,online='stale',association='stale',parent='ap-a'}}}
-local stale_bridge=Bridge.snapshot(stale_projection)
-assert(stale_bridge and #stale_bridge.clients==0)
+local stale_bridge=Bridge.snapshot(stale_projection,600)
+assert(stale_bridge==nil)
 
 local apengine=E.new(root,{{id='ap',vendor='ap',interval=10,fresh=30,grace=90}},{ap=function(t,now)return {valid=true,at=now,clients={},aps={{id='ap-x',mac='02:00:00:00:00:20',online=true}}}end})
 assert(apengine:collect('ap',100))
 local _,apfresh=apengine:resolve({},100);assert(apfresh['ap-x'].status=='fresh'and apfresh['ap-x'].online==true)
 local _,apstale=apengine:resolve({},140);assert(apstale['ap-x'].status=='stale'and apstale['ap-x'].online==false)
-local stale_ui=Projection.build({},140,{},apstale);local stale_node=Bridge.snapshot(stale_ui).nodes[1]
+local stale_ui=Projection.build({},140,apengine:diagnostics(),apstale);local stale_node=Bridge.snapshot(stale_ui,140).nodes[1]
 assert(stale_node.discovered==true and stale_node.online==false and stale_node.controller==false)
 local _,aphistory=apengine:resolve({},250);assert(aphistory['ap-x'].status=='historical')

@@ -19,6 +19,7 @@ function M.snapshot(projection,now)
  -- Stale and historical associations intentionally stay out of clients:
  -- the legacy topology merge treats every client row as current evidence.
  out.truncated=false
+ if not out.valid then return nil end
  return out
 end
 return M
