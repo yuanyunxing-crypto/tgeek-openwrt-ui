@@ -19,7 +19,7 @@
 
 ## 0. 已安装独立 Panel 的设备迁移
 
-新版内嵌 r51，与独立 Panel 文件冲突。先通过 LAN SSH 备份监控配置（含私密凭据，请勿分享）：
+新版内嵌 TGEEK Panel r51，与独立 Panel 文件冲突。先通过 LAN SSH 备份监控配置（含私密凭据，请勿分享）：
 
 ```sh
 umask 077
@@ -32,7 +32,7 @@ fi
 echo "$BACKUP"
 ```
 
-确认备份存在后，25 使用 `apk del luci-app-tgeek-panel`，24 使用 `opkg remove luci-app-tgeek-panel`。不使用强制覆盖。安装新版成功后，将备份的三个 JSON 配置恢复至 `/etc/tgeek-panel/`，保留原权限；如备份中有 tgeek-panel.uci，将其恢复至 /etc/config/tgeek-panel 并 chmod 600；保留原 PVE 配对。不要恢复旧程序文件。若迁移失败，可以用原 r51 包回退。先确保有旧安装包再卸载。已安装旧版 TGEEK UI 不需要先卸载；升级后强制刷新浏览器。
+确认备份存在后，25 使用 `apk del luci-app-tgeek-panel`，24 使用 `opkg remove luci-app-tgeek-panel`。不使用强制覆盖。安装新版成功后，将备份的三个 JSON 配置恢复至 `/etc/tgeek-panel/`，保留原权限；如备份中有 tgeek-panel.uci，将其恢复至 /etc/config/tgeek-panel 并 chmod 600；保留原 PVE 配对。不要恢复旧程序文件。若迁移失败，使用 V1.2.27 UI 原包回退；安装前先确保 V1.2.27 回滚脚本及包可下载。已安装旧版 TGEEK UI 不需要先卸载；升级后强制刷新浏览器。
 
 ## 1. 在线下载安装（24 / 25 自动识别）
 
@@ -80,7 +80,7 @@ echo "$BACKUP"
   for f in /etc/config/tgeek-panel /etc/config/tgeek-pve /etc/config/luci; do
     [ ! -f "$f" ] || cp -p "$f" "$BACKUP/etc/config/"
   done
-  printf '%s\\n' "$BACKUP" > /root/tgeek-ui-1.2.28-backup-path
+  printf '%s\n' "$BACKUP" > /root/tgeek-ui-1.2.28-backup-path
   chmod 600 /root/tgeek-ui-1.2.28-backup-path
   echo "配置备份：$BACKUP"
   # 固定发布分支，避免 Actions Artifacts 到期。
