@@ -455,6 +455,78 @@ def main():
  if ap_view.count(ap_anchor)!=1:raise ValueError("AP memory view anchor")
  ap_view=ap_view.replace(ap_anchor,"  if(n.kind==='wifi'&&i.ap_uplink_remembered){const port=this.layout.map.get(i.last_ap_uplink_port);info.push(E('span',{},'AP 上次定位：'+(port?port.label:'交换机端口')+' · '+new Date(i.last_ap_uplink_at*1000).toLocaleString()+' · 本轮未确认上联'));}\n"+ap_anchor)
  topology.write_text(ap_view)
+ # V1.2.22: opt-in per-terminal switch port measurements, independent of the
+ # existing topology, interface, conntrack and wireless sampling schedules.
+ rate_reader=a.output/"usr/libexec/tgeek-panel-rates"
+ rr=rate_reader.read_text()
+ def exact(source,old,new):
+  if source.count(old)!=1:raise ValueError("switch rate integration anchor: "+old[:100])
+  return source.replace(old,new)
+ rr=exact(rr,'mv -f "$dir/reader-at.tmp" "$dir/reader-at"','''mv -f "$dir/reader-at.tmp" "$dir/reader-at"
+# Only the terminal page activates the new optional SNMP sampler.
+switch_scope=0
+if [ "$#" -eq 1 ] && [ "$1" = devices ]; then
+    switch_scope=1
+    date +%s > "$dir/switch-reader-at.$$"
+    mv -f "$dir/switch-reader-at.$$" "$dir/switch-reader-at"
+fi
+switch_snapshot() {
+    [ "$switch_scope" -eq 1 ] || return 0
+    printf 'TGEEK_SWITCH_SAMPLE\\t1\\n'
+    if [ -s "$dir/switch.snapshot" ] && [ -r /etc/tgeek-panel/switches.json ] &&
+       ! [ /etc/tgeek-panel/switches.json -nt "$dir/switch.snapshot" ]; then
+        cat "$dir/switch.snapshot"
+    fi
+    return 0
+}''')
+ rr=exact(rr,'    printf \'TGEEK_RATE_NOW\\t%s\\n\' "${uptime_now:-0}"\n    exit 0','    switch_snapshot\n    printf \'TGEEK_RATE_NOW\\t%s\\n\' "${uptime_now:-0}"\n    exit 0')
+ rr=exact(rr,'printf \'TGEEK_RATE_CACHE\\t%s\\t%s\\n\' "$sampled" "$age"','switch_snapshot\nprintf \'TGEEK_RATE_CACHE\\t%s\\t%s\\n\' "$sampled" "$age"')
+ rate_reader.write_text(rr)
+ rate_update=a.output/"usr/libexec/tgeek-panel-rates-update"
+ ru=rate_update.read_text()
+ ru+="""
+-- A separate worker; never perform SNMP in this fast interface sampler.
+local switchReader=tonumber(read(dir..'/switch-reader-at'))
+local switchConfig=read('/etc/tgeek-panel/switches.json')
+if switchReader and now>=switchReader and now-switchReader<=6
+ and switchConfig and #switchConfig<=16384 and switchConfig:match('"terminal_ports"')
+ and due(dir..'/switch-trigger-at',10) then
+ os.execute('python3 /usr/libexec/tgeek-switch-rates.py </dev/null >/dev/null 2>&1 &')
+end
+"""
+ rate_update.write_text(ru)
+ acl=a.output/"usr/share/rpcd/acl.d/tgeek-panel.json"
+ av=json.loads(acl.read_text())
+ av["tgeek-panel"]["read"]["file"]["/usr/libexec/tgeek-panel-rates devices"]=["exec"]
+ acl.write_text(json.dumps(av,indent=2)+"\n")
+ q=panel.read_text()
+ q=exact(q,"        ['TGEEK_BRIDGE_'],","        ['TGEEK_BRIDGE_'],\n        ['TGEEK_SWITCH_SAMPLE\\t', 'TGEEK_SWITCH_RATE\\t'],")
+ q=exact(q,"function lanDevices(output, flowState, stale) {",'''function switchDeviceRates(output) {
+    const rates=new Map(), duplicates=new Set();
+    const now=Number((output.match(/^TGEEK_RATE_NOW\\t(\\d+(?:\\.\\d+)?)$/m)||[])[1]);
+    if(!Number.isFinite(now))return rates;
+    for(const line of output.split('\\n')){
+        const [tag,mac,down,up,at,interval,port]=line.split('\\t');
+        if(tag!=='TGEEK_SWITCH_RATE'||!(/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/).test(mac||'')||
+           !(/^\\d+\\.\\d+\\.\\d+\\.\\d+\\/\\d+$/).test(port||''))continue;
+        const rx=Number(down),tx=Number(up),age=now-Number(at),dt=Number(interval);
+        if([down,up,at,interval].some(v=>!v||!(/^\\d+(?:\\.\\d+)?$/).test(v))||
+           ![rx,tx,age,dt].every(Number.isFinite)||Math.min(rx,tx,age)<0||age>25||dt<3||dt>40)continue;
+        if(rates.has(mac)||duplicates.has(mac)){rates.delete(mac);duplicates.add(mac);continue;}
+        rates.set(mac,{rate:[rx,tx],source:'SNMP端口实测 · '+port.replace('/','/ifIndex ')+' · '+Math.round(dt)+' 秒平均'});
+    }
+    return rates;
+}
+function lanDevices(output, flowState, stale) {''')
+ q=exact(q,"    const ranked = [...devices.values()].map(device => {\n        const delta = rates.get(device.mac);","    const switchRates=stale?new Map():switchDeviceRates(output);\n    const ranked = [...devices.values()].map(device => {\n        const originalDelta = rates.get(device.mac);\n        const originalSource = sources.get(device.mac) || '';\n        const measured = !device.wireless&&!originalSource.startsWith('hostapd AP 终端计数')?switchRates.get(device.mac):null;\n        const delta = measured?measured.rate:originalDelta;")
+ q=exact(q,"        const recentTraffic = delta && delta[0] + delta[1] > 0;","        const recentTraffic = originalDelta && originalDelta[0] + originalDelta[1] > 0;")
+ q=exact(q,"        const source = sources.get(device.mac) || '';","        const source = measured?measured.source:originalSource;")
+ q=exact(q,"source.startsWith('conntrack估算')) ?","source.startsWith('conntrack估算') || source.startsWith('SNMP端口实测')) ?")
+ q=exact(q,"return { rows: ranked, ready, elapsed, online: ranked.filter(d => d.status === '在线').length };","return { rows: ranked, ready:ready||ranked.some(d=>d.speedSource.startsWith('SNMP端口实测')), elapsed, online: ranked.filter(d => d.status === '在线').length };")
+ q=exact(q,"        return fs.exec(readRates, []).then(response => {","        return fs.exec(readRates, this.switchRateScope==='devices'?['devices']:[]).then(response => {")
+ q=exact(q,"            const hasDeviceSnapshot = response.stdout.includes('TGEEK_DEVICE_SAMPLE\\t') ||","            const hasDeviceSnapshot = response.stdout.includes('TGEEK_SWITCH_SAMPLE\\t') || response.stdout.includes('TGEEK_DEVICE_SAMPLE\\t') ||")
+ q=exact(q,"        this.startRateHeartbeat(root);","        this.switchRateScope=scope;\n        this.startRateHeartbeat(root);")
+ panel.write_text(q)
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):

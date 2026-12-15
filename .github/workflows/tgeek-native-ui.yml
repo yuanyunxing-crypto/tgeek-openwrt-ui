@@ -71,6 +71,7 @@ jobs:
           python3 "$RUNNER_TEMP/pve-pair-baseline/native-ui/tests/pve-pair-rpc.py"
           git worktree remove "$RUNNER_TEMP/pve-pair-baseline"
           python3 native-ui/tests/mosdns-releases.py
+          python3 native-ui/tests/switch-rates.py
           node --check native-ui/packages/luci-app-tgeek-ui/htdocs/luci-static/resources/tgeek-ui/pve-settings.js
       - name: Static source checks
         run: |
@@ -86,6 +87,10 @@ jobs:
           python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel-r50.tar.gz" "$RUNNER_TEMP/panel-root"
           find "$RUNNER_TEMP/panel-root" -name '*.js' -exec node --check {} \;
           echo "TGEEK_PANEL_ROOT=$RUNNER_TEMP/panel-root" >> "$GITHUB_ENV"
+      - name: Test switch device rate projection and reader syntax
+        run: |
+          node native-ui/tests/switch-device-rate.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
+          sh -n "$TGEEK_PANEL_ROOT/usr/libexec/tgeek-panel-rates"
       - name: Test guest NIC mapping and independent rates
         run: node native-ui/tests/guest-nic.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
       - name: Test mobile flow refresh scroll
@@ -108,7 +113,7 @@ jobs:
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.21-OpenWrt-24-IPK
+          name: TGEEK-UI-1.2.22-OpenWrt-24-IPK
           path: native-ui/dist/24.10/
           if-no-files-found: error
       - name: Obtain official OpenWrt APK tool
@@ -137,6 +142,6 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.21-OpenWrt-25-APK
+          name: TGEEK-UI-1.2.22-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error

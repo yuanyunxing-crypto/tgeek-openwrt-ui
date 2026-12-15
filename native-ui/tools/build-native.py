@@ -4,7 +4,7 @@ import argparse, hashlib, io, os, shutil, subprocess, tarfile, tempfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION="1.2.21"
+VERSION="1.2.22"
 DEPS={
  "luci-theme-tgeek":("luci-base","luci-theme-bootstrap"),
  "luci-app-tgeek-ui":("luci-base","luci-app-package-manager","uclient-fetch","ca-bundle","jsonfilter","flock","coreutils-stat","rpcd-mod-file","ip-full","coreutils-timeout","smartmontools","lua","luci-lib-jsonc","curl","python3"),
@@ -59,6 +59,10 @@ def verify_mosdns_files(read):
  for path,source in MOSDNS_FILES.items():
   if read(path)!=(src/source).read_bytes():raise RuntimeError("MosDNS payload mismatch: "+path)
  print("Verified actual MosDNS package files against source")
+def verify_switch_files(read,dest):
+ for path in ("usr/libexec/tgeek-switch-rates.py","usr/libexec/tgeek-panel-rates","usr/libexec/tgeek-panel-rates-update","www/luci-static/resources/tgeek/panel.js","usr/share/rpcd/acl.d/tgeek-panel.json"):
+  if read(path)!=(dest/path).read_bytes():raise RuntimeError("Switch rate payload mismatch: "+path)
+ print("Verified actual switch rate package files")
 def ipk(name,dest,out):
  control=f"Package: {name}\nVersion: {VERSION}-1\nArchitecture: all\nDepends: {', '.join(DEPS[name])}\nSection: luci\nDescription: TGEEK native UI preview\n"
  if name=="luci-app-tgeek-ui":control+="Conflicts: luci-app-tgeek-panel\n"
@@ -71,6 +75,7 @@ def ipk(name,dest,out):
   if name=="luci-app-tgeek-ui":
    with tarfile.open(fileobj=io.BytesIO(tf.extractfile("./data.tar.gz").read()),mode="r:gz") as data:
     verify_mosdns_files(lambda p:data.extractfile("./"+p).read())
+    verify_switch_files(lambda p:data.extractfile("./"+p).read(),dest)
     assert data.getmember("./usr/libexec/tgeek-ui-apps").mode & 0o111
 def apk_pkg(name,dest,out,apk,key,keys,tmp):
  metadata=dest/"lib/apk/packages";metadata.mkdir(parents=True)
@@ -91,6 +96,7 @@ def apk_pkg(name,dest,out,apk,key,keys,tmp):
   with tempfile.TemporaryDirectory(dir=tmp) as extracted:
    run(apk,"--keys-dir",keys,"extract","--destination",extracted,file)
    verify_mosdns_files(lambda p:(Path(extracted)/p).read_bytes())
+   verify_switch_files(lambda p:(Path(extracted)/p).read_bytes(),dest)
    assert (Path(extracted)/"usr/libexec/tgeek-ui-apps").stat().st_mode & 0o111
  dump=subprocess.check_output([apk,"adbdump",str(file)],text=True)
  if any(l.strip().split(": ",1)[1]!="root" for l in dump.splitlines() if l.strip().startswith(("user: ","group: "))):
