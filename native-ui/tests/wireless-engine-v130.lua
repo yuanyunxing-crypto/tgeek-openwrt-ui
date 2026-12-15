@@ -193,3 +193,13 @@ for i=1,140 do
 end
 local limited_history=Projection.build(many_history,1200,{}, {})
 assert(#limited_history.history==96)
+
+local hold=E.new(root,{{id='hold',vendor='hold',interval=30}},{hold=function(t,now)
+ if now==2000 then return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-hold'}}}end
+ error('one poll timeout')
+end})
+assert(hold:collect('hold',2000))
+assert(not hold:collect('hold',2030))
+assert(hold:resolve({},2030)[mac].online=='online' and hold:resolve({},2030)[mac].ap=='ap-hold')
+assert(hold:resolve({},2100)[mac].online=='stale')
+assert(hold:resolve({},2151)[mac].online=='unknown')
