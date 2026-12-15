@@ -4,6 +4,7 @@
 
 ## 分支与回退边界
 
+- V1.3.0 预览包分支：[release/v1.3.0](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.0)（通过 CI 后自动写入 IPK/APK 与校验文件）
 - 正式基线 / 完整 UI 回退目标：[release/v1.2.28](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.28)
 - 唯一后续开发分支：[develop/v1.3.0-wireless-engine-v1.2.28](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/develop/v1.3.0-wireless-engine-v1.2.28)
 - 原开发分支 `develop/v1.3.0-wireless-engine` 仅保留作迁移来源，不再作为后续开发入口。
