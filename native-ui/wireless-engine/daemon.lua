@@ -26,13 +26,18 @@ local function signature(rows)
  for _,r in ipairs(rows or {})do out[#out+1]=table.concat({r.target or '',r.mac or '',r.ap or ''},'|')end
  table.sort(out);return table.concat(out,'\n')
 end
-local function ensure_dir(path)os.execute('mkdir -p -m 700 '.."'"..path.."' 2>/dev/null");os.execute('chmod 700 '.."'"..path.."' 2>/dev/null")end
-ensure_dir('/var/run/tgeek-wireless')
+local function command_ok(v)return v==true or v==0 end
+local function ensure_dir(path)
+ local q="'"..path.."'"
+ local result=os.execute('test ! -L '..q..' && mkdir -p -m 700 '..q..' && chmod 700 '..q..' 2>/dev/null')
+ return command_ok(result)
+end
+if not ensure_dir('/var/run/tgeek-wireless')then io.stderr:write('TGEEK wireless runtime directory is unsafe or unavailable', '\n');os.exit(1)end
 local targets,config_error=Config.read('/etc/tgeek-panel/access-points.json')
 if not targets then io.stderr:write('TGEEK wireless config: ',tostring(config_error),'\n');os.exit(1)end
 local providers=Providers.new(root)
 local engine=Collector.new(root,targets,providers)
-if not ensure_dir('/etc/tgeek-panel/wireless-engine')then io.stderr:write('TGEEK wireless history directory is unsafe or unavailable\\n');os.exit(1)end
+if not ensure_dir('/etc/tgeek-panel/wireless-engine')then io.stderr:write('TGEEK wireless history directory is unsafe or unavailable', '\n');os.exit(1)end
 local history_path='/etc/tgeek-panel/wireless-engine/history.json'
 local stored=read_json(history_path,32768)
 local restored=stored and engine:restore(stored,os.time())or false
