@@ -67,3 +67,24 @@ assert(projected.switches==nil and projected.pve==nil)
 local conflict=E.new(root,targets,{linksys=function(t,now)return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-a'}}}end,asus=function(t,now)return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-b'}}}end})
 conflict:collect('a',200);conflict:collect('b',200)
 d=conflict:resolve({},200);assert(d[mac].online=='online' and d[mac].ap==nil and d[mac].parent_state=='unresolved')
+
+local Asus=dofile(root..'/providers/asus.lua')(root);local asus_calls={}
+local asus_io={http=function(t,method,path,headers,body)
+ asus_calls[#asus_calls+1]={path=path,body=body}
+ if path=='/login.cgi'then return {asus_token='abc123'}end
+ if body=='hook=get_allclientlist()'then return {get_allclientlist={['02:00:00:00:00:10']={['5G']={[mac]={isOnline=1,ip='192.168.2.20',ssid='Home'}}}}}end
+ return {get_cfg_clientlist={}}
+end}
+local ar=Asus({username='u',password='~',port=80,address='192.168.2.3'},300,asus_io)
+assert(ar and ar.valid and #ar.clients==1 and ar.clients[1].parent=='02:00:00:00:00:10')
+assert(asus_calls[1].body=='login_authorization=dDp%2B')
+local Xiaomi=dofile(root..'/adapters/xiaomi.lua')(root)
+local xr=Xiaomi.parse({code=0,list={{mac=mac,online=0,type=1}}},{},300,{})
+assert(xr.valid and #xr.clients==0)
+local h3c=H.snmp('.1.3.6.1.4.1.25506.2.75.3.1.1.1.5.0.224.76.104.0.212 = INTEGER: 1\n',300,{ok=true})
+assert(h3c.valid and #h3c.clients==1 and h3c.clients[1].mac=='00:e0:4c:68:00:d4')
+local cfgdup=Config.normalize({
+ {address='192.168.2.3',kind='http',vendor='auto',username='admin',password='x'},
+ {address='192.168.2.3',kind='http',vendor='auto',username='admin',password='y'}
+})
+assert(cfgdup==nil)
