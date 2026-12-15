@@ -88,3 +88,12 @@ local cfgdup=Config.normalize({
  {address='192.168.2.3',kind='http',vendor='auto',username='admin',password='y'}
 })
 assert(cfgdup==nil)
+
+local xoff=Xiaomi.parse({code=0,list={{mac=mac,online=0,type=1}}},{},400,{})
+assert(xoff.valid and #xoff.clients==0 and #xoff.disconnects==1 and xoff.disconnects[1].mac==mac)
+local recover=E.new(root,{{id='one',vendor='one',interval=30}},{one=function(t,now)
+ if now==100 then return {valid=true,at=now,clients={},disconnects={{mac=mac,at=now}}}end
+ return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-new'}}}
+end})
+assert(recover:collect('one',100));assert(recover:resolve({},100)[mac].online=='offline')
+assert(recover:collect('one',130));assert(recover:resolve({},130)[mac].online=='online' and recover:resolve({},130)[mac].ap=='ap-new')

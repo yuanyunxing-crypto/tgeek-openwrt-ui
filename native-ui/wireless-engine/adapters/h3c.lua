@@ -23,7 +23,8 @@ return function(root)
    if low:find('mac address username ap name rid ip address',1,true)or(low:find('mac',1,true)and low:find('state',1,true))then header=true;out.valid=true
    elseif header then
     local m=C.mac(line:match('^%s*(%S+)'));local bad=low:find('offline',1,true)or low:find('disassoc',1,true)or low:find('failed',1,true)
-    if m and not bad then out.clients[#out.clients+1]=C.row(m,true,nil,nil,nil,out.source)end
+    if m and bad then out.disconnects[#out.disconnects+1]={mac=m,at=at,source=out.source}
+    elseif m then out.clients[#out.clients+1]=C.row(m,true,nil,nil,nil,out.source)end
    end
   end
   return out

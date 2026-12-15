@@ -10,7 +10,8 @@ return function(root)
     for key,value in pairs(C.obj(stations))do
      local c=C.obj(value);local m=C.mac(c.mac or key);local online=C.bool(c.isOnline)
      if online==nil then online=C.bool(c.online)end
-     if m and online~=false then out.clients[#out.clients+1]=C.row(m,true,ap,c.ip,c.name or c.nickName,out.source,{radio=band,ssid=c.ssid,bssid=c.bssid})end
+     if m and online==false then out.disconnects[#out.disconnects+1]={mac=m,at=at,source=out.source}
+     elseif m and online~=false then out.clients[#out.clients+1]=C.row(m,true,ap,c.ip,c.name or c.nickName,out.source,{radio=band,ssid=c.ssid,bssid=c.bssid})end
     end
    end
   end

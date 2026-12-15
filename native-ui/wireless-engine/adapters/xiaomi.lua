@@ -6,7 +6,8 @@ return function(root)
   out.valid=true
   for _,d in ipairs(devices.list)do
    d=C.obj(d);local m=C.mac(d.mac);local online=C.bool(d.online);local isap=d.isap==1 or d.isap=='1'
-   if m and not isap and online==true then
+   if m and not isap and online==false then out.disconnects[#out.disconnects+1]={mac=m,at=at,source=out.source}
+   elseif m and not isap and online==true then
     local medium=tonumber(d.type)
     if medium==0 or medium==1 or medium==2 or medium==3 then
      local ap=C.mac(d.apmac or d.ap_mac or d.parentMac or d.nodeMac);local address
