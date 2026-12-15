@@ -113,7 +113,7 @@ assert(#projected_ap.aps==1 and projected_ap.aps[1].id=='mesh-ap-1')
 local Bridge=dofile(root..'/topology-bridge.lua')
 local bridged=Bridge.snapshot(projected_ap)
 assert(bridged and bridged.valid and #bridged.nodes==1 and #bridged.clients==1)
-assert(bridged.clients[1].parent=='ap-a' and bridged.clients[1].wireless==true)
+assert(bridged.clients[1].parent=='mesh-ap-1' and bridged.clients[1].wireless==true)
 local stale_projection={version=1,sampled_at=600,aps={},diagnostics={},clients={{mac=mac,wireless=true,online='stale',association='stale',parent='ap-a'}}}
 local stale_bridge=Bridge.snapshot(stale_projection)
 assert(stale_bridge and #stale_bridge.clients==0)
