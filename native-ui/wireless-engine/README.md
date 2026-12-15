@@ -1,6 +1,6 @@
 # TGEEK V1.3.0 independent wireless engine
 
-Development branch based on stable UI V1.2.27. Independent core, scheduler, cache, state machine, recovery interface, vendor parsers, and read-only protocol provider modules are separate from Panel r50 topology code.
+Development branch based on stable UI V1.2.27. Independent core, scheduler, cache, state machine, recovery interface, vendor parsers, protocol providers and an injected transport implementation are separate from Panel r50 topology code.
 
 ## Safety boundaries
 - No changes to OpenWrt network configuration, firewall, DHCP, routing, hostapd, or kernel services.
@@ -11,6 +11,7 @@ Development branch based on stable UI V1.2.27. Independent core, scheduler, cach
 - Only explicitly complete inventories may prune missing current rows.
 - Only a newer explicit AP disconnect confirms offline; mere absence is not treated as disconnect.
 - Locally administered unicast/randomized MACs are accepted.
+- Transport restricts HTTP to private IPv4 targets, fixed schemes/ports, bounded response sizes, no redirects, no proxy inheritance, and read-only GET/POST request paths; SSH commands and H3C SNMP OID are allowlisted.
 
 ## Status
-Independent core, parser adapters, and protocol request-sequence modules are present. The injected transport implementation, bounded worker pool, atomic persistence service, topology projection, mutually exclusive legacy/new mode, package integration and rollback remain pending. Keep legacy wireless collection active until integration tests pass. No release package is produced by this branch.
+Independent core, parser adapters, protocol request sequences, and a bounded read-only transport module are present. A boot-time service, per-target worker scheduling/concurrency, atomic persistent history, topology projection, mutually exclusive legacy/new mode, package integration and rollback remain pending. Keep legacy wireless collection active until integration tests pass. No release package is produced by this branch.

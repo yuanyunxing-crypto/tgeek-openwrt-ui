@@ -36,7 +36,6 @@ assert(om.valid and #om.clients==1 and om.clients[1].parent=='02:00:00:00:00:10'
 local H=dofile(root..'/adapters/h3c.lua')(root)
 local hs=H.snmp('',100,{ok=true});assert(hs.valid and #hs.clients==0)
 assert(N.mac(mac)==mac and N.mac('01:00:5e:00:00:01')==nil)
--- Protocol providers are transport-injected and can be tested without network.
 local LP=dofile(root..'/providers/linksys.lua')(root);local calls={}
 local fake={http=function(target,method,path,headers,body)
  calls[#calls+1]=headers[2]
@@ -45,4 +44,9 @@ local fake={http=function(target,method,path,headers,body)
 end}
 local pr=LP({address='192.168.2.3',username='u',password='p'},200,fake)
 assert(pr and pr.valid and #pr.clients==1 and #calls==2)
-print('Independent wireless engine core, parser and provider fixtures passed')
+local Transport=dofile(root..'/transport.lua')
+assert(Transport.validate_target({address='192.168.2.3',port=80}))
+assert(not Transport.validate_target({address='8.8.8.8',port=80}))
+assert(Transport.validate_path('/JNAP/'))
+assert(not Transport.validate_path('/../../etc/passwd'))
+print('Independent wireless engine core, adapters, provider and transport fixtures passed')
