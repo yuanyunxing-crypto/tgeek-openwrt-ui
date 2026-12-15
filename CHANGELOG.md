@@ -1,4 +1,11 @@
-## V1.2.27\n\n- 修复 OpenWrt 裸机部署的环境识别：结合 DMI 与 hypervisor CPUID 证据识别物理机，CPU 的 `vmx/svm` 能力标志不再作为虚拟机判据。\n- PVE + OpenWrt 即使 CPU 类型为 `host`，仍可识别为 QEMU/KVM 候选；配对继续要求认证 Exporter 与本机 UUID/MAC 唯一匹配。\n- 物理机隐藏 PVE 宿主配对，保留本机硬件与硬盘采集：SATA/mSATA SMART、NVMe 温度、USB 块设备信息按硬件和驱动支持情况提供。\n- 不修改原版 OpenWrt、PVE、Ubuntu 或网络配置；构建及真实硬件温度显示仍需分别验证。\n\n# 更新记录
+## V1.2.27
+
+- 修复 OpenWrt 裸机部署的环境识别：结合 DMI 与 hypervisor CPUID 证据识别物理机，CPU 的 `vmx/svm` 能力标志不再作为虚拟机判据。
+- PVE + OpenWrt 即使 CPU 类型为 `host`，仍可识别为 QEMU/KVM 候选；配对继续要求认证 Exporter 与本机 UUID/MAC 唯一匹配。
+- 物理机隐藏 PVE 宿主配对，保留本机硬件与硬盘采集：SATA/mSATA SMART、NVMe 温度、USB 块设备信息按硬件和驱动支持情况提供。
+- 不修改原版 OpenWrt、PVE、Ubuntu 或网络配置；构建及真实硬件温度显示仍需分别验证。
+
+# 更新记录
 
 ## V1.2.23
 
