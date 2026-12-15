@@ -2,7 +2,7 @@ name: TGEEK independent wireless engine
 on:
   push:
     branches: [develop/v1.3.0-wireless-engine]
-    paths: [native-ui/wireless-engine/**, native-ui/tests/wireless-engine-v130.lua, .github/workflows/wireless-engine-v130.yml]
+    paths: [native-ui/**, .github/workflows/wireless-engine-v130.yml]
   workflow_dispatch:
 permissions:
   contents: read
