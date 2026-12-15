@@ -180,6 +180,7 @@ def blockers():
             for key in ("uplink_port",):
                 idx=str(info.get(key,""))
                 if idx.isdecimal():port_id(str(n.get("id"))+":port:"+idx)
+                else:port_id(idx)
     return macs,ports
 def walk(tool,addr,ver,env,root):
     args=[tool,"-v",ver,"-t","0.8","-r","0","-On","-Oe","-Ot","-m",""]
