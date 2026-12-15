@@ -21,7 +21,13 @@
 
 构建完成后，本说明会由 CI 写入本次构建的实际 SHA256 和 APK 公钥 SHA256。下载同一预览发布分支中的文件，并先完成校验，再安装。不要混用不同构建批次的 APK、公钥或校验文件。
 
-<!-- V1.3.0_PACKAGE_CHECKSUMS -->
+| 平台 | 文件 | SHA256 |
+|---|---|---|
+| OpenWrt 24 | luci-theme-tgeek_1.3.0-1_all.ipk | `33f28a24d86e28462f2d6f183173b44ec42ae69e98e2761088c7b63fce6f1f10` |
+| OpenWrt 24 | luci-app-tgeek-ui_1.3.0-1_all.ipk | `a252ef8d02236dcd993deb2262cf66db486e93c2c88ee38cbaceea2e34e621f3` |
+| OpenWrt 25 | luci-theme-tgeek-1.3.0-r1.apk | `63d508f784a76f9321457bbd3ef318894c21ef9c4795fefa538786768fa84712` |
+| OpenWrt 25 | luci-app-tgeek-ui-1.3.0-r1.apk | `61555d198c3bcbdf4a21c1fb4f0e9738283bdc5d12e029e763fbd2b043abd64d` |
+| OpenWrt 25 | tgeek-ui-preview.pem（预览签名公钥） | `e891a8dca1232caa5aade54aed5692779eab6ea78ce13c4f25d0d9747bed15f2` |
 
 ## 4. 安装前备份
 
