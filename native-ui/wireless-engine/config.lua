@@ -55,24 +55,3 @@ function M.read(path)
  return M.normalize(rows)
 end
 return M
-)then return nil,'SNMP 团体名无效'end
-   else
-    t.username=clean(c.username,48);t.key_name=clean(c.key_name,64)
-    if not t.username or not t.username:match('^[%w_][%w_.%-]*$')or not t.key_name or not t.key_name:match('^[%w_][%w_.%-]*$')then return nil,'SSH 只读账号或密钥文件名无效'end
-   end
-   out[#out+1]=t
-  end
- end
- return out
-end
-function M.read(path)
- local f=io.open(path or '/etc/tgeek-panel/access-points.json','rb')
- if not f then return {} end
- local body=f:read(16385)or '';f:close()
- if #body>16384 then return nil,'无线来源配置超出大小限制'end
- if body==''then return {} end
- local json=require 'luci.jsonc';local ok,rows=pcall(json.parse,body)
- if not ok then return nil,'无线来源配置 JSON 无法解析'end
- return M.normalize(rows)
-end
-return M
