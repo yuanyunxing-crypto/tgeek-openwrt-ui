@@ -1,0 +1,67 @@
+[
+  {
+    "path": "www/luci-static/resources/tgeek/wireless.js",
+    "old": "E('option',{value:'xiaomi'},'小米 MiWiFi')",
+    "new": "E('option',{value:'xiaomi'},'小米 MiWiFi'),E('option',{value:'h3c-magic'},'其他品牌 · H3C Magic NX54（管理诊断）')"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/wireless.js",
+    "old": "kind.value==='http'?[vr,hr,ur,pr,...",
+    "new": "kind.value==='http'?(vendor.value==='h3c-magic'?[vr,hr]:[vr,hr,ur,pr,..."
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/wireless.js",
+    "old": "[meshCredentialsRow]:[])]:kind.value==='snmp'",
+    "new": "[meshCredentialsRow]:[])]):kind.value==='snmp'"
+  },
+  {
+    "path": "usr/share/tgeek-panel/switch-config.lua",
+    "old": "   if not m or not m:match('^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$') then return end\n   m=m:lower();",
+    "new": "   -- Accept strict common vendor MAC formats, including Comware xxxx-xxxx-xxxx.\n   if not m then return end\n   if m:match('^%x%x%x%x%-%x%x%x%x%-%x%x%x%x$') or m:match('^%x%x%x%x%.%x%x%x%x%.%x%x%x%x$') or m:match('^%x%x%-%x%x%-%x%x%-%x%x%-%x%x%-%x%x$') or m:match('^%x%x%x%x%x%x%x%x%x%x%x%x$') then\n    m=(m:gsub('[%.%-]',''):gsub('%x%x','%0:')):sub(1,-2)\n   end\n   if not m:match('^%x%x:%x%x:%x%x:%x%x:%x%x:%x%x$') then return end\n   m=m:lower();"
+  },
+  {
+    "path": "usr/libexec/rpcd/tgeek.switches",
+    "old": "entry.web_at=old and old.web_fdb==entry.web_fdb and old.web_at or os.time()",
+    "new": "local normalized=cfg.web_fdb(entry.web_fdb or '')\n  if normalized==nil then reply({error='MAC 表格式无效'});return end\n  entry.web_at=old and old.version=='web' and old.web_fdb==normalized and old.web_at or os.time()\n  if entry.web_refresh==true and normalized~='' then entry.web_at=os.time() end\n  entry.web_fdb=normalized"
+  },
+  {
+    "path": "usr/libexec/rpcd/tgeek.switches",
+    "old": "\"web_auth\":\"\"},\"remove\"",
+    "new": "\"web_auth\":\"\",\"web_refresh\":true},\"remove\""
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/switches.js",
+    "old": "'terminal_ports','web_auth'];",
+    "new": "'terminal_ports','web_auth','web_refresh'];"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/switches.js",
+    "old": "   fdb.value=row.web_fdb||'';",
+    "new": "   fdb.value=row.web_fdb||'';\n   const webRefresh=E('input',{type:'checkbox'});"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/switches.js",
+    "old": "inputRow('MAC 表（可选）',fdb),",
+    "new": "inputRow('MAC 表（可选）',fdb),inputRow('已重新核对当前 MAC 表',webRefresh),"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/switches.js",
+    "old": "每行填写 MAC 端口，或 MAC VLAN 端口。VLAN 空白时省略，最多 80 条。重新导入可更新快照，24 小时后停止用于链路推断。",
+    "new": "每行填写 MAC 端口，或 MAC VLAN 端口。支持 H3C xxxx-xxxx-xxxx、Cisco xxxx.xxxx.xxxx、标准冒号及短横线 MAC；只导入当前动态表，最多 80 条。内容未变化时仅勾选已重新核对才更新时间；24 小时后停止链路推断。"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/switches.js",
+    "old": "terminalPorts.value,webAuth.value)",
+    "new": "terminalPorts.value,webAuth.value,webRefresh.checked)"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/switches.js",
+    "old": "'SNMPv3 · SHA / AES'",
+    "new": "'SNMPv3 · SHA / AES（优先）'"
+  },
+  {
+    "path": "www/luci-static/resources/tgeek/switches.js",
+    "old": "inputRow('认证方式',version),",
+    "new": "inputRow('认证方式',version),E('p',{},'H3C、锐捷、TP-Link、华为、Cisco、MikroTik 等管理型交换机优先使用已启用的标准 SNMP；仅支持网页管理的型号可导入动态 MAC 表，不假定各品牌私有 API 通用。'),"
+  }
+]

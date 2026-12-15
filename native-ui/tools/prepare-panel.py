@@ -542,6 +542,11 @@ function lanDevices(output, flowState, stale) {''')
   f=a.output/change["path"];src=f.read_text()
   if src.count(change["old"])!=1:raise ValueError("vendor wireless anchor: "+change["path"])
   f.write_text(src.replace(change["old"],change["new"]))
+ # V1.2.24: explicit NX54 selection and conservative cross-vendor MAC imports.
+ for change in json.loads((pathlib.Path(__file__).parent/"device-compat-1.2.24.json").read_text()):
+  f=a.output/change["path"];src=f.read_text()
+  if src.count(change["old"])!=1:raise ValueError("device compatibility anchor: "+change["path"]+" "+change["old"][:80])
+  f.write_text(src.replace(change["old"],change["new"]))
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):

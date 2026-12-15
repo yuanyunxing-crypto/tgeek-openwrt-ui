@@ -1,7 +1,7 @@
 name: TGEEK Native UI CI
 on:
   push:
-    branches: [main, develop/tgeek-ui-v1.0]
+    branches: [main, develop/tgeek-ui-v1.0, develop/v1.2.24-device-compat]
     paths: [native-ui/**, .github/workflows/tgeek-native-ui.yml]
   workflow_dispatch:
 permissions:
@@ -108,6 +108,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y lua5.1
           lua5.1 native-ui/tests/attachment-memory.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
+          lua5.1 native-ui/tests/device-compat-1.2.24.lua "$TGEEK_PANEL_ROOT"
+          node --check "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/wireless.js"
           lua5.1 native-ui/tests/ap-uplink-memory.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
           lua5.1 native-ui/tests/ap-port-boundary.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
           lua5.1 native-ui/tests/linksys-jnap.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-ap.lua"
@@ -117,7 +119,7 @@ jobs:
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.23-OpenWrt-24-IPK
+          name: TGEEK-UI-1.2.24-OpenWrt-24-IPK
           path: native-ui/dist/24.10/
           if-no-files-found: error
       - name: Obtain official OpenWrt APK tool
@@ -146,6 +148,6 @@ jobs:
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.23-OpenWrt-25-APK
+          name: TGEEK-UI-1.2.24-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error
