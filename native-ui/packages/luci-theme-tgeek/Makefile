@@ -1,6 +1,6 @@
 include $(TOPDIR)/rules.mk
-PKG_VERSION:=1.2.28
-PKG_RELEASE:=1
+PKG_VERSION:=1.3.0
+PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 LUCI_TITLE:=TGEEK minimal native LuCI theme
 LUCI_DEPENDS:=+luci-base +luci-theme-bootstrap

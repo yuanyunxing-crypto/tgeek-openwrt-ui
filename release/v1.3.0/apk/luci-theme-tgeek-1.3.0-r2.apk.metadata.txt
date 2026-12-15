@@ -1,10 +1,10 @@
 #%SCHEMA: 676B6370
-# ADB block, size: 2364, compat: 0, ver: 0
+# ADB block, size: 2356, compat: 0, ver: 0
 info:
   name: luci-theme-tgeek
-  version: 1.3.0-r1
-  hashes: c43caf349d2578b88c5393a5a698b103595e4f3d
-  description: TGEEK native UI preview
+  version: 1.3.0-r2
+  hashes: 88b45cd6944eaed86ad748cba8b8ced9ee035dab
+  description: TGEEK native UI
   arch: noarch
   license: Apache-2.0
   installed-size: 56759
@@ -48,7 +48,7 @@ paths: # 16 items
           user: root
           group: root
         size: 395
-        mtime: 1797348235
+        mtime: 1797350882
         hash: b6b587c2a614d4dd58087291bd3f3bb9f61430a39dfe00bf2c4483d6fa319fb8
   - name: usr
     acl:
@@ -92,7 +92,7 @@ paths: # 16 items
           user: root
           group: root
         size: 1782
-        mtime: 1797348235
+        mtime: 1797350882
         hash: 64d214a3a90a47cce2640f5cd039505e88c589ad3bb94a74c9fddbc8db9dbc2b
       - name: header.ut
         acl:
@@ -100,7 +100,7 @@ paths: # 16 items
           user: root
           group: root
         size: 4783
-        mtime: 1797348235
+        mtime: 1797350882
         hash: 9776221ea1076e500d609802978ab2e150960d532f5d7866cd684cdc0948464f
   - name: www
     acl:
@@ -124,7 +124,7 @@ paths: # 16 items
           user: root
           group: root
         size: 1307
-        mtime: 1797348145
+        mtime: 1797350789
         hash: 4e449eb542eabb33e35e57115d789f102da0d3b3e61354f9469f54db7faa4e99
       - name: cascade.css
         acl:
@@ -132,7 +132,7 @@ paths: # 16 items
           user: root
           group: root
         size: 29615
-        mtime: 1797348145
+        mtime: 1797350789
         hash: 51b3b128c434462cb3d78c8db6b52843234ce465771db063d005bcde2a38d6e0
       - name: footer-brand.js
         acl:
@@ -140,7 +140,7 @@ paths: # 16 items
           user: root
           group: root
         size: 890
-        mtime: 1797348145
+        mtime: 1797350789
         hash: 87dc6e24b7e3075ba6a214f7c6e43615d05b6cedd9fe78b92f44af73bc91ca5f
       - name: logo.svg
         acl:
@@ -148,7 +148,7 @@ paths: # 16 items
           user: root
           group: root
         size: 213
-        mtime: 1797348145
+        mtime: 1797350789
         hash: e615498039c06e945d063bb8bb888c7f556977167f22fbf316a9a58a54d17cff
       - name: logo_48.png
         acl:
@@ -156,7 +156,7 @@ paths: # 16 items
           user: root
           group: root
         size: 24
-        mtime: 1797348145
+        mtime: 1797350789
         target: 00a02e2e2f626f6f7473747261702f6c6f676f5f34382e706e67
       - name: mobile.css
         acl:
@@ -164,7 +164,7 @@ paths: # 16 items
           user: root
           group: root
         size: 665
-        mtime: 1797348145
+        mtime: 1797350789
         hash: 336cbcb2071bb289ff5cf9ad12ccd32d733619747a8d512e7652595bb1069692
       - name: native-forms.css
         acl:
@@ -172,7 +172,7 @@ paths: # 16 items
           user: root
           group: root
         size: 6227
-        mtime: 1797348145
+        mtime: 1797350789
         hash: 676f3bc0454dd23ab538772a3975af6bf9512b30a0b8342e03fb7d038a1b5041
       - name: navigation.js
         acl:
@@ -180,7 +180,7 @@ paths: # 16 items
           user: root
           group: root
         size: 10882
-        mtime: 1797348145
+        mtime: 1797350789
         hash: 666fe1e9dc2de8a7f335717a6912ed8c620059d250171b18faa4bd09f297c57b
 scripts:
   post-install: |
@@ -215,7 +215,7 @@ scripts:
     rm -rf /tmp/luci-modulecache/
     /etc/init.d/rpcd reload 2>/dev/null || :
     exit 0
-# sig v00 h04 843ffb96dce2ca8c4c4ca834970ef43f3044022034bc5ec64f517a71d90a9f549cedf5663e84956d7dbcfa3749af69c9c171b3890220..: UNTRUSTED signature
+# sig v00 h04 8433e6f0bb267bbd0160ae0ba3499bd330440220577fb7fbeb6e77310404243cffb2d2bc24ef6e20e7672da29f1b1f1fbb456e7f0220..: UNTRUSTED signature
 # data block, size: 403
 # data block, size: 1790
 # data block, size: 4791
