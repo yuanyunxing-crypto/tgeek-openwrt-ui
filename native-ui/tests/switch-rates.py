@@ -8,7 +8,7 @@ assert not m["normalize"](b'[]')
 cfg=[dict(address="192.168.1.2",community="public",terminal_ports=["eth1"],enabled=True)]
 assert len(m["normalize"](json.dumps(cfg)))==1
 cfg[0]["terminal_ports"]=[]
-assert not m["normalize"](json.dumps(cfg))
+assert len(m["normalize"](json.dumps(cfg)))==1
 cfg[0]["terminal_ports"]=["eth1"];cfg[0]["community"]="a\nbad"
 assert not m["normalize"](json.dumps(cfg))
 assert m["parse_walk"](b".1.2.3.4 = Counter64: 90071992547409999\n",".1.2.3")[".1.2.3.4"]=="Counter64: 90071992547409999"
@@ -23,6 +23,12 @@ def candidate(f=fdb,q=qfdb,w={"eth1"},bm=set(),bp=set()):
  return m["candidates"]("192.168.1.2",w,ift,xt,bridge,f,q,10000,20,bm,bp)
 rows=candidate();key="192.168.1.2/101";old=rows[key]
 assert old["mac"]==mac
+auto=m["candidates"]("192.168.1.2",set(),ift,xt,bridge,fdb,qfdb,10000,20,set(),set(),{mac})
+assert auto[key]["scope"]=="candidate"
+assert old["scope"]=="confirmed"
+assert not m["candidates"]("192.168.1.2",set(),ift,xt,bridge,fdb,qfdb,10000,20,{mac},set(),{mac})
+assert not m["candidates"]("192.168.1.2",set(),ift,xt,bridge,fdb,qfdb,10000,20,set(),{key},{mac})
+assert not m["candidates"]("192.168.1.2",set(),ift,xt,bridge,fdb,qfdb,10000,20,set(),set(),set())
 assert not candidate(w={"4"}) # bridge port is not ifIndex
 assert not candidate(bm={mac})
 assert not candidate(bp={key})

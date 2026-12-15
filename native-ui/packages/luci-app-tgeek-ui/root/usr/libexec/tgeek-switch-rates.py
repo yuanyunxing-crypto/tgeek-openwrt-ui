@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in, bounded, read-only SNMP endpoint-port rates; no topology writes."""
+"""Automatic, bounded, read-only SNMP endpoint-port rates; no topology writes."""
 import concurrent.futures, fcntl, hashlib, ipaddress, json, os, re, shutil
 import subprocess, tempfile, time
 from pathlib import Path
@@ -44,7 +44,7 @@ def normalize(raw):
         if isinstance(ports,str):ports=re.split(r"[,;\r\n]",ports)
         if not isinstance(ports,list) or len(ports)>32:continue
         ports={s.strip().lower() for s in ports if isinstance(s,str) and len(s.strip())<=64 and PORT.fullmatch(s.strip())}
-        if not ports or addr in seen:continue
+        if addr in seen:continue
         def token(key,low,high):
             s=row.get(key)
             if not isinstance(s,str) or not low<=len(s)<=high or not TOKEN.fullmatch(s):raise Unavailable()
@@ -107,7 +107,7 @@ def fdb_members(tables,mapping):
             if status==3:learned.add((idx,mac))
     return {idx:next(iter(ms)) for idx,ms in members.items()
             if len(ms)==1 and len(locations[next(iter(ms))])==1 and (idx,next(iter(ms))) in learned}
-def candidates(addr,wanted,ift,xt,bridge,fdb,qfdb,clock,at,blocked_macs,blocked_ports):
+def candidates(addr,wanted,ift,xt,bridge,fdb,qfdb,clock,at,blocked_macs,blocked_ports,known_macs=None):
     mapping={}
     for oid,val in bridge.items():
         suffix=oid[len(MAP)+1:]
@@ -124,7 +124,10 @@ def candidates(addr,wanted,ift,xt,bridge,fdb,qfdb,clock,at,blocked_macs,blocked_
     selected={next(iter(v)) for v in names.values() if len(v)==1}
     ambiguous={i for v in names.values() if len(v)>1 for i in v}
     rows={}
-    for idx in sorted(selected-ambiguous,key=int):
+    # Manual confirmation is optional; automatic candidates must be known LAN
+    # terminals, not merely arbitrary MACs learned on a forwarding port.
+    eligible=selected|{str(i) for i,m in unique.items() if known_macs is not None and m in known_macs}
+    for idx in sorted(eligible-ambiguous,key=int):
         mac=unique.get(int(idx));key=addr+"/"+idx
         if not mac or mac in blocked_macs or key in blocked_ports:continue
         try:
@@ -136,8 +139,19 @@ def candidates(addr,wanted,ift,xt,bridge,fdb,qfdb,clock,at,blocked_macs,blocked_
             disc=number(xt.get(X+".19."+idx));change=number(ift.get(IF+".9."+idx))
             if disc>clock or change>clock:continue
         except Unavailable:continue
-        rows[key]=dict(mac=mac,rx=rx,tx=tx,disc=disc,change=change,clock=clock,at=at,speed=speed)
+        rows[key]=dict(mac=mac,rx=rx,tx=tx,disc=disc,change=change,clock=clock,at=at,speed=speed,scope='confirmed' if idx in selected else 'candidate')
     return rows
+def known_lan_macs():
+    # The existing local neighbour table is passive, bounded and does not scan.
+    try:
+        r=subprocess.run(["ip","-j","neigh","show"],capture_output=True,timeout=1)
+        if r.returncode or len(r.stdout)>524288:return set()
+        data=json.loads(r.stdout)
+        if not isinstance(data,list):return set()
+        return {str(n.get("lladdr","")).lower() for n in data if isinstance(n,dict)
+                and MAC.fullmatch(str(n.get("lladdr","")).lower())
+                and set(n.get("state",[]) if isinstance(n.get("state"),list) else [n.get("state")]) & {"REACHABLE","STALE","DELAY","PROBE","PERMANENT"}}
+    except (OSError,ValueError,TypeError,subprocess.TimeoutExpired):return set()
 def blockers():
     macs=set();ports=set()
     for p in Path("/sys/class/net").glob("*/address"):
@@ -154,12 +168,14 @@ def blockers():
         info=n.get("info") or {}
         if not isinstance(info,dict):continue
         infra=n.get("kind") in ("router","switch","wifi","network_device","group","modem")
-        if infra or info.get("connection_medium")=="wireless" or info.get("medium_conflict"):
+        if infra or info.get("connection_medium")=="wireless" or info.get("last_attachment_medium")=="wireless" or info.get("ap_association") or info.get("medium_conflict") or info.get("ap_parent_conflict") or info.get("pve_vm") or info.get("pve_ambiguous"):
             for k in ("mac","management_mac","ap_management_mac","chassis_id"):
                 m=str(info.get(k,"")).lower()
                 if MAC.fullmatch(m):macs.add(m)
         if infra:
             port_id(n.get("parent"));port_id(info.get("ap_uplink_port"));port_id(info.get("last_ap_uplink_port"))
+        if n.get("kind")=="wifi" or info.get("connection_medium")=="wireless" or info.get("ap_association"):
+            port_id(info.get("switch_port"));port_id(info.get("ap_uplink_candidate_port"))
         if n.get("kind")=="switch":
             for key in ("uplink_port",):
                 idx=str(info.get(key,""))
@@ -171,28 +187,42 @@ def walk(tool,addr,ver,env,root):
     args+=["udp:"+addr+":161",root]
     try:
         with tempfile.TemporaryFile(dir=DIR) as f:
-            result=subprocess.run(args,env=env,stdout=f,stderr=subprocess.DEVNULL,timeout=1.8)
-            if result.returncode:raise Unavailable()
+            result=subprocess.run(args,env=env,stdout=f,stderr=subprocess.DEVNULL,timeout=1.8 if tool.endswith('snmpbulkwalk') else 3.0)
+            if result.returncode:raise Unavailable('SNMP exit '+str(result.returncode))
             f.seek(0);data=f.read(CAP+1)
         if len(data)>CAP:raise Unavailable()
         return parse_walk(data,root)
-    except (OSError,subprocess.TimeoutExpired,UnicodeError):raise Unavailable()
-def collect(target,tool,blocked_macs,blocked_ports):
+    except subprocess.TimeoutExpired:raise Unavailable('SNMP timeout')
+    except (OSError,UnicodeError):raise Unavailable('SNMP tool or encoding error')
+def collect(target,tool,blocked_macs,blocked_ports,known_macs=None,diagnostics=None):
     addr,ver,wanted,auth=target
+    stage='init'
     try:
         with tempfile.TemporaryDirectory(prefix=".switch-auth-",dir=DIR) as d:
             f=Path(d)/"snmp.conf";f.write_text(auth);f.chmod(0o600)
             env=dict(os.environ,LC_ALL="C",SNMPCONFPATH=d,SNMP_PERSISTENT_DIR=d,MIBS="")
+            stage='uptime'
             before=number(walk(tool,addr,ver,env,UP).get(UP+".0"))
+            stage='interfaces'
             ift=walk(tool,addr,ver,env,IF)
+            stage='ifx'
             xt=walk(tool,addr,ver,env,X);at=uptime()
+            stage='bridge-map'
             bridge=walk(tool,addr,ver,env,MAP)
+            stage='fdb'
             fdb=walk(tool,addr,ver,env,FDB)
+            stage='qfdb'
             qfdb=walk(tool,addr,ver,env,QFDB)
+            stage='uptime-end'
             after=number(walk(tool,addr,ver,env,UP).get(UP+".0"))
-            if after<before or after-before>1500:return {}
-            return candidates(addr,wanted,ift,xt,bridge,fdb,qfdb,after,at,blocked_macs,blocked_ports)
-    except (Unavailable,OSError,ValueError,TypeError):return {}
+            stage='validation'
+            if after<before or after-before>2200:raise Unavailable('unstable sample window')
+            rows=candidates(addr,wanted,ift,xt,bridge,fdb,qfdb,after,at,blocked_macs,blocked_ports,known_macs)
+            if diagnostics is not None:diagnostics[addr]={'stage':'complete','eligible_ports':len(rows),'manual_ports':len(wanted),'reason':'ok' if rows else 'no eligible exclusive mapped port with Counter64'}
+            return rows
+    except (Unavailable,OSError,ValueError,TypeError) as e:
+        if diagnostics is not None:diagnostics[addr]={'stage':stage,'reason':str(e) if isinstance(e,Unavailable) and str(e) else 'missing, malformed or incomplete MIB data'}
+        return {}
 def unique_rows(rows):
     counts={}
     for row in rows.values():counts[row["mac"]]=counts.get(row["mac"],0)+1
@@ -201,7 +231,7 @@ def rate(old,new):
     try:
         dt=new["at"]-old["at"];clock_dt=(new["clock"]-old["clock"])/100
         if not 3<=dt<=40 or clock_dt<=0 or abs(clock_dt-dt)>5:return None
-        if any(old[k]!=new[k] for k in ("mac","disc","change","speed")):return None
+        if any(old[k]!=new[k] for k in ("mac","disc","change","speed","scope")):return None
         dr=new["rx"]-old["rx"];ds=new["tx"]-old["tx"]
         if min(dr,ds)<0:return None
         if max(dr,ds)/dt>new["speed"]*125000*1.25:return None
@@ -232,12 +262,15 @@ def main():
             previous=json.loads(read_limit(DIR/"switch-state.json",65536))
             if previous.get("config")==signature:prior=previous.get("rows",{})
         except (OSError,ValueError,Unavailable,AttributeError):pass
-        rows={}
+        rows={};diagnostics={}
         if targets:
-            bm,bp=blockers()
+            bm,bp=blockers();known=known_lan_macs()
             with concurrent.futures.ThreadPoolExecutor(max_workers=min(4,len(targets))) as pool:
-                for result in pool.map(lambda target:collect(target,tool,bm,bp),targets):rows.update(result)
+                for result in pool.map(lambda target:collect(target,tool,bm,bp,known,diagnostics),targets):rows.update(result)
         rows=unique_rows(rows)
+        # Recheck current topology after the SNMP walks (AP may have reappeared).
+        bm,bp=blockers()
+        rows={k:v for k,v in rows.items() if k not in bp and v["mac"] not in bm}
         # Config changed while collecting: discard rather than publish mismatched data.
         if hashlib.sha256(read_limit(CONFIG,16384)).hexdigest()!=signature:return
         lines=[]
@@ -245,8 +278,9 @@ def main():
             value=rate(prior.get(key,{}),row)
             if value:
                 down,up,dt=value
-                lines.append("TGEEK_SWITCH_RATE\t%s\t%.2f\t%.2f\t%.2f\t%.2f\t%s"%(row["mac"],down,up,row["at"],dt,key))
+                lines.append("TGEEK_SWITCH_RATE\t%s\t%.2f\t%.2f\t%.2f\t%.2f\t%s\t%s"%(row["mac"],down,up,row["at"],dt,key,row["scope"]))
         atomic(DIR/"switch-state.json",json.dumps(dict(config=signature,rows=rows),separators=(",",":")))
+        atomic(DIR/"switch-diagnostics.json",json.dumps(dict(targets=len(targets),eligible=len(rows),switches=diagnostics),ensure_ascii=False))
         atomic(DIR/"switch.snapshot","\n".join(lines)+("\n" if lines else ""))
     finally:os.close(lock)
 if __name__=="__main__":

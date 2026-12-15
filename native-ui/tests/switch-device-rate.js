@@ -14,3 +14,6 @@ assert.equal(ctx.switchDeviceRates(line.replace('\t200\t','\t-1\t')+'\n'+now).si
 assert(s.includes("!device.wireless&&!originalSource.startsWith('hostapd AP 终端计数')"));
 assert(s.includes("this.switchRateScope==='devices'?['devices']:[]"));
 console.log('Switch terminal projection, expiration, duplicate rejection and wireless precedence passed');
+
+assert(ctx.switchDeviceRates(line+'\tcandidate\n'+now).get(mac).source.includes('候选关联'));
+assert(!ctx.switchDeviceRates(line+'\tconfirmed\n'+now).get(mac).source.includes('候选关联'));
