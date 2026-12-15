@@ -4,7 +4,7 @@
 | Scenario | Expected invariant | Fixture |
 |---|---|---|
 | OpenWrt process restart while AP remains up | Restore history as historical, then re-poll current stations to restore online | Pass |
-| AP request timeout | Keep prior evidence without refreshing its timestamp; retry only that target | Pass |
+| AP request timeout | Keep prior evidence without refreshing its timestamp; a still-fresh row stays online, then moves stale/pending | Pass |
 | AP returns empty/partial list | Do not clear existing association or infer offline | Pass |
 | AP explicit disconnect | Mark offline only when no other AP has a fresh association | Pass |
 | Multi-AP roaming | New AP parent wins; one AP's disconnect cannot erase another AP's fresh row | Pass |

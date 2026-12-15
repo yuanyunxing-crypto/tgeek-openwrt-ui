@@ -35,7 +35,7 @@ Do not interpret parser presence as verified compatibility with every model in a
 - An explicit disconnect is scoped to the reporting AP; another AP's fresh association wins during roaming.
 - Absence from a table is not an explicit disconnect.
 - Randomized locally administered unicast MAC addresses are accepted; OUI is not used for matching.
-- Current, stale, historical and explicitly disconnected states remain distinct.
+- Current, stale, pending-confirmation, historical and explicitly disconnected states remain distinct. A single timeout retains a still-fresh last-known online state; repeated failures progress through stale to pending, not offline.
 
 ## Runtime and safety
 The independent daemon polls up to four configured sources sequentially outside the topology request path. Each network operation is bounded by transport timeouts and each source has its own retry schedule. It does not run an unbounded parallel worker pool.
