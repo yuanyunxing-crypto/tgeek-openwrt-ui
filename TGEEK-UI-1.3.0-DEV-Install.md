@@ -6,21 +6,21 @@
 - OpenWrt 24.10.x：IPK（主题 + UI）。
 - OpenWrt 25.12.x：APK（主题 + UI，使用 V1.3.0 配套 Preview 公钥签名）。
 
-安装包固定保存在 \`release/v1.3.0\` 分支的版本目录，不依赖 GitHub Actions 临时构建产物。以下步骤不修改原版 OpenWrt 网络、防火墙、DNS、DHCP、路由、VLAN、交换机或 PVE 配置。
+安装包固定保存在 `release/v1.3.0` 分支的版本目录，不依赖 GitHub Actions 临时构建产物。以下步骤不修改原版 OpenWrt 网络、防火墙、DNS、DHCP、路由、VLAN、交换机或 PVE 配置。
 
 ## 0. 安装前检查与备份
 
 通过可信 LAN SSH 登录 OpenWrt，先确认系统版本、架构和磁盘空间：
 
-\`\`\`sh
+```sh
 cat /etc/openwrt_release
 ubus call system board
 df -h /overlay /tmp
-\`\`\`
+```
 
 备份 TGEEK 配置及 LuCI 主题选择。备份可能包含 AP 凭据和 PVE Token，只保留在路由器本机，不要上传或粘贴到聊天：
 
-\`\`\`sh
+```sh
 umask 077
 BACKUP="/root/tgeek-ui-v1.3.0-preupgrade-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$BACKUP/etc/config"
@@ -32,16 +32,16 @@ done
 printf '%s\n' "$BACKUP" > /root/tgeek-ui-v1.3.0-backup-path
 chmod 600 /root/tgeek-ui-v1.3.0-backup-path
 echo "配置备份：$BACKUP"
-\`\`\`
+```
 
 ### 已安装独立 TGEEK Panel 的设备
 
-V1.3.0 已内嵌 Panel。若设备仍单独安装 \`luci-app-tgeek-panel\`，先备份 \`/etc/tgeek-panel\` 和 \`/etc/config/tgeek-panel\`，确认备份可用后再移除独立 Panel，避免文件冲突：
+V1.3.0 已内嵌 Panel。若设备仍单独安装 `luci-app-tgeek-panel`，先备份 `/etc/tgeek-panel` 和 `/etc/config/tgeek-panel`，确认备份可用后再移除独立 Panel，避免文件冲突：
 
-- OpenWrt 24：\`opkg remove luci-app-tgeek-panel\`
-- OpenWrt 25：\`apk del luci-app-tgeek-panel\`
+- OpenWrt 24：`opkg remove luci-app-tgeek-panel`
+- OpenWrt 25：`apk del luci-app-tgeek-panel`
 
-不要使用强制覆盖参数。不要删除 \`/etc/tgeek-panel\` 配置目录；安装成功后如有需要，再按备份恢复配置文件。已经安装 V1.2.28 内嵌 UI 的设备无需先卸载旧版 UI，直接按下面步骤升级。
+不要使用强制覆盖参数。不要删除 `/etc/tgeek-panel` 配置目录；安装成功后如有需要，再按备份恢复配置文件。已经安装 V1.2.28 内嵌 UI 的设备无需先卸载旧版 UI，直接按下面步骤升级。
 
 ## 1. 在线下载安装（24 / 25 自动识别）
 
@@ -53,9 +53,9 @@ V1.3.0 已内嵌 Panel。若设备仍单独安装 \`luci-app-tgeek-panel\`，先
 4. 安装前备份 TGEEK 配置；使用系统原生包管理器升级。
 5. 检查无线引擎模式入口，**不会启用新引擎**。
 
-脚本不执行 \`opkg update\` 或 \`apk update\`，不更改软件源。若安装时缺少依赖，原生包管理器可能需要访问设备现有软件源；不要通过忽略依赖或签名的方式强行安装。
+脚本不执行 `opkg update` 或 `apk update`，不更改软件源。若安装时缺少依赖，原生包管理器可能需要访问设备现有软件源；不要通过忽略依赖或签名的方式强行安装。
 
-\`\`\`sh
+```sh
 (
   set -eu
   umask 077
@@ -157,7 +157,7 @@ V1.3.0 已内嵌 Panel。若设备仍单独安装 \`luci-app-tgeek-panel\`，先
   echo "TGEEK UI V1.3.0 安装完成。临时文件：$WORK"
   echo "无线引擎保持默认关闭；不要执行 enable，先完成实机验证。"
 )
-\`\`\`
+```
 
 ## 1A. 离线上传安装（24 / 25 自动识别）
 
@@ -184,32 +184,32 @@ V1.3.0 已内嵌 Panel。若设备仍单独安装 \`luci-app-tgeek-panel\`，先
 
 路由器 SSH 执行：
 
-\`\`\`sh
+```sh
 mkdir -p /tmp/tgeek-ui-v1.3.0
 chmod 700 /tmp/tgeek-ui-v1.3.0
-\`\`\`
+```
 
-电脑终端进入下载目录后，按系统类型上传。以下示例 LAN 地址为 \`192.168.5.1\`，请按实际地址修改。
+电脑终端进入下载目录后，按系统类型上传。以下示例 LAN 地址为 `192.168.5.1`，请按实际地址修改。
 
 OpenWrt 24：
 
-\`\`\`sh
+```sh
 cd ~/Downloads
 scp -O luci-theme-tgeek_1.3.0-1_all.ipk luci-app-tgeek-ui_1.3.0-1_all.ipk root@192.168.5.1:/tmp/tgeek-ui-v1.3.0/
-\`\`\`
+```
 
 OpenWrt 25：
 
-\`\`\`sh
+```sh
 cd ~/Downloads
 scp -O luci-theme-tgeek-1.3.0-r1.apk luci-app-tgeek-ui-1.3.0-r1.apk tgeek-ui-preview.pem root@192.168.5.1:/tmp/tgeek-ui-v1.3.0/
-\`\`\`
+```
 
 也可使用支持 SCP/SFTP 的文件传输工具上传。上传后先在路由器检查：
 
-\`\`\`sh
+```sh
 ls -lh /tmp/tgeek-ui-v1.3.0
-\`\`\`
+```
 
 确认文件名和数量正确后再继续。
 
@@ -217,7 +217,7 @@ ls -lh /tmp/tgeek-ui-v1.3.0
 
 以下脚本不会下载 TGEEK 安装包，也不会更新软件源。自动识别 24/25，校验固定 SHA256；25 额外校验公钥并验证 APK 签名。
 
-\`\`\`sh
+```sh
 (
   set -eu
   umask 077
@@ -283,18 +283,18 @@ ls -lh /tmp/tgeek-ui-v1.3.0
   /usr/libexec/tgeek-wireless-engine-mode status
   echo "TGEEK UI V1.3.0 本地安装完成；无线引擎仍保持默认关闭。"
 )
-\`\`\`
+```
 
-如果 APK 缺少依赖，\`apk add --no-network\` 会停止，不会联网补包。请先准备与当前 OpenWrt 版本和架构匹配的依赖包；不要使用忽略依赖或签名的参数。IPK 若缺少依赖，也应先准备匹配的软件包，不要强制覆盖。
+如果 APK 缺少依赖，`apk add --no-network` 会停止，不会联网补包。请先准备与当前 OpenWrt 版本和架构匹配的依赖包；不要使用忽略依赖或签名的参数。IPK 若缺少依赖，也应先准备匹配的软件包，不要强制覆盖。
 
 ## 2. 启用 TGEEK 主题
 
 安装成功后再执行：
 
-\`\`\`sh
+```sh
 uci set luci.main.mediaurlbase='/luci-static/tgeek'
 uci commit luci
-\`\`\`
+```
 
 浏览器强制刷新。若要恢复原版主题，见第 5 节。
 
@@ -302,16 +302,16 @@ uci commit luci
 
 V1.3.0 安装后默认保持旧版 AP 采集。只读检查：
 
-\`\`\`sh
+```sh
 /usr/libexec/tgeek-wireless-engine-mode status
-\`\`\`
+```
 
 当前阶段不要为了“让新引擎生效”就直接执行 enable。只有在独立测试设备、维护窗口和回退方案都准备好后，才按第四阶段验证计划逐项启用。需要立即回到旧版无线采集时：
 
-\`\`\`sh
+```sh
 /usr/libexec/tgeek-wireless-engine-mode disable
 /usr/libexec/tgeek-wireless-engine-mode status
-\`\`\`
+```
 
 ## 4. 完整回退到正式版 V1.2.28
 
@@ -319,7 +319,7 @@ V1.3.0 的回退目标固定为 **V1.2.28**。回退脚本会先关闭 V1.3.0 �
 
 ### 在线获取并执行回退脚本
 
-\`\`\`sh
+```sh
 (
   set -eu
   URL="https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.3.0/TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh"
@@ -335,13 +335,13 @@ V1.3.0 的回退目标固定为 **V1.2.28**。回退脚本会先关闭 V1.3.0 �
   chmod 700 "$OUT"
   sh "$OUT"
 )
-\`\`\`
+```
 
 也可以先在电脑下载 [V1.3.0 → V1.2.28 回退脚本](https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.3.0/TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh)，通过 SCP 上传到路由器，再执行：
 
-\`\`\`sh
+```sh
 sh /root/TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh
-\`\`\`
+```
 
 回退完成后检查无线引擎状态并强制刷新浏览器。脚本会保留回退包和配置备份；无需重启 network 或整机。若回退脚本校验失败、下载失败或包管理器拒绝安装，停止操作并保留日志，不要手工删除配置或强制降级。
 
@@ -349,17 +349,17 @@ sh /root/TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh
 
 先恢复原版 LuCI 主题：
 
-\`\`\`sh
+```sh
 uci set luci.main.mediaurlbase='/luci-static/bootstrap'
 uci commit luci
-\`\`\`
+```
 
 浏览器刷新确认原版 LuCI 正常后，再按系统卸载：
 
-- OpenWrt 24：\`opkg remove luci-app-tgeek-ui luci-theme-tgeek\`
-- OpenWrt 25：\`apk del luci-app-tgeek-ui luci-theme-tgeek\`
+- OpenWrt 24：`opkg remove luci-app-tgeek-ui luci-theme-tgeek`
+- OpenWrt 25：`apk del luci-app-tgeek-ui luci-theme-tgeek`
 
-确认不再需要 V1.3.0 APK 签名后，才可单独删除 \`/etc/apk/keys/tgeek-ui-v1.3.0-preview.pem\)。不要删除其他 APK 公钥，不要清空整个 \`/etc/apk/keys\` 或 \`/tmp\`。卸载前请确保已完成配置备份；卸载不会替用户清理 TGEEK 配置和历史备份。
+确认不再需要 V1.3.0 APK 签名后，才可单独删除 `/etc/apk/keys/tgeek-ui-v1.3.0-preview.pem\)。不要删除其他 APK 公钥，不要清空整个 `/etc/apk/keys` 或 `/tmp`。卸载前请确保已完成配置备份；卸载不会替用户清理 TGEEK 配置和历史备份。
 
 ## 6. 固定版本文件与发布记录
 
@@ -373,11 +373,11 @@ uci commit luci
 
 | 平台 | 文件 | SHA256 |
 |---|---|---|
-| OpenWrt 24 | \`luci-theme-tgeek_1.3.0-1_all.ipk\` | \`33f28a24d86e28462f2d6f183173b44ec42ae69e98e2761088c7b63fce6f1f10\` |
-| OpenWrt 24 | \`luci-app-tgeek-ui_1.3.0-1_all.ipk\` | \`a252ef8d02236dcd993deb2262cf66db486e93c2c88ee38cbaceea2e34e621f3\` |
-| OpenWrt 25 | \`luci-theme-tgeek-1.3.0-r1.apk\` | \`63d508f784a76f9321457bbd3ef318894c21ef9c4795fefa538786768fa84712\` |
-| OpenWrt 25 | \`luci-app-tgeek-ui-1.3.0-r1.apk\` | \`61555d198c3bcbdf4a21c1fb4f0e9738283bdc5d12e029e763fbd2b043abd64d\` |
-| OpenWrt 25 | \`tgeek-ui-preview.pem\` | \`e891a8dca1232caa5aade54aed5692779eab6ea78ce13c4f25d0d9747bed15f2\` |
+| OpenWrt 24 | `luci-theme-tgeek_1.3.0-1_all.ipk` | `33f28a24d86e28462f2d6f183173b44ec42ae69e98e2761088c7b63fce6f1f10` |
+| OpenWrt 24 | `luci-app-tgeek-ui_1.3.0-1_all.ipk` | `a252ef8d02236dcd993deb2262cf66db486e93c2c88ee38cbaceea2e34e621f3` |
+| OpenWrt 25 | `luci-theme-tgeek-1.3.0-r1.apk` | `63d508f784a76f9321457bbd3ef318894c21ef9c4795fefa538786768fa84712` |
+| OpenWrt 25 | `luci-app-tgeek-ui-1.3.0-r1.apk` | `61555d198c3bcbdf4a21c1fb4f0e9738283bdc5d12e029e763fbd2b043abd64d` |
+| OpenWrt 25 | `tgeek-ui-preview.pem` | `e891a8dca1232caa5aade54aed5692779eab6ea78ce13c4f25d0d9747bed15f2` |
 
 ## 7. 兼容性与验证范围
 
