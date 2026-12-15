@@ -51,3 +51,8 @@ History is limited to 192 MAC/AP relationships, expires after 24 hours, is writt
 
 ## Current development status
 Core, parser/provider fixtures, transport/config checks, daemon, history persistence, topology bridge, opt-in switch and Panel r50 integration are implemented. GitHub Actions runs both Lua fixture tests and a generated Panel r50 integration test. No production package has been released or installed. Real-device validation is still required before enabling V1.3.0 on a production router.
+
+
+## Phase 4: real-device verification
+
+The branch now includes a hardware-validation runbook and a dedicated automated recovery fixture for AP-only reboot, OpenWrt-only restart, cross-AP roaming and topology bridge isolation. These fixtures are CI evidence only. Physical compatibility remains unverified for Linksys MX5300, ASUS AiMesh, Xiaomi MiWiFi, Omada, H3C NX54 and Ruijie until model/firmware-specific field records are supplied. Switch physical-port mapping and PVE isolation also require actual topology evidence. See [HARDWARE-VALIDATION.md](HARDWARE-VALIDATION.md). No production enablement or stable release is authorized by this documentation commit.

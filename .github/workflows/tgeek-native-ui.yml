@@ -99,6 +99,7 @@ jobs:
           sudo apt-get install -y lua5.1
           find native-ui/wireless-engine -name '*.lua' -exec luac5.1 -p {} \;
           lua5.1 native-ui/tests/wireless-engine-v130.lua native-ui/wireless-engine
+          lua5.1 native-ui/tests/wireless-engine-phase4.lua native-ui/wireless-engine
           python3 native-ui/tests/wireless-engine-integration.py "$RUNNER_TEMP/panel-root"
           lua5.1 native-ui/tests/topology-ap-controller-v130.lua "$RUNNER_TEMP/panel-root"
           lua5.1 -e "assert(loadfile('$RUNNER_TEMP/panel-root/usr/libexec/tgeek-topology-normalize.lua'))"
