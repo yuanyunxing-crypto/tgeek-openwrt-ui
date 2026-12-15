@@ -9,5 +9,8 @@ case "$dmi" in
 esac
 # Generic PVE guests can expose only a QEMU CPU model, not a QEMU DMI vendor.
 if grep -Eiq 'model name[[:space:]]*:.*(QEMU Virtual CPU|KVM Virtual CPU)' /proc/cpuinfo 2>/dev/null; then echo qemu_candidate; exit 0; fi
-# Virtio alone is not proof of PVE; it can be passed through or emulated elsewhere.
-if grep -qw hypervisor /proc/cpuinfo 2>/dev/null; then echo other_virtual; else echo physical_or_unknown; fi
+# CPU type "host" exposes the physical CPU model and removes the QEMU CPU
+# name. The hypervisor flag is therefore a candidate signal, not proof.
+# Pairing is still gated by the authenticated PVE Exporter: its topology
+# must uniquely match this guest's DMI UUID or passthrough NIC MAC.
+if grep -qw hypervisor /proc/cpuinfo 2>/dev/null; then echo qemu_candidate; else echo physical_or_unknown; fi
