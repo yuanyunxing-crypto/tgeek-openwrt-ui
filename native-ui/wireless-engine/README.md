@@ -1,9 +1,17 @@
-# TGEEK V1.3.0 independent wireless engine — development phase 1
+# TGEEK V1.3.0 independent wireless engine
 
-Independent Lua modules, not patches to Panel r50. Stable baseline V1.2.27. No production wiring or packaging in phase 1. Existing network, SNMP/FDB, PVE, hardware, UI remain untouched.
+Development branch based on stable UI V1.2.27. The independent core, normalizer, per-target scheduler, association cache, state machine, history recovery interface, and vendor parser adapters are separated from the Panel r50 topology implementation.
 
-Contracts: adapters provide validated current inventory and original observation timestamps. Per-target scheduler supplies due jobs and backoff; a future bounded worker pool executes those jobs independently. Normalizer never assumes complete inventories. Cache separates current and historical samples. State machine separates online activity, medium, AP identity and history. Recovery accepts a bounded 24h historical export; future host storage must atomically write root-only data. An empty inventory does not prove endpoint offline. No new protocol or device scanning.
+## Separation guarantees
+- No changes to original OpenWrt network configuration, firewall, DHCP, routing, hostapd, or kernel services.
+- No writes to switch FDB or PVE topology records; switch physical ports and PVE remain independent evidence domains.
+- Wireless association has priority for wireless medium; FDB is never an AP association source.
+- DHCP/static leases identify devices but do not prove online state.
+- Current associations, stale associations, historical relationships, and explicit disconnects are distinct.
+- Empty/partial API responses do not delete existing associations or refresh their timestamps.
+- Only a provider explicitly declaring a complete inventory can prune missing current rows; absence alone is not declared offline.
+- Only a newer explicit AP disconnect record confirms offline.
+- Randomized locally administered unicast MACs are accepted; multicast/invalid MACs are rejected.
 
-Existing verified Linksys JNAP, ASUS, Xiaomi, Omada, H3C/CLI protocol code will be migrated into per-brand providers without changing requests. The legacy bridge is only an injection contract today, not a completed router adapter. H3C NX54 remains unverified. No vendor coverage claims before fixture and real-device tests.
-
-Next integration: independent worker/service and persistent cache; explicit disconnect and authoritative absence policy; conflicting roaming reports and source clock validation; stable AP identity and VLAN scope; projection into topology without modifying physical/PVE nodes; mutually exclusive legacy/new mode; package and rollback tests. Default stays legacy until integration passes. No release branch or production installation in this phase.
+## Current stage
+Independent core and parser adapters are implemented and unit-tested. Protocol transports are not yet migrated; the registry accepts decoded protocol responses through an injected transport boundary. Production integration, bounded worker scheduling, atomic persistent storage, topology projection, mutually exclusive legacy/new mode, and package rollback are still pending. Keep legacy wireless collection active until those stages pass.

@@ -1,44 +1,59 @@
 local M={}
 local function fresh(at,now,ttl)return type(at)=='number' and at<=now and now-at<=ttl end
+local function newer(a,b)return not b or a.at>b.at end
 function M.resolve(slots,activity,now)
  local devices={}
- local function device(m)local d=devices[m];if not d then d={mac=m,online='unknown',medium='unknown',parents={},history={}};devices[m]=d end;return d end
- local function hist(d,r)
-  if r.medium=='wireless' and r.ap and (not d.last or r.at>d.last.at) then d.last=r end
- end
+ local function get(mac)local d=devices[mac];if not d then d={mac=mac,candidates={},history=nil,disconnect=nil,activity=false};devices[mac]=d end;return d end
+ local function add_history(d,r)if newer(r,d.history)then d.history=r end end
  for _,s in pairs(slots)do
   local p=s.policy
-  for _,r in pairs(s.history or {})do hist(device(r.mac),r)end
-  for _,r in ipairs(s.snapshot and s.snapshot.rows or {})do
-   local d=device(r.mac);hist(d,r)
-   if fresh(r.at,now,p.fresh) and (s.failures or 0)==0 then
-    if r.medium=='wireless' then
-     if not d.current or r.at>d.current.at then d.current=r;d.parents={} end
-     if r.at==d.current.at then
-      if r.ap then d.parents[r.ap]=true end
-      if r.ap==d.current.ap and r.bssid and d.current.bssid and r.bssid~=d.current.bssid then d.radio_conflict=true end
-     end
-    end
-   elseif fresh(r.at,now,p.grace) then d.grace=true end
+  for _,r in pairs(s.history or {})do add_history(get(r.mac),r)end
+  for _,r in pairs(s.current or {})do
+   local d=get(r.mac);add_history(d,r)
+   local dis=s.disconnects and s.disconnects[r.mac]
+   if dis and dis.at>=r.at and (not d.disconnect or dis.at>d.disconnect.at)then d.disconnect=dis end
+   if fresh(r.at,now,p.grace) and (not dis or dis.at<r.at)then d.candidates[#d.candidates+1]={row=r,age=now-r.at,fresh=fresh(r.at,now,p.fresh),target=s.target.id}end
   end
+  for mac,dis in pairs(s.disconnects or {})do local d=get(mac);if not d.disconnect or dis.at>d.disconnect.at then d.disconnect=dis end end
  end
- for m,a in pairs(activity or {})do
-  local d=device(m)
-  if type(a)=='table' and fresh(a.at,now,90) and (a.kind=='neighbor_reachable' or a.kind=='traffic') then d.activity=true end
+ for mac,a in pairs(activity or {})do
+  local d=get(mac)
+  if type(a)=='table' and fresh(a.at,now,90) and (a.kind=='neighbor_reachable' or a.kind=='traffic')then d.activity=true end
  end
  for _,d in pairs(devices)do
-  if d.current then
-   d.medium='wireless';d.online='online';d.association='current'
-   local count=0;for p in pairs(d.parents)do d.ap=p;count=count+1 end
-   if count~=1 then d.ap=nil;d.association='parent_unresolved' end
-   if d.radio_conflict then d.radio=nil;d.bssid=nil else d.radio=d.current.radio;d.bssid=d.current.bssid end
-   d.ssid=d.current.ssid
+  table.sort(d.candidates,function(a,b)
+   if a.row.at~=b.row.at then return a.row.at>b.row.at end
+   if a.row.medium~=b.row.medium then return a.row.medium=='wireless' end
+   if (a.row.ap or '')~=(b.row.ap or '')then return (a.row.ap or '')<(b.row.ap or '')end
+   return (a.row.bssid or '')<(b.row.bssid or '')
+  end)
+  local latest=d.candidates[1]
+  if latest and (not d.disconnect or latest.row.at>d.disconnect.at)then
+   local ap_set,radio_set,bssid_set={},{},{}
+   for _,c in ipairs(d.candidates)do if c.row.at==latest.row.at and c.row.medium==latest.row.medium then
+    if c.row.ap then ap_set[c.row.ap]=true end;if c.row.radio then radio_set[c.row.radio]=true end;if c.row.bssid then bssid_set[c.row.bssid]=true end
+   end end
+   local ap,count=nil,0;for v in pairs(ap_set)do ap=v;count=count+1 end
+   local radio,rc=nil,0;for v in pairs(radio_set)do radio=v;rc=rc+1 end
+   local bssid,bc=nil,0;for v in pairs(bssid_set)do bssid=v;bc=bc+1 end
+   d.medium=latest.row.medium;d.ap=count==1 and ap or nil
+   d.parent_state=d.medium=='wireless' and (count==1 and 'resolved' or 'unresolved') or 'not_applicable'
+   d.ssid=latest.row.ssid;d.radio=rc==1 and radio or nil;d.bssid=bc==1 and bssid or nil
+   d.ip=latest.row.ip;d.name=latest.row.name;d.source=latest.row.source;d.last_seen=latest.row.at
+   d.association=latest.fresh and 'current' or 'stale';d.online=latest.fresh and 'online' or 'stale'
+   if d.medium=='wireless' and count>1 then d.reason='同一采样时间存在多个 AP 父级，保留无线判断但不指定 AP'
+   elseif not latest.fresh then d.reason='最近一次接入证据已过新鲜期；保留关系但不宣称实时在线' end
+  elseif d.disconnect and (not d.history or d.disconnect.at>=d.history.at)then
+   d.online='offline';d.association='disconnected';d.reason='AP 明确报告设备断开'
+   d.last_seen=d.history and d.history.at or nil;d.medium=d.history and d.history.medium or 'unknown';d.last_ap=d.history and d.history.ap or nil
   else
-   d.online=d.activity and 'online' or d.grace and 'stale' or 'unknown'
-   d.association=d.last and 'historical' or 'unknown'
-   if d.last then d.last_ap=d.last.ap;d.last_at=d.last.at end
+   d.medium=d.history and d.history.medium or 'unknown';d.association=d.history and 'historical' or 'unknown'
+   d.last_seen=d.history and d.history.at or nil;d.last_ap=d.history and d.history.ap or nil
+   d.online=d.activity and 'online' or 'unknown'
+   if d.activity then d.reason='近期网络活动仅证明设备可达，不据此推断 Wi-Fi 或 AP 归属'
+   elseif d.history then d.reason='仅有历史接入关系，没有足够的当前在线证据' end
   end
-  d.parents=nil;d.history=nil;d.current=nil;d.grace=nil;d.activity=nil
+  d.candidates=nil;d.history=nil;d.disconnect=nil;d.activity=nil
  end
  return devices
 end

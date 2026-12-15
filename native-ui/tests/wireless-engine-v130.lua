@@ -1,31 +1,38 @@
 local root=arg[1] or 'native-ui/wireless-engine'
-local E=dofile(root..'/collector.lua')
-local bridge=dofile(root..'/adapters/legacy-bridge.lua')
-local m='12:84:22:10:a7:ab'
-local cam='02:00:00:00:00:02'
-local mode='ok'
+local E=dofile(root..'/collector.lua');local N=dofile(root..'/normalizer.lua')
+local mac='12:84:22:10:a7:ab';local cam='02:00:00:00:00:02';local mode='ok'
 local function provider(t,now)
- if mode=='fail' and t.id=='a' then error('timeout') end
- local clients={}
- if t.id=='a' and mode~='empty' and mode~='roam' then clients={{mac=m,wireless=true,parent='ap-a',band='5GHz'},{mac=cam,wireless=true,parent='ap-a'}} end
- if t.id=='b' and mode=='roam' then clients={{mac=m,wireless=true,parent='ap-b',band='6GHz'}} end
- return {valid=true,at=now,clients=clients}
+ if mode=='fail'and t.id=='a'then error('timeout')end
+ if mode=='empty'then return {valid=true,at=now,clients={},source='empty-but-not-authoritative'}end
+ if t.id=='a'and mode~='roam'then return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-a',band='5GHz'},{mac=cam,wireless=true,parent='ap-a'}},source='fixture'}end
+ if t.id=='b'and mode=='roam'then return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-b',band='6GHz'}},source='fixture'}end
+ return {valid=true,at=now,clients={},source='fixture'}
 end
 local targets={{id='a',vendor='linksys',interval=30},{id='b',vendor='asus',interval=30}}
-local adapters={linksys=bridge(provider),asus=bridge(provider)}
-local e=E.new(root,targets,adapters)
-assert(#e:due(100)==2)
-assert(e:collect('a',100) and e:collect('b',100))
-local d=e:resolve({},100);assert(d[m].ap=='ap-a' and d[m].online=='online' and d[cam].online=='online')
-local saved=e:export(100)
-local reboot=E.new(root,targets,adapters);reboot:restore(saved,110)
-d=reboot:resolve({},110);assert(d[m].last_ap=='ap-a' and d[m].online=='unknown')
-assert(reboot:collect('a',110));assert(reboot:resolve({},110)[m].online=='online')
+local e=E.new(root,targets,{linksys=provider,asus=provider})
+assert(#e:due(100)==2);assert(e:collect('a',100)and e:collect('b',100))
+local d=e:resolve({},100);assert(d[mac].ap=='ap-a'and d[mac].online=='online'and d[cam].online=='online')
+local saved=e:export(100);local reboot=E.new(root,targets,{linksys=provider,asus=provider});assert(reboot:restore(saved,110))
+d=reboot:resolve({},110);assert(d[mac].last_ap=='ap-a'and d[mac].online=='unknown'and d[mac].association=='historical')
+assert(reboot:collect('a',110));assert(reboot:resolve({},110)[mac].online=='online')
 mode='fail';assert(not e:collect('a',130));assert(e:collect('b',130))
-d=e:resolve({},130);assert(d[m].online=='stale' and d[m].last_ap=='ap-a')
-assert(e:resolve({[m]={kind='traffic',at=130}},130)[m].online=='online')
+d=e:resolve({},130);assert(d[mac].online=='online'and d[mac].ap=='ap-a')
 assert(e.slots.a.next_at==135 and e.slots.b.next_at==160)
-mode='empty';assert(e:collect('a',135));d=e:resolve({},135);assert(d[m].association=='historical' and d[m].online=='unknown')
-mode='roam';assert(e:collect('b',160));d=e:resolve({},160);assert(d[m].ap=='ap-b' and d[m].radio=='6GHz')
+mode='empty';assert(e:collect('a',135));d=e:resolve({},135);assert(d[mac].association=='current'and d[mac].ap=='ap-a')
+mode='roam';assert(e:collect('b',160));d=e:resolve({},160);assert(d[mac].ap=='ap-b'and d[mac].radio=='6GHz')
 assert(e:resolve({[cam]={kind='static_binding',at=160}},160)[cam].online=='unknown')
-print('Independent wireless engine phase 1 fixtures passed')
+local dis=E.new(root,targets,{linksys=function(t,now)return {valid=true,at=now,clients={},disconnects={{mac=mac,at=now,source='explicit AP disconnect'}}}end,asus=provider})
+dis:collect('a',100);assert(dis:resolve({},100)[mac].online=='offline')
+local empty=E.new(root,{{id='a',vendor='x',interval=30}},{x=function(t,now)return {valid=true,authoritative=true,at=now,clients={}}end})
+empty.slots.a.current={[mac..'|ap-a|']={mac=mac,ap='ap-a',medium='wireless',at=80,target='a'}}
+assert(empty:collect('a',100));d=empty:resolve({},100);assert(d[mac].association=='historical'and d[mac].online=='unknown')
+local L=dofile(root..'/adapters/linksys.lua')(root)
+local lr=L.parse({result='OK',output={devices={{friendlyName='phone',connections={{macAddress=mac,connectionType='Wireless',parentDeviceID='mesh-1'}}}}}},{result='OK'},100,'192.168.2.3')
+assert(lr.valid and #lr.clients==1 and lr.clients[1].wireless and lr.clients[1].mac==mac)
+local O=dofile(root..'/adapters/omada.lua')(root)
+local om=O.parse({errorCode=0,result={data={{mac=mac,wireless=true,apMac='02:00:00:00:00:10',active=true}}}},100)
+assert(om.valid and #om.clients==1 and om.clients[1].parent=='02:00:00:00:00:10')
+local H=dofile(root..'/adapters/h3c.lua')(root)
+local hs=H.snmp('',100,{ok=true});assert(hs.valid and #hs.clients==0)
+assert(N.mac(mac)==mac and N.mac('01:00:5e:00:00:01')==nil)
+print('Independent wireless engine core and adapter fixtures passed')
