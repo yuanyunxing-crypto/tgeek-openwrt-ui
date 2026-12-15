@@ -208,3 +208,14 @@ local Scheduler=dofile(root..'/scheduler.lua')
 local tuned=Config.normalize({{address='192.168.2.44',kind='http',vendor='linksys',username='admin',password='secret',interval=45,retry=8,fresh=120,grace=300}})
 local tuned_policy=Scheduler.policy(tuned[1])
 assert(tuned_policy.interval==45 and tuned_policy.retry==8 and tuned_policy.fresh==120 and tuned_policy.grace==300)
+
+local reboot_ap=E.new(root,{{id='ap-reboot',vendor='linksys',interval=30}},{linksys=function(target,now)
+ if now==3030 then error('AP rebooting / API temporarily unavailable')end
+ return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-after-reboot',band='5GHz'}}}
+end})
+assert(reboot_ap:collect('ap-reboot',3000))
+assert(not reboot_ap:collect('ap-reboot',3030))
+assert(reboot_ap:resolve({},3030)[mac].online=='online')
+assert(reboot_ap:collect('ap-reboot',3035))
+local recovered=reboot_ap:resolve({},3035)[mac]
+assert(recovered.online=='online' and recovered.ap=='ap-after-reboot' and recovered.last_seen==3035)
