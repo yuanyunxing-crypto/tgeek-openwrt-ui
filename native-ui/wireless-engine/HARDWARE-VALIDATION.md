@@ -4,11 +4,11 @@
 
 本阶段验证真实设备和真实链路，不把解析器 fixture 或 GitHub Actions 通过当成硬件兼容认证。
 
-- 唯一开发分支：`develop/v1.3.0-wireless-engine`。
-- V1.2.27 稳定分支不修改。
+- 唯一开发分支：`develop/v1.3.0-wireless-engine-v1.2.28`。
+- V1.2.28 正式发布分支不修改；完整 UI 回退使用 V1.2.28 的 IPK/APK。
 - 新引擎安装后默认关闭；生产路由器默认仍由旧版无线采集。
 - 不修改 OpenWrt 网络、防火墙、DHCP、路由、hostapd、交换机 FDB 或 PVE 配置。
-- 只有在测试设备、维护窗口和回退路径都准备好后，才启用 V1.3.0。
+- 只有在测试设备、维护窗口和 V1.2.28 完整回退包均准备好后，才启用 V1.3.0。
 - 不在聊天、Issue 或测试记录中提交 AP 密码、Cookie、Token、SNMP community、SSH 私钥或完整密钥文件。
 
 ## 2. 品牌与型号验证清单
