@@ -1,3 +1,10 @@
+## V1.3.0 Development (based on V1.2.28)
+
+- New development branch starts from the exact V1.2.28 release tree and retains its wireless recovery, switch, PVE and UI behavior.
+- Adds an independent, opt-in wireless engine with vendor adapters, scheduler, normalization, state machine, recovery cache and topology bridge.
+- Engine remains disabled after package installation; legacy AP collection stays active until explicitly enabled.
+- Full package rollback target is V1.2.28 for both OpenWrt 24 IPK and OpenWrt 25 APK. No production release is made by this branch.
+
 ## V1.2.28
 
 - 仅保存最近有效无线关联历史；失败不刷新历史证据时间，历史数据不代表当前在线。

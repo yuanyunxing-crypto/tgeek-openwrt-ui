@@ -570,6 +570,96 @@ function lanDevices(output, flowState, stale) {''')
  if src.count(anchor)!=2:raise ValueError("wireless history normalize anchor")
  recovery="local wh=dofile('/usr/share/tgeek-panel/topology-wireless-history.lua');local hfile=io.open('/etc/tgeek-panel/wireless-history-v1.json','rb');if hfile then local raw=hfile:read(32769);hfile:close();if raw and #raw<=32768 then local ok,h=pcall(json.parse,raw);if ok then result=wh.recover(result,h)end end end;"
  f.write_text(src.replace(anchor,"result=access.guardApPortBoundary(result);"+recovery+"result=access.finalizeClients(result,evidence.contains)"))
+ # V1.3.0 independent wireless engine: install beside the verified Panel,
+ # but do not enable it or replace the legacy collector by default.
+ protected_rel=[
+  "usr/libexec/tgeek-topology-switches.lua",
+  "usr/libexec/tgeek-topology-pve.lua",
+  "usr/share/tgeek-panel/topology-access.lua",
+  "usr/share/tgeek-panel/topology-pve.lua",
+  "usr/share/tgeek-panel/topology-snmp.lua",
+  "usr/share/tgeek-panel/topology-wireless.lua",
+ ]
+ protected_before={rel:hashlib.sha256((a.output/rel).read_bytes()).hexdigest() for rel in protected_rel}
+ protected_manifest=a.output/"usr/share/tgeek-panel/wireless-engine-protected.sha256"
+ protected_manifest.parent.mkdir(parents=True,exist_ok=True)
+ protected_manifest.write_text("".join(digest+"  /"+rel+"\n" for rel,digest in protected_before.items()))
+ engine_src=pathlib.Path(__file__).resolve().parents[1]/"wireless-engine"
+ engine_dst=a.output/"usr/share/tgeek-wireless-engine"
+ for source in engine_src.rglob("*.lua"):
+  rel=source.relative_to(engine_src)
+  target=engine_dst/rel
+  target.parent.mkdir(parents=True,exist_ok=True)
+  shutil.copy2(source,target)
+ daemon=a.output/"usr/libexec/tgeek-wireless-engine-daemon.lua"
+ daemon.parent.mkdir(parents=True,exist_ok=True)
+ shutil.copy2(engine_src/"daemon.lua",daemon);daemon.chmod(0o755)
+ shutil.copy2(engine_src/"topology-bridge.lua",a.output/"usr/share/tgeek-panel/topology-wireless-engine-bridge.lua")
+ mode_src=engine_src/"tgeek-wireless-engine-mode"
+ mode_dst=a.output/"usr/libexec/tgeek-wireless-engine-mode"
+ shutil.copy2(mode_src,mode_dst);mode_dst.chmod(0o755)
+ init_src=engine_src/"init.d/tgeek-wireless-engine"
+ init_dst=a.output/"etc/init.d/tgeek-wireless-engine"
+ init_dst.parent.mkdir(parents=True,exist_ok=True)
+ shutil.copy2(init_src,init_dst);init_dst.chmod(0o755)
+ ap_merge=a.output/"usr/share/tgeek-panel/topology-ap.lua"
+ ap_text=ap_merge.read_text()
+ old_controller="""if a.controller and n.kind=='router' then
+      n.info.linksys_controller={source='领势 JNAP 登录成功',at=s.at};n.evidence='领势控制器本轮 JNAP 登录成功';ids[id]=n
+     else"""
+ new_controller="""if a.controller and n.kind=='router' then
+      if a.controller_protocol and a.controller_protocol~='linksys' then
+       n.info.ap_controller={vendor=txt(a.controller_protocol),source=s.source,at=s.at};n.evidence='AP 控制器本轮管理接口认证成功'
+      else
+       n.info.linksys_controller={source='领势 JNAP 登录成功',at=s.at};n.evidence='领势控制器本轮 JNAP 登录成功'
+      end
+      ids[id]=n
+     else"""
+ if ap_text.count(old_controller)!=1:raise ValueError("V1.3.0 generic AP controller anchor missing")
+ ap_merge.write_text(ap_text.replace(old_controller,new_controller))
+ collect=a.output/"usr/libexec/tgeek-topology-collect"
+ collect_text=collect.read_text()
+ old_wireless='''lua /usr/libexec/tgeek-topology-wireless.lua "$work" prepare 2>/dev/null || :
+for job in "$work"/wireless-[0-3]; do
+    [ -d "$job" ] || continue
+    timeout 18 lua /usr/libexec/tgeek-topology-wireless.lua "$job" collect &
+done'''
+ new_wireless='''if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then
+    [ ! -s /var/run/tgeek-wireless/engine.json ] || head -c 131073 /var/run/tgeek-wireless/engine.json > "$work/wireless-engine"
+else
+    lua /usr/libexec/tgeek-topology-wireless.lua "$work" prepare 2>/dev/null || :
+    for job in "$work"/wireless-[0-3]; do
+        [ -d "$job" ] || continue
+        timeout 18 lua /usr/libexec/tgeek-topology-wireless.lua "$job" collect &
+    done
+fi'''
+ if collect_text.count(old_wireless)!=1:raise ValueError("V1.3.0 topology collector anchor missing")
+ collect.write_text(collect_text.replace(old_wireless,new_wireless))
+ normalize=a.output/"usr/libexec/tgeek-topology-normalize.lua"
+ normalize_text=normalize.read_text()
+ anchor_ap="result=ap.merge(result,apSnapshots,evidence.contains)"
+ if normalize_text.count(anchor_ap)!=1:raise ValueError("V1.3.0 topology bridge anchor missing")
+ bridge_code='''local engineProjection=parse('wireless-engine',131072)
+if engineProjection then
+ local bridge=dofile('/usr/share/tgeek-panel/topology-wireless-engine-bridge.lua')
+ local converted=bridge.snapshot(engineProjection,s.at)
+ if converted then
+  apSnapshots[#apSnapshots+1]=converted
+  local diag={address=converted.controller_address or '',kind='v1.3.0',state=converted.valid and 'readable' or 'unavailable',source='TGEEK V1.3.0 unified wireless engine'}
+  wirelessDiagnostics[#wirelessDiagnostics+1]=diag
+  result.ap_sources[#result.ap_sources+1]=diag
+ end
+end
+'''
+ normalize.write_text(normalize_text.replace(anchor_ap,bridge_code+anchor_ap))
+ for rel,expected in protected_before.items():
+  actual=hashlib.sha256((a.output/rel).read_bytes()).hexdigest()
+  if actual!=expected:raise ValueError("V1.3.0 wireless integration changed protected topology source: "+rel)
+ # Explicit opt-in only: no post-install service enable command.
+ import subprocess
+ for generated in (collect,normalize,init_dst,mode_dst):
+  if generated.suffix==".lua":continue
+  subprocess.run(["sh","-n",str(generated)],check=True)
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
