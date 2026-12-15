@@ -169,3 +169,19 @@ assert(h3c_off.valid and #h3c_off.clients==0 and #h3c_off.disconnects==1)
 
 assert(Transport.command_ok(true) and Transport.command_ok(0))
 assert(not Transport.command_ok(false) and not Transport.command_ok(nil) and not Transport.command_ok(1))
+
+local capengine=E.new(root,{{id='cap',vendor='cap',interval=30}},{cap=function(t,now)
+ local rows={};local base=now==1000 and 0 or 192
+ for i=1,192 do rows[#rows+1]={mac=string.format('02:00:00:00:%02x:%02x',math.floor((base+i)/256),(base+i)%256),wireless=true,parent='ap-cap'}end
+ return {valid=true,at=now,clients=rows}
+end})
+assert(capengine:collect('cap',1000));assert(capengine:collect('cap',1030))
+assert((function()local n=0;for _ in pairs(capengine.slots.cap.current)do n=n+1 end;return n end)()<=192)
+assert((function()local n=0;for _ in pairs(capengine.slots.cap.history)do n=n+1 end;return n end)()<=192)
+local many={},{}
+for i=1,140 do
+ local m=string.format('02:01:00:00:%02x:%02x',math.floor(i/256),i%256)
+ many[m]={medium='wireless',association='current',online='online',ap='ap',last_seen=1000+i}
+end
+local limited=Projection.build(many,1200,{}, {})
+assert(#limited.clients==96)

@@ -42,6 +42,16 @@ function M.accept(slot,snapshot)
  return true
 end
 function M.prune(slot,now,ttl)
+ slot.current=slot.current or {};slot.history=slot.history or {};slot.aps=slot.aps or {};slot.disconnects=slot.disconnects or {}
+ for k,r in pairs(slot.current)do if r.at>now or now-r.at>ttl then slot.history[r.mac..'|'..(r.ap or '')]=r;slot.current[k]=nil end end
+ for k,a in pairs(slot.aps)do if a.at>now or now-a.at>ttl then slot.aps[k]=nil end end
+ for k,d in pairs(slot.disconnects)do if d.at>now or now-d.at>ttl then slot.disconnects[k]=nil end end
+ local function trim(map,limit)
+  local rows={};for k,v in pairs(map)do rows[#rows+1]={key=k,at=tonumber(v.at)or 0}end
+  table.sort(rows,function(a,b)if a.at==b.at then return a.key<b.key end return a.at>b.at end)
+  for i=limit+1,#rows do map[rows[i].key]=nil end
+ end
+ trim(slot.current,192);trim(slot.history,192);trim(slot.aps,32);trim(slot.disconnects,192)
  local kept={}
  for k,r in pairs(slot.history or {})do if r.at<=now and now-r.at<=ttl then kept[#kept+1]={k=k,r=r}end end
  table.sort(kept,function(a,b)if a.r.at==b.r.at then return a.k<b.k end return a.r.at>b.r.at end)
