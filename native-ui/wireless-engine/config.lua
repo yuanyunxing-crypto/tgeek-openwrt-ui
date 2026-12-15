@@ -34,7 +34,7 @@ function M.normalize(rows)
     if not t.username or not t.password or not t.controller_id or not t.controller_id:match('^[%w_%-]+$')or not t.site_id or not t.site_id:match('^[%w_%-]+$')then return nil,'Omada API 凭据或站点标识无效'end
    elseif kind=='snmp'then
     t.community=clean(c.community,128)
-    if not t.community or not t.community:match('^[%w_%.@%+%-%/=:]+then return nil,'SNMP 团体名无效'end
+    if not t.community or not t.community:match('^[%w_%.@%+%-%/=:]+$')then return nil,'SNMP 团体名无效'end
    else
     t.username=clean(c.username,48);t.key_name=clean(c.key_name,64)
     if not t.username or not t.username:match('^[%w_][%w_.%-]*$')or not t.key_name or not t.key_name:match('^[%w_][%w_.%-]*$')then return nil,'SSH 只读账号或密钥文件名无效'end

@@ -77,7 +77,7 @@ function M.new(workdir)
  function T.snmp_walk(target,oid,timeout)
   if not target_ok(target)or target.kind~='snmp'or oid~='.1.3.6.1.4.1.25506.2.75.3.1.1.1.5'then return nil end
   local community=target.community
-  if type(community)~='string'or #community<1 or #community>128 or not community:match('^[%w_%.@%+%-%/=:]+then return nil end
+  if type(community)~='string'or #community<1 or #community>128 or not community:match('^[%w_%.@%+%-%/=:]+$')then return nil end
   local conf=workdir..'/snmp.conf';local output=workdir..'/snmp.body'
   if not write(conf,'defVersion 2c\ndefCommunity '..community..'\n')then return nil end
   local binary=run('command -v snmpbulkwalk >/dev/null 2>&1')and 'snmpbulkwalk -Cr12'or 'snmpwalk'
