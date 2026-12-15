@@ -90,8 +90,8 @@ function M.new(workdir)
   if not target_ok(target)or target.kind~='ssh'or (command~='display wlan client'and command~='show ac-config client')then return nil end
   if type(target.username)~='string'or not target.username:match('^[%w_][%w_.%-]*$')or type(target.key_name)~='string'or not target.key_name:match('^[%w_][%w_.%-]*$')then return nil end
   local key='/etc/tgeek-panel/keys/'..target.key_name;local known='/etc/tgeek-panel/keys/known_hosts';local output=workdir..'/ssh.body'
-  if io.open(key,'rb')==nil or io.open(known,'rb')==nil then return nil end
-  local cmd='umask 077; timeout '..tostring(math.max(3,math.min(7,tonumber(timeout)or 5)))..' ssh -F /dev/null -oBatchMode=yes -oIdentitiesOnly=yes -oIdentityAgent=none -oStrictHostKeyChecking=yes -oGlobalKnownHostsFile=/dev/null -oUserKnownHostsFile='..shell(known)..' -oConnectTimeout=2 -oClearAllForwardings=yes -oForwardAgent=no -oControlMaster=no -oControlPath=none -oProxyCommand=none -i '..shell(key)..' -p '..tonumber(target.port)..' '..shell(target.username..'@'..target.address)..' '..shell(command)..' > '..shell(output)..' 2>/dev/null'
+  local kf=io.open(key,'rb');if not kf then return nil end;kf:close();local hf=io.open(known,'rb');if not hf then return nil end;hf:close()
+  local cmd='umask 077; ulimit -f 256; timeout '..tostring(math.max(3,math.min(7,tonumber(timeout)or 5)))..' ssh -F /dev/null -oBatchMode=yes -oIdentitiesOnly=yes -oIdentityAgent=none -oStrictHostKeyChecking=yes -oGlobalKnownHostsFile=/dev/null -oUserKnownHostsFile='..shell(known)..' -oConnectTimeout=2 -oClearAllForwardings=yes -oForwardAgent=no -oControlMaster=no -oControlPath=none -oProxyCommand=none -i '..shell(key)..' -p '..tonumber(target.port)..' '..shell(target.username..'@'..target.address)..' '..shell(command)..' > '..shell(output)..' 2>/dev/null'
   local ok=run(cmd);local body=ok and read(output,131072)or nil;os.remove(output)
   if not body then return nil end;return {ok=true,body=body}
  end

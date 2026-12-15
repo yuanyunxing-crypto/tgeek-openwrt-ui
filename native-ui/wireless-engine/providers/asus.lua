@@ -7,7 +7,7 @@ return function(root)
  return function(target,now,io)
   if type(io)~='table'or type(io.http)~='function'then return nil end
   local ua='User-Agent: asusrouter-Android-DUTUtil-1.0.0.201'
-  local encoded=b64(target.username..':'..target.password):gsub('+','%%2B'):gsub('/','%%2F'):gsub('=','%%3D')
+  local encoded=b64(target.username..':'..target.password):gsub('%+','%%2B'):gsub('/','%%2F'):gsub('=','%%3D')
   local login=io.http(target,'POST','/login.cgi',{ua,'Content-Type: application/x-www-form-urlencoded'},'login_authorization='..encoded,65536)
   local token=type(login)=='table'and login.asus_token
   if type(token)~='string'or #token>128 or not token:match('^[%w_%-]+$')then return nil end
