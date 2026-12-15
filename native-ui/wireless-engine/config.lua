@@ -11,7 +11,7 @@ local function private4(v)
 end
 function M.normalize(rows)
  if type(rows)~='table'or #rows>4 then return nil,'无线来源配置无效或超过四个'end
- local out={}
+ local out={};local ids={}
  for _,c in ipairs(rows)do
   if type(c)=='table'and c.enabled~=false then
    local address=clean(c.address,15)
@@ -22,7 +22,9 @@ function M.normalize(rows)
    if not allowed then return nil,'品牌与采集协议组合不受支持'end
    local port=tonumber(c.port)or(kind=='omada'and 8043 or kind=='snmp'and 161 or kind=='ssh'and 22 or c.https and 443 or 80)
    if port%1~=0 or port<1 or port>65535 then return nil,'AP 管理端口无效'end
-   local t={id=address..'-'..kind..'-'..port..(c.site_id and '-'..tostring(c.site_id)or ''),address=address,kind=kind,vendor=vendor,port=port,https=c.https==true,enabled=true,interval=tonumber(c.interval)or 30}
+   local id=address..'-'..kind..'-'..port..(kind=='omada'and '-'..tostring(c.site_id)or '')
+   if ids[id]then return nil,'检测到重复的无线采集来源'end;ids[id]=true
+   local t={id=id,address=address,kind=kind,vendor=vendor,port=port,https=c.https==true,enabled=true,interval=tonumber(c.interval)or 30}
    if kind=='http'then
     t.username=clean(c.username or 'admin',128);t.password=clean(c.password,256)
     if not t.username or not t.password or t.password==''then return nil,'HTTP API 登录信息不完整'end

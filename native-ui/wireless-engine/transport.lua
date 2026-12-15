@@ -15,6 +15,7 @@ local function path_ok(p)
 end
 local function write(path,data)
  local f=io.open(path,'wb');if not f then return false end
+ os.execute('chmod 600 '..shell(path)..' 2>/dev/null')
  local ok=f:write(data);local closed=f:close()
  return ok~=nil and closed~=nil
 end
@@ -81,7 +82,7 @@ function M.new(workdir)
   if not write(conf,'defVersion 2c\ndefCommunity '..community..'\n')then return nil end
   local binary=run('command -v snmpbulkwalk >/dev/null 2>&1')and 'snmpbulkwalk -Cr12'or 'snmpwalk'
   local dest='udp:'..target.address..':'..tonumber(target.port)
-  local cmd='umask 077; SNMPCONFPATH='..shell(workdir)..' SNMP_PERSISTENT_DIR='..shell(workdir)..' MIBS= timeout '..tostring(math.max(2,math.min(5,tonumber(timeout)or 3)))..' '..binary..' -v 2c -t .6 -r 0 -On -Ox -m '..shell('')..' '..shell(dest)..' '..shell(oid)..' > '..shell(output)..' 2>/dev/null'
+  local cmd='umask 077; ulimit -f 256; SNMPCONFPATH='..shell(workdir)..' SNMP_PERSISTENT_DIR='..shell(workdir)..' MIBS= timeout '..tostring(math.max(2,math.min(5,tonumber(timeout)or 3)))..' '..binary..' -v 2c -t .6 -r 0 -On -Ox -m '..shell('')..' '..shell(dest)..' '..shell(oid)..' > '..shell(output)..' 2>/dev/null'
   local ok=run(cmd);local body=ok and read(output,131072)or nil;os.remove(conf);os.remove(output)
   if not body then return nil end
   return {ok=true,body=body,authoritative=false}

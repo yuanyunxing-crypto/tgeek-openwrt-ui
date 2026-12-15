@@ -1,0 +1,16 @@
+local M={}
+function M.build(devices,now,diagnostics)
+ local out={version=1,sampled_at=now,clients={},history={},diagnostics=diagnostics or {}}
+ for mac,d in pairs(devices or {})do
+  if d.medium=='wireless'then
+   if d.association=='current'or d.association=='stale'then
+    out.clients[#out.clients+1]={mac=mac,wireless=true,parent=d.ap,ap=d.ap,ap_state=d.parent_state,ip=d.ip,name=d.name,ssid=d.ssid,bssid=d.bssid,radio=d.radio,online=d.online,association=d.association,last_seen=d.last_seen,source=d.source,reason=d.reason}
+   elseif d.association=='historical'or d.association=='disconnected'then
+    out.history[#out.history+1]={mac=mac,wireless=true,last_ap=d.last_ap,online=d.online,association=d.association,last_seen=d.last_seen,reason=d.reason}
+   end
+  end
+ end
+ table.sort(out.clients,function(a,b)return a.mac<b.mac end);table.sort(out.history,function(a,b)return a.mac<b.mac end)
+ return out
+end
+return M

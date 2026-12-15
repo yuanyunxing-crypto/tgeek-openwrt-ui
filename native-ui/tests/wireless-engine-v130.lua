@@ -54,3 +54,16 @@ local normalized=assert(Config.normalize({{address='192.168.2.3',kind='http',ven
 assert(#normalized==1 and normalized[1].id=='192.168.2.3-http-80')
 assert(not Config.normalize({{address='8.8.8.8',kind='http',vendor='auto',username='admin',password='test'}}))
 print('Independent wireless engine core, adapters, providers, transport and config fixtures passed')
+
+local Projection=dofile(root..'/projection.lua')
+local projected=Projection.build({
+ [mac]={medium='wireless',association='current',online='online',ap='ap-a',parent_state='resolved',ssid='Home',radio='5GHz',last_seen=200},
+ [cam]={medium='wireless',association='historical',online='unknown',last_ap='ap-b',last_seen=100},
+ ['02:00:00:00:00:03']={medium='wired',association='current',online='online'}
+},200,{a={status='partial'}})
+assert(#projected.clients==1 and projected.clients[1].mac==mac and projected.clients[1].parent=='ap-a')
+assert(#projected.history==1 and projected.history[1].last_ap=='ap-b')
+assert(projected.switches==nil and projected.pve==nil)
+local conflict=E.new(root,targets,{linksys=function(t,now)return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-a'}}}end,asus=function(t,now)return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-b'}}}end})
+conflict:collect('a',200);conflict:collect('b',200)
+d=conflict:resolve({},200);assert(d[mac].online=='online' and d[mac].ap==nil and d[mac].parent_state=='unresolved')
