@@ -43,7 +43,7 @@ function M.snapshot(target,raw,now)
    if m and not ap_seen[m]then aliases[#aliases+1]=m end
    local addresses={};for _,v in ipairs(type(a.addresses)=='table' and a.addresses or {})do local x=ip(v);if x and #addresses<8 then addresses[#addresses+1]=x end end
    if id and not ap_seen[id]then
-    aps[#aps+1]={id=id,mac=m,macs=aliases,addresses=addresses,name=text(a.name,96),parent=text(a.parent,96),online=a.online==true,controller=a.controller==true,backhaul_wireless=a.backhaul_wireless==true,source=text(a.source or raw.source,96),at=raw.at,target=target.id}
+    aps[#aps+1]={id=id,mac=m,macs=aliases,addresses=addresses,name=text(a.name,96),parent=text(a.parent,96),online=a.online==true,controller=a.controller==true,discovered=a.discovered==true,hint_online=a.hint_online==true,backhaul_current=a.backhaul_current==true,backhaul_wireless=a.backhaul_wireless==true,backhaul_evidence=text(a.backhaul_evidence,128),source=text(a.source or raw.source,96),at=raw.at,target=target.id}
     ap_seen[id]=true;if m then ap_seen[m]=true end
    end
   end

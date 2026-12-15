@@ -1,26 +1,31 @@
 return function(root)
  local C=dofile(root..'/adapters/common.lua');local M={}
  function M.parse(devices,backhaul,at,address)
-  devices=C.obj(devices);backhaul=C.obj(backhaul);local out=C.base(at,'Linksys JNAP GetDevices3');out.aps={}
+  devices=C.obj(devices);backhaul=C.obj(backhaul);local out=C.base(at,'Linksys JNAP GetDevices3');out.aps={};out.controller_online=false;out.controller_address=address
   local list=C.obj(devices.output).devices
   if devices.result~='OK'or type(list)~='table'then return out end
   out.valid=true;out.partial=devices.truncated==true
-  local node_ids={};local node_map={}
+  local node_ids={};local node_map={};local controller_id,controller_count=nil,0
   for _,d in ipairs(list)do if type(d)=='table'and type(d.nodeType)=='string'and type(d.deviceID)=='string'and #d.deviceID<=80 then
    node_ids[d.deviceID]=true;local macs,addresses={},{}
    for _,c in ipairs(C.obj(d.connections))do local m=C.mac(c.macAddress);if m then macs[#macs+1]=m end;if C.ip(c.ipAddress)then addresses[#addresses+1]=c.ipAddress end end
    for _,i in ipairs(C.obj(d.knownInterfaces))do local m=C.mac(i.macAddress);if m then macs[#macs+1]=m end end
    local unique,seen={},{};for _,m in ipairs(macs)do if not seen[m]then unique[#unique+1]=m;seen[m]=true end end
-   local ap={id=d.deviceID,mac=unique[1],macs=unique,addresses=addresses,name=C.text(d.friendlyName),online=#C.obj(d.connections)>0,controller=false,source=out.source}
+   local controller=false;for _,ip in ipairs(addresses)do if ip==address then controller=true end end
+   local ap={id=d.deviceID,mac=unique[1],macs=unique,addresses=addresses,name=C.text(d.friendlyName),online=#C.obj(d.connections)>0,discovered=true,controller=controller,source=out.source}
    for _,ip in ipairs(addresses)do if ip==address then ap.controller=true;ap.online=true end end
    node_map[d.deviceID]=ap;out.aps[#out.aps+1]=ap
+   if controller then controller_id=d.deviceID;controller_count=controller_count+1 end
   end end
+  if controller_count==1 then node_map[controller_id].online=true;out.controller_online=true
+  else local id='linksys-controller:'..(address or 'configured');local root={id=id,addresses=address and {address}or {},name='Linksys 控制器',online=true,discovered=true,controller=true,source=out.source};out.aps[#out.aps+1]=root;node_map[id]=root;out.controller_online=true end
   for _,b in ipairs(C.obj(C.obj(backhaul.output).backhaulDevices))do
    local id=b.deviceUUID or b.deviceID;local ap=node_map[id];if ap then
+    ap.backhaul_current=true;ap.online=true
     local parent,count=nil,0
     for _,candidate in ipairs(out.aps)do for _,ip in ipairs(candidate.addresses)do if ip==b.parentIPAddress then parent=candidate.id;count=count+1 end end end
     if count==1 and parent~=id then ap.parent=parent end
-    ap.backhaul_wireless=C.medium(b.connectionType)=='wireless'
+    ap.backhaul_wireless=C.medium(b.connectionType)=='wireless';ap.backhaul_evidence='Linksys 当前 GetBackhaulInfo 回程记录'
    end
   end
   for _,d in ipairs(list)do if type(d)=='table'and not d.nodeType then

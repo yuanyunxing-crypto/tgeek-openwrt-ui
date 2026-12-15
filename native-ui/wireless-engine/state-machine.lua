@@ -23,7 +23,9 @@ function M.resolve(slots,activity,now)
     local copy={};for k,v in pairs(a)do copy[k]=v end
     copy.status=fresh(a.at,now,s.policy.fresh)and 'fresh'or fresh(a.at,now,s.policy.grace)and 'stale'or 'historical'
     copy.online=a.online==true and copy.status=='fresh'
-    copy.discovered=true
+    copy.hint_online=a.hint_online==true and copy.status=='fresh'
+    copy.backhaul_current=a.backhaul_current==true and copy.status=='fresh'
+    copy.discovered=a.discovered==true or copy.online or copy.hint_online
     access_points[id]=copy
    end
   end

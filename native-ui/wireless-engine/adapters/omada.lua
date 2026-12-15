@@ -10,7 +10,7 @@ return function(root)
    local active=C.bool(c.active);local m=C.mac(c.mac)
    if m and active~=false and medium~=nil then
     local ap=medium and C.mac(c.apMac)or nil
-    if ap and not aps_seen[ap]then out.aps[#out.aps+1]={id=ap,mac=ap,online=true,source=out.source};aps_seen[ap]=true end
+    if ap and not aps_seen[ap]then out.aps[#out.aps+1]={id=ap,mac=ap,online=true,discovered=true,source=out.source};aps_seen[ap]=true end
     out.clients[#out.clients+1]=C.row(m,medium,ap,c.ip,c.name,out.source,{ssid=c.ssid,bssid=c.bssid,radio=c.band})
    end
   end
