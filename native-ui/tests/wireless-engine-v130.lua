@@ -77,7 +77,7 @@ local asus_io={http=function(t,method,path,headers,body)
 end}
 local ar=Asus({username='u',password='~',port=80,address='192.168.2.3'},300,asus_io)
 assert(ar and ar.valid and #ar.clients==1 and ar.clients[1].parent=='02:00:00:00:00:10')
-assert(asus_calls[1].body=='login_authorization=dDp%2B')
+assert(asus_calls[1].body=='login_authorization=dTp%2B')
 local Xiaomi=dofile(root..'/adapters/xiaomi.lua')(root)
 local xr=Xiaomi.parse({code=0,list={{mac=mac,online=0,type=1}}},{},300,{})
 assert(xr.valid and #xr.clients==0)
