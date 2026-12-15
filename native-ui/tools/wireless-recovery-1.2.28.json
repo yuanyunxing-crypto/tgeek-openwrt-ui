@@ -1,0 +1,22 @@
+[
+  {
+    "path": "usr/share/tgeek-panel/topology-access.lua",
+    "old": "local confirmed=newKind~=nil and newAt~=nil and (not at or newAt>at)",
+    "new": "local confirmed=newKind~=nil and newAt~=nil and (not at or newAt>at or (newMedium=='wireless' and newKind=='wireless' and n.parent==last.parent and newAt==at))"
+  },
+  {
+    "path": "usr/share/tgeek-panel/topology-wireless.lua",
+    "old": "local medium=types.wireless and 'wireless'or 'wired'",
+    "new": "local medium=types.wireless and 'wireless'or 'wired'\n   -- Only the chosen medium's observations may advance its timestamp.\n   at=0;for _,r in ipairs(rows)do if r.wireless==(medium=='wireless')then at=math.max(at,r.at)end end\n   if medium=='wireless' and n.state~='associated_unverified' then n.state='associated' end"
+  },
+  {
+    "path": "usr/libexec/tgeek-topology-wireless.lua",
+    "old": "now-previous.at<60 then",
+    "new": "now-previous.at<(previous.valid==true and 60 or 10) then"
+  },
+  {
+    "path": "usr/libexec/tgeek-panel-topology",
+    "old": "            mv \"$work/time\" \"$state/time\"",
+    "new": "            mv \"$work/time\" \"$state/time\"\n            timeout 2 lua /usr/share/tgeek-panel/topology-wireless-history-save.lua \"$state/sample\" 2>/dev/null || :"
+  }
+]

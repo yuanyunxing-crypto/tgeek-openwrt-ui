@@ -1,44 +1,8 @@
-# TGEEK UI V1.2.28 — 无线采集恢复与回滚保护
+# V1.2.28 wireless recovery (development)
 
-## 本版目标
+- Shared AP merge: fresh cached association at the same timestamp and parent stays current; new observations use the selected medium timestamp, valid wireless records mark associated. Failed vendor-cache TTL reduced to 10 seconds; request scheduling remains unchanged.
+- Root-only bounded association history in /etc/tgeek-panel/wireless-history-v1.json (MAC, AP identity and original timestamp only; max 96, 24h, atomic writes, 5-minute change/1-hour unchanged write limits). Restores only an existing client with unique existing AP identity and no contradictory physical/explicit wired, manual or PVE evidence. Historical record cannot establish online status. No additional network probe, OpenWrt network changes, or new vendor API assumptions.
+- New tests for shared vendor merge, cached samples, reboot history, roaming and boundaries. Actual hardware and cold-start without saved associations remain unverified. Linksys stale Station records are not promoted to live without reliable evidence; unsupported vendor APIs remain unsupported.
+- Rollback: retain release/v1.2.27 unchanged; install both original signed APK or IPK packages using its fixed installation guide and verified checksums. Back up /etc/tgeek-panel and UI config first; new wireless-history-v1.json is ignored by older version. No factory reset or network restart.
 
-修复 OpenWrt 重启而 AP 不重启时，AP 管理 API 在启动窗口内暂时不可达、失败响应被错误缓存，导致无线终端长期停留在「Wi-Fi · 上次」的问题。修改放在 TGEEK Panel 通用 AP 采集层，适用于所有已配置且使用相同采集框架的 AP/AC 来源，不为 MX5300 单独写死设备规则。
-
-## 变更范围
-
-- 对每个已配置 AP/AC 来源独立采集；本轮采集失败时只重试该来源一次，其他来源继续独立工作。
-- 只有结构有效的成功响应写入 last-good 缓存。网络启动瞬态失败、认证失败或无效响应不会覆盖上次成功数据，也不会被当作 60 秒有效缓存。
-- 下次采集可重新尝试；Linksys JNAP 的 `result=OK` 但缺少 `output.devices` 时判为无效响应，结构正确的空设备表仍视为有效空结果。
-- 新增模拟 AP 管理 API 首次失败、随后成功的回归测试，验证不重启 AP 也能再次采集。
-- 保持现有终端历史接入、品牌适配器隔离和诊断数据路径。
-
-## 明确不变
-
-- 不写入或修改 OpenWrt 网络接口、桥接、VLAN、DHCP、DNS、防火墙、NAT、路由、无线配置及转发规则。
-- 不改交换机 SNMP、FDB、VLAN、物理端口速率、端口定位和终端交换机关系代码。
-- 不改 PVE 环境识别、Exporter、宿主配对、VM 身份或 PVE 拓扑代码。
-- 不改 UI 拓扑布局、采集 UI 心跳或现有用户配置文件格式。
-- 不为一个 AP 的错误关闭其他 AP 的采集。
-
-## 在线状态边界
-
-本版修复的是 AP 采集启动恢复和负缓存。AP 返回的客户端表如果确实缺少某台设备，系统不能仅凭 DHCP 租约、静态 IP、历史 MAC 或 conntrack 推断当前 Wi-Fi 关联。应保留历史接入并标记采集来源状态；只有当前有效关联或其他足够新鲜的在线证据才能确认在线。不同 AP 固件对当前 Station/客户端表的支持仍需按型号实测，不能宣称所有品牌 API 均已验证。
-
-## 回滚
-
-保留 V1.2.27 正式发布分支和原始 IPK/APK。升级前安装文档会将 `/etc/tgeek-panel`、相关 TGEEK UCI 配置和 LuCI 主题选择备份到 root 私有目录。若发现回归，运行：
-
-```sh
-sh /root/TGEEK-UI-1.2.28-Rollback.sh
-```
-
-该脚本从固定 V1.2.27 发布分支下载原包，校验 SHA256；25.12 还校验并导入 V1.2.27 公钥后验证 APK 签名，再执行包降级。脚本只恢复 TGEEK UI 包和主题选择，不重启网络、不改防火墙、不恢复整份 OpenWrt 配置。备份文件保留供人工核对。
-
-## 验收要求
-
-1. OpenWrt 重启，AP 不重启；首次采集失败时只对该来源进行一次有界重试。
-2. 单个 AP 不可达时，其他 AP/AC 仍能采集。
-3. 无效响应不覆盖 last-good 缓存；恢复后自动更新成功缓存。
-4. 交换机物理端口、终端 SNMP 速率和 PVE 拓扑回归测试通过。
-5. OpenWrt 24.10 IPK 与 25.12 APK 构建、签名、摘要、安装及回滚脚本检查通过。
-6. 真实 AP 型号/固件的在线恢复行为仍须在设备上验证后才能视为实机通过。
+既有 V1.2.28 回滚脚本仍保留，见根目录 TGEEK-UI-1.2.28-Rollback.sh。

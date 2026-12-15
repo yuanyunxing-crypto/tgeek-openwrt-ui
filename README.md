@@ -1,6 +1,6 @@
 # TGEEK UI V1.2.28
 
-原生 LuCI 极简主题，内嵌 TGEEK Panel r51 监控与应用中心。
+原生 LuCI 极简主题，内嵌 TGEEK Panel r50 监控与应用中心。
 
 ## 下载与安装
 - [在线安装／离线升级文档](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.2.28/TGEEK-UI-1.2.28-Install.md)
@@ -12,8 +12,8 @@
 - [PVE 配对](TGEEK-UI-PVE-Install.md)
 
 ## V1.2.28 更新
-- 统一 AP/AC 采集层增加独立有界重试，避免 OpenWrt 重启后 AP 管理接口短暂不可达造成负缓存。
-- 只有结构有效的成功响应才更新 last-good 缓存；失败不会覆盖上次成功数据。
+- 仅保存最近有效无线关联历史；失败不刷新历史证据时间，历史数据不代表当前在线。
+- 仅保存最近有效无线关联历史；失败不刷新历史证据时间，历史数据不代表当前在线。
 - 不修改 OpenWrt 网络功能、交换机物理端口识别和 PVE 拓扑；保留 V1.2.27 原包及回滚脚本。
 - 继承 V1.2.27 的物理机/PVE 环境识别；真实 AP 型号与固件行为仍需实机验证。
 

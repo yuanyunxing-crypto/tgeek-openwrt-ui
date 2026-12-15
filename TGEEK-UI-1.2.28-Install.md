@@ -1,11 +1,11 @@
 # TGEEK UI V1.2.28 在线与离线安装及回滚
 
-适用于原版 OpenWrt 24.10.x（IPK）和 25.12.x（APK）。本版在继承 V1.2.27 物理机/PVE 环境识别的基础上，修复通用 AP/AC 采集恢复与失败负缓存问题。两种软件包以本版 CI 构建结果为准，硬盘温度仍取决于设备、驱动及硬盘盒 SMART 透传能力。原生安装目录不变，下载均在 /tmp 下完成。
+- 仅保存最近有效无线关联历史；失败不刷新历史证据时间，历史数据不代表当前在线。
 
 ## V1.2.28 无线采集恢复与回滚保护
 
-- 所有已配置 AP/AC 来源独立采集；单个来源首次失败时进行一次有界重试，不阻塞其他来源。
-- 只有结构有效的成功响应更新 last-good 缓存；失败响应不覆盖成功数据，也不会成为 60 秒负缓存。
+- 各已配置 AP/AC 来源独立采集，失败缓存有效期缩短至 10 秒；下一次采集允许重试，不额外增加网络请求。
+- 仅保存最近有效无线关联历史；失败不刷新历史证据时间，历史数据不代表当前在线。
 - Linksys JNAP 的成功响应必须包含有效的 output.devices 表；有效空表与错误响应分开处理。
 - 不修改 OpenWrt 网络接口、防火墙、DNS、路由、桥接、VLAN、DHCP 或转发；不改交换机物理端口/FDB/SNMP 和 PVE 拓扑。
 - 保留 V1.2.27 原包，并提供 SHA256/签名验证的回滚脚本。AP 型号/固件仍需实机验证。
@@ -19,7 +19,7 @@
 
 ## 0. 已安装独立 Panel 的设备迁移
 
-新版内嵌 TGEEK Panel r51，与独立 Panel 文件冲突。先通过 LAN SSH 备份监控配置（含私密凭据，请勿分享）：
+新版内嵌 TGEEK Panel r50，与独立 Panel 文件冲突。先通过 LAN SSH 备份监控配置（含私密凭据，请勿分享）：
 
 ```sh
 umask 077
@@ -130,9 +130,9 @@ echo "$BACKUP"
   grep -q 'GetNodesWirelessNetworkConnections' /usr/libexec/tgeek-topology-wireless.lua
   grep -q 'h3c-magic' /usr/share/tgeek-panel/wireless-config.lua
   echo "无线识别兼容性模块文件检查通过"
-  grep -q 'last-known-good' /usr/libexec/tgeek-topology-wireless.lua
+- 仅保存最近有效无线关联历史；失败不刷新历史证据时间，历史数据不代表当前在线。
   grep -q 'timeout 10 lua /usr/libexec/tgeek-topology-wireless.lua' /usr/libexec/tgeek-topology-collect
-  echo "AP 采集恢复与负缓存修复检查通过"
+- 仅保存最近有效无线关联历史；失败不刷新历史证据时间，历史数据不代表当前在线。
   echo "TGEEK UI 1.2.28 安装完成，临时文件位于 $WORK"
 )
 ```
@@ -254,7 +254,7 @@ scp -O luci-theme-tgeek-1.2.28-r1.apk luci-app-tgeek-ui-1.2.28-r1.apk tgeek-ui-p
   grep -q 'h3c-magic' /usr/share/tgeek-panel/wireless-config.lua
   echo "无线识别兼容性模块文件检查通过"
   test -r /usr/libexec/tgeek-topology-wireless.lua
-grep -q 'last-known-good' /usr/libexec/tgeek-topology-wireless.lua
+- 仅保存最近有效无线关联历史；失败不刷新历史证据时间，历史数据不代表当前在线。
 echo "AP 采集恢复模块检查通过"
 echo "TGEEK UI 本地安装完成"
 )

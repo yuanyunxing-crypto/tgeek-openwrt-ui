@@ -23,7 +23,7 @@ def main():
  s=dashboard.read_text()
  def replace(old,new):
   nonlocal s
-  if s.count(old)!=1:raise ValueError("r51 integration anchor missing: "+old[:100])
+  if s.count(old)!=1:raise ValueError("r50 integration anchor missing: "+old[:100])
   s=s.replace(old,new)
  replace("render: function(data) {","render: function(data, scope) {\n        scope = scope || 'hardware';")
  replace("const extras = E('div', {class:'tgeek-panel tgeek-persistent-modules'}, [topology.render(), ...panel.renderExtras()]);","const extras = E('div', {class:'tgeek-panel tgeek-persistent-modules'}, scope === 'hardware' ? panel.renderExtras() : []);")
@@ -155,7 +155,7 @@ def main():
  t=topology.read_text()
  def patch(old,new):
   nonlocal t
-  if t.count(old)!=1:raise ValueError("r51 topology anchor missing: "+old[:100])
+  if t.count(old)!=1:raise ValueError("r50 topology anchor missing: "+old[:100])
   t=t.replace(old,new)
  patch("const height=this.fullscreenShell?(this.viewport.clientHeight||390):typeof window!=='undefined'?Math.max(280,window.innerHeight-240):(this.viewport.clientHeight||390);","const height=this.viewport.clientHeight||390;")
  patch("""const choice=typeof window!=='undefined'
@@ -557,10 +557,23 @@ function lanDevices(output, flowState, stale) {''')
  if src.count(anchor_css)!=1:raise ValueError("compact CSS anchor")
  css=".tg-lan-extra{display:none}"+(pathlib.Path(__file__).parent/"compact-devices-1.2.24.css").read_text()
  f.write_text(src.replace(anchor_css,anchor_css+json.dumps(css)+"+"))
+ # V1.2.28: isolated wireless state recovery; do not replace vendor adapters.
+ for change in json.loads((pathlib.Path(__file__).parent/"wireless-recovery-1.2.28.json").read_text()):
+  f=a.output/change["path"];src=f.read_text()
+  if src.count(change["old"])!=1:raise ValueError("wireless recovery anchor: "+change["path"])
+  f.write_text(src.replace(change["old"],change["new"]))
+ for name in ("topology-wireless-history.lua","topology-wireless-history-save.lua"):
+  f=a.output/"usr/share/tgeek-panel"/name
+  f.write_text((pathlib.Path(__file__).parent/name).read_text())
+ f=a.output/"usr/libexec/tgeek-topology-normalize.lua";src=f.read_text()
+ anchor="result=access.guardApPortBoundary(result);result=access.finalizeClients(result,evidence.contains)"
+ if src.count(anchor)!=2:raise ValueError("wireless history normalize anchor")
+ recovery="local wh=dofile('/usr/share/tgeek-panel/topology-wireless-history.lua');local hfile=io.open('/etc/tgeek-panel/wireless-history-v1.json','rb');if hfile then local raw=hfile:read(32769);hfile:close();if raw and #raw<=32768 then local ok,h=pcall(json.parse,raw);if ok then result=wh.recover(result,h)end end end;"
+ f.write_text(src.replace(anchor,"result=access.guardApPortBoundary(result);"+recovery+"result=access.finalizeClients(result,evidence.contains)"))
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
   subprocess.run(["node","--check",str(generated)],check=True)
 
- print("Embedded Panel r51:",len(list(a.output.rglob("*"))),"paths")
+ print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
 if __name__=="__main__":main()

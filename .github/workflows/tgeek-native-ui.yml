@@ -86,10 +86,10 @@ jobs:
           node native-ui/tests/brand-reset.js
           node native-ui/tests/guest-navigation.js
           node native-ui/tests/connection-count.js
-      - name: Embed verified Panel r51 source
+      - name: Embed verified Panel r50 source
         run: |
-          curl -fL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r51/TGEEK-Panel-1.9.66-r51-Source.tar.gz -o "$RUNNER_TEMP/panel-r51.tar.gz"
-          python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel-r51.tar.gz" "$RUNNER_TEMP/panel-root"
+          curl -fL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel-r50.tar.gz"
+          python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel-r50.tar.gz" "$RUNNER_TEMP/panel-root"
           find "$RUNNER_TEMP/panel-root" -name '*.js' -exec node --check {} \;
           echo "TGEEK_PANEL_ROOT=$RUNNER_TEMP/panel-root" >> "$GITHUB_ENV"
       - name: Test switch device rate projection and reader syntax
@@ -117,8 +117,9 @@ jobs:
           lua5.1 native-ui/tests/attachment-memory.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
           lua5.1 native-ui/tests/device-compat-1.2.24.lua "$TGEEK_PANEL_ROOT"
           node --check "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/wireless.js"
-          grep -q 'last-known-good' "$TGEEK_PANEL_ROOT/usr/libexec/tgeek-topology-wireless.lua"
-          grep -q 'timeout 10 lua /usr/libexec/tgeek-topology-wireless.lua' "$TGEEK_PANEL_ROOT/usr/libexec/tgeek-topology-collect"
+          lua5.1 native-ui/tests/wireless-recovery-1.2.28.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel"
+          luac5.1 -p "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-wireless-history-save.lua"
+          sh -n "$TGEEK_PANEL_ROOT/usr/libexec/tgeek-panel-topology"
           lua5.1 native-ui/tests/ap-uplink-memory.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
           lua5.1 native-ui/tests/ap-port-boundary.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
           lua5.1 native-ui/tests/linksys-jnap.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-ap.lua"
