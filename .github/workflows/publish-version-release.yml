@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: tgeek-release-\${{ github.ref_name }}
+  group: tgeek-release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      GH_TOKEN: \${{ github.token }}
-      VERSION: \${{ github.ref_name == 'release/v1.2.28' && '1.2.28' || '1.3.0' }}
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ github.ref_name == 'release/v1.2.28' && '1.2.28' || '1.3.0' }}
     steps:
       - name: Checkout exact version branch
         uses: actions/checkout@v4
@@ -32,11 +32,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="release/v\${VERSION}"
+          ROOT="release/v$VERSION"
           test -s "$ROOT/ipk/SHA256SUMS"
           test -s "$ROOT/apk/SHA256SUMS"
-          test -s "$ROOT/ipk/"*.ipk
-          test -s "$ROOT/apk/"*.apk
+          for f in "$ROOT"/ipk/*.ipk "$ROOT"/apk/*.apk; do test -s "$f"; done
           (cd "$ROOT/ipk" && sha256sum -c SHA256SUMS)
           (cd "$ROOT/apk" && sha256sum -c SHA256SUMS)
           test -s "$ROOT/apk/tgeek-ui-preview.pem"
@@ -53,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="release/v\${VERSION}"
+          ROOT="release/v$VERSION"
           mkdir -p "$RUNNER_TEMP/tgeek-release-assets"
           cp "$ROOT"/ipk/*.ipk "$RUNNER_TEMP/tgeek-release-assets/"
           cp "$ROOT"/apk/*.apk "$RUNNER_TEMP/tgeek-release-assets/"
@@ -95,21 +94,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="v\${VERSION}"
-          TITLE="TGEEK UI V\${VERSION}"
+          TAG="v$VERSION"
+          TITLE="TGEEK UI V$VERSION"
           if [ "$VERSION" = "1.3.0" ]; then
             TITLE="TGEEK UI V1.3.0 (Preview)"
-            gh release create "$TAG" \
-              --target "$GITHUB_SHA" \
-              --title "$TITLE" \
-              --notes-file "$RUNNER_TEMP/release-notes.md" \
-              --prerelease
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease
           else
-            gh release create "$TAG" \
-              --target "$GITHUB_SHA" \
-              --title "$TITLE" \
-              --notes-file "$RUNNER_TEMP/release-notes.md"
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
           gh release upload "$TAG" "$RUNNER_TEMP"/tgeek-release-assets/*
-          gh release view "$TAG" --json tagName,isPrerelease,url,assets \
-            --jq '{tagName,isPrerelease,url,assets: [.assets[].name]}'
+          gh release view "$TAG" --json tagName,isPrerelease,url,assets --jq '{tagName,isPrerelease,url,assets: [.assets[].name]}'
