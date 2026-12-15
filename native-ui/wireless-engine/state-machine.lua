@@ -7,9 +7,9 @@ function M.resolve(slots,activity,now)
  local function add_history(d,r)if newer(r,d.history)then d.history=r end end
  for _,s in pairs(slots)do
   local p=s.policy
-  for _,r in pairs(s.history or {})do add_history(get(r.mac),r)end
+  for _,r in pairs(s.history or {})do local d=get(r.mac);if (s.failures or 0)>0 then d.failed=true end;add_history(d,r)end
   for _,r in pairs(s.current or {})do
-   local d=get(r.mac);add_history(d,r)
+   local d=get(r.mac);if (s.failures or 0)>0 then d.failed=true end;add_history(d,r)
    local dis=s.disconnects and s.disconnects[r.mac]
    if dis and dis.at>=r.at and (not d.disconnect or dis.at>d.disconnect.at)then d.disconnect=dis end
    if fresh(r.at,now,p.grace) and (not dis or dis.at<r.at)then d.candidates[#d.candidates+1]={row=r,age=now-r.at,fresh=fresh(r.at,now,p.fresh),target=s.target.id}end
@@ -63,11 +63,11 @@ function M.resolve(slots,activity,now)
   else
    d.medium=d.history and d.history.medium or 'unknown';d.association=d.history and 'historical' or 'unknown'
    d.last_seen=d.history and d.history.at or nil;d.last_ap=d.history and d.history.ap or nil
-   d.online=d.activity and 'online' or 'unknown'
+   d.online=d.activity and 'online' or d.failed and 'pending' or 'unknown'
    if d.activity then d.reason='近期网络活动仅证明设备可达，不据此推断 Wi-Fi 或 AP 归属'
    elseif d.history then d.reason='仅有历史接入关系，没有足够的当前在线证据' end
   end
-  d.candidates=nil;d.history=nil;d.disconnect=nil;d.activity=nil
+  d.candidates=nil;d.history=nil;d.disconnect=nil;d.activity=nil;d.failed=nil
  end
  return devices,access_points
 end
