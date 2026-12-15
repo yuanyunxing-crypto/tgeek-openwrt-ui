@@ -264,7 +264,7 @@ echo "TGEEK UI 本地安装完成"
 
 ## 1B. 紧急回滚到 V1.2.27
 
-升级前安装脚本会将 `/etc/tgeek-panel`、`/etc/config/tgeek-panel`、`/etc/config/tgeek-pve`（如存在）及 `/etc/config/luci` 备份到 `/root/tgeek-ui-1.2.28-preupgrade-*`。正常降级不会自动覆盖这些配置。
+升级前安装脚本会将 `/etc/tgeek-panel`、`/etc/config/tgeek-panel`、`/etc/config/tgeek-pve`（如存在）及 `/etc/config/luci` 备份到 `/root/tgeek-ui-1.2.28-preupgrade-*`。回滚脚本会恢复 TGEEK Panel/AP/交换机/PVE 配置到升级前备份状态，并仅重新设置 LuCI 的 TGEEK 主题选择；升级后新增的 TGEEK 配置会被回滚覆盖，请先另行备份。
 
 如果升级后拓扑或 AP 采集出现回归，通过 LAN SSH 执行：
 
@@ -272,7 +272,7 @@ echo "TGEEK UI 本地安装完成"
 sh /root/TGEEK-UI-1.2.28-Rollback.sh
 ```
 
-脚本从固定 `release/v1.2.27` 下载原主题与应用包，校验固定 SHA256；OpenWrt 25 另外校验旧版 Preview 公钥并验证 APK 签名，然后使用原生包管理器降级。不会执行 `apk update`/`opkg update`，不会重启 network，不修改防火墙、交换机或 PVE 配置。回滚下载文件与安装前备份均保留。若脚本文件未随安装文档保存，可从本仓库 `TGEEK-UI-1.2.28-Rollback.sh` 获取。
+脚本从固定 `release/v1.2.27` 下载原主题与应用包，校验固定 SHA256；OpenWrt 25 另外校验旧版 Preview 公钥并验证 APK 签名，OpenWrt 25 通过先卸载两项 TGEEK UI 包、再安装已验证的旧版 APK 实现回退（apk-tools 没有通用的 `--force-downgrade` 选项）；OpenWrt 24 使用 opkg 的 `--force-downgrade`。不会执行 `apk update`/`opkg update`，不会重启 network，不修改防火墙、交换机或 PVE 配置。回滚下载文件与安装前备份均保留。若脚本文件未随安装文档保存，可从本仓库 `TGEEK-UI-1.2.28-Rollback.sh` 获取。
 
 ## 2. 启用主题
 
