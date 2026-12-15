@@ -180,8 +180,8 @@ jobs:
           }
           for key,value in apk_hashes.items():
             matches=list(re.finditer(r"(?m)^(\s*"+key+r"=)[0-9a-f]{64}$",text))
-            if len(matches)!=1: raise SystemExit(f"Expected one remaining APK {key} entry")
-            m=matches[0]
+            if len(matches)!=2: raise SystemExit(f"Expected two {key} entries before APK replacement")
+            m=matches[1]
             text=text[:m.start()]+m.group(1)+value+text[m.end():]
           key_hash=hashlib.sha256((apk/"tgeek-ui-preview.pem").read_bytes()).hexdigest()
           pattern=r"(?m)^(\s*printf '%s\\n' ')[0-9a-f]{64}(  tgeek-ui-preview\.pem' \| sha256sum -c -)$"
