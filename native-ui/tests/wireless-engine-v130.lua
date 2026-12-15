@@ -102,17 +102,19 @@ local linknodes=L.parse({result='OK',output={devices={
  {nodeType='mesh',deviceID='mesh-ap-1',friendlyName='Mesh AP',connections={{macAddress='02:00:00:00:00:10',ipAddress='192.168.2.10'}}},
  {friendlyName='phone',connections={{macAddress=mac,connectionType='Wireless',parentDeviceID='mesh-ap-1'}}
 }}}},{result='OK'},500,'192.168.2.3')
-assert(linknodes.valid and #linknodes.aps==1 and linknodes.aps[1].mac=='02:00:00:00:00:10')
+assert(linknodes.valid and #linknodes.aps==2)
+local meshnode=nil;for _,a in ipairs(linknodes.aps)do if a.id=='mesh-ap-1'then meshnode=a end end
+assert(meshnode and meshnode.mac=='02:00:00:00:00:10' and linknodes.controller_online==true)
 assert(linknodes.clients[1].parent=='mesh-ap-1')
 local withap=E.new(root,{{id='l',vendor='linksys',interval=30}},{linksys=function(t,now)return linknodes end})
 withap:collect('l',500);local devs,apnodes=withap:resolve({},500)
 assert(apnodes['mesh-ap-1'] and apnodes['mesh-ap-1'].mac=='02:00:00:00:00:10')
 local projected_ap=Projection.build(devs,500,{},apnodes)
-assert(#projected_ap.aps==1 and projected_ap.aps[1].id=='mesh-ap-1')
+assert(#projected_ap.aps==2 and projected_ap.controller_online==true)
 
 local Bridge=dofile(root..'/topology-bridge.lua')
 local bridged=Bridge.snapshot(projected_ap,500)
-assert(bridged and bridged.valid and #bridged.nodes==1 and #bridged.clients==1)
+assert(bridged and bridged.valid and #bridged.nodes==2 and #bridged.clients==1 and bridged.controller_online==true)
 assert(bridged.clients[1].parent=='mesh-ap-1' and bridged.clients[1].wireless==true)
 local stale_projection={version=1,sampled_at=600,aps={},diagnostics={},clients={{mac=mac,wireless=true,online='stale',association='stale',parent='ap-a'}}}
 local stale_bridge=Bridge.snapshot(stale_projection,600)
@@ -125,3 +127,26 @@ local _,apstale=apengine:resolve({},140);assert(apstale['ap-x'].status=='stale'a
 local stale_ui=Projection.build({},140,apengine:diagnostics(),apstale);local stale_node=Bridge.snapshot(stale_ui,140).nodes[1]
 assert(stale_node.discovered==true and stale_node.online==false and stale_node.controller==false)
 local _,aphistory=apengine:resolve({},250);assert(aphistory['ap-x'].status=='historical')
+
+local snmpcfg=Config.normalize({{address='192.168.2.4',kind='snmp',vendor='auto',community='public/a:b=c'}})
+assert(snmpcfg and snmpcfg[1].vendor=='auto' and snmpcfg[1].community=='public/a:b=c')
+local sshcfg=Config.normalize({{address='192.168.2.5',kind='ssh',vendor='auto',username='readonly',key_name='id_ed25519'}})
+assert(sshcfg and sshcfg[1].vendor=='auto' and sshcfg[1].port==22)
+local omadacfg=Config.normalize({{address='192.168.2.6',kind='omada',username='client',password='secret',controller_id='c1',site_id='s1'}})
+assert(omadacfg and omadacfg[1].vendor=='omada' and omadacfg[1].https==true)
+local Auto=dofile(root..'/providers/auto.lua')(root);local ssh_commands={}
+local auto_ssh={ssh_exec=function(target,command)
+ ssh_commands[#ssh_commands+1]=command
+ if command=='show ac-config client'then return {ok=true,body='STA MAC WLAN AP MAC\n'..mac..' wlan1 02:00:00:00:00:30\n'}end
+ return {ok=true,body='unknown command\n'}
+end}
+local auto_ruijie=Auto({kind='ssh',address='192.168.2.5',port=22,username='readonly',key_name='id'},600,auto_ssh)
+assert(auto_ruijie and auto_ruijie.valid and #auto_ruijie.clients==1 and auto_ruijie.clients[1].parent=='02:00:00:00:00:30')
+assert(#ssh_commands==1 and ssh_commands[1]=='show ac-config client')
+local h3c_commands={}
+local auto_h3c=Auto({kind='ssh',address='192.168.2.5',port=22,username='readonly',key_name='id'},600,{ssh_exec=function(target,command)
+ h3c_commands[#h3c_commands+1]=command
+ if command=='display wlan client'then return {ok=true,body='MAC Address Username AP Name RID IP Address State\n'..mac..' phone ap1 1 192.168.2.20 Run\n'}end
+ return {ok=true,body='unknown command\n'}
+end})
+assert(auto_h3c and auto_h3c.valid and #auto_h3c.clients==1 and h3c_commands[2]=='display wlan client')

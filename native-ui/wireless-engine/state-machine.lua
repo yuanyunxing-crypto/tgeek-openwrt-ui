@@ -25,7 +25,7 @@ function M.resolve(slots,activity,now)
     copy.online=a.online==true and copy.status=='fresh'
     copy.hint_online=a.hint_online==true and copy.status=='fresh'
     copy.backhaul_current=a.backhaul_current==true and copy.status=='fresh'
-    copy.discovered=a.discovered==true or copy.online or copy.hint_online
+    copy.discovered=true
     access_points[id]=copy
    end
   end
