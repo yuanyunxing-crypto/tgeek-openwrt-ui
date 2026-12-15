@@ -5,7 +5,7 @@ on:
     paths: [native-ui/**, .github/workflows/tgeek-native-ui.yml]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   packages:
     runs-on: ubuntu-24.04
@@ -156,3 +156,69 @@ jobs:
           name: TGEEK-UI-1.2.27-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error
+
+      - name: Refresh published checksums and build link
+        if: github.ref == 'refs/heads/develop/v1.2.27-pve-host-cpu'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, re
+          root=Path.cwd()
+          doc=root/"TGEEK-UI-1.2.27-Install.md"
+          text=doc.read_text()
+          ipk=root/"native-ui/dist/24.10"
+          apk=root/"native-ui/dist/25.12"
+          hashes={
+            "THEME_SHA":hashlib.sha256((ipk/"luci-theme-tgeek_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
+            "APP_SHA":hashlib.sha256((ipk/"luci-app-tgeek-ui_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
+          }
+          for key,value in hashes.items():
+            text=re.sub(r"(?m)^(\\s*"+key+r"=)[0-9a-f]{64}$",r"\\g<1>"+value,text)
+          hashes={
+            "THEME_SHA":hashlib.sha256((apk/"luci-theme-tgeek-1.2.27-r1.apk").read_bytes()).hexdigest(),
+            "APP_SHA":hashlib.sha256((apk/"luci-app-tgeek-ui-1.2.27-r1.apk").read_bytes()).hexdigest(),
+          }
+          for key,value in hashes.items():
+            # Replace only the APK block (the second occurrence of each variable).
+            matches=list(re.finditer(r"(?m)^(\\s*"+key+r"=)[0-9a-f]{64}$",text))
+            if len(matches)!=2: raise SystemExit(f"Expected two {key} entries")
+            m=matches[1]
+            text=text[:m.start()]+m.group(1)+value+text[m.end():]
+          key_hash=hashlib.sha256((apk/"tgeek-ui-preview.pem").read_bytes()).hexdigest()
+          text=re.sub(r"(?m)^(\\s*printf '%s\\\\n' ')[0-9a-f]{64}(  tgeek-ui-preview\\.pem' \\| sha256sum -c -)$",r"\\g<1>"+key_hash+r"\\g<2>",text)
+          if "PENDING_" in text: raise SystemExit("Unresolved checksum placeholder")
+          doc.write_text(text)
+          readme=root/"README.md"
+          readme.write_text(readme.read_text().replace(
+            "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/49501665999",
+            "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/workflows/tgeek-native-ui.yml?query=branch%3Adevelop%2Fv1.2.27-pve-host-cpu"))
+          PY
+      - name: Commit verified install checksums
+        if: github.ref == 'refs/heads/develop/v1.2.27-pve-host-cpu'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add TGEEK-UI-1.2.27-Install.md README.md
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: refresh verified TGEEK UI 1.2.27 package checksums"
+            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          fi
+      - name: Publish verified packages to release branch
+        if: github.ref == 'refs/heads/develop/v1.2.27-pve-host-cpu'
+        run: |
+          set -euo pipefail
+          git fetch origin "refs/heads/$GITHUB_REF_NAME:refs/remotes/origin/$GITHUB_REF_NAME"
+          git fetch origin "refs/heads/release/v1.2.27:refs/remotes/origin/release/v1.2.27"
+          git worktree add "$RUNNER_TEMP/tgeek-release" "origin/release/v1.2.27"
+          git -C "$RUNNER_TEMP/tgeek-release" merge --ff-only "origin/$GITHUB_REF_NAME"
+          mkdir -p "$RUNNER_TEMP/tgeek-release/release/v1.2.27/ipk" "$RUNNER_TEMP/tgeek-release/release/v1.2.27/apk"
+          cp -a native-ui/dist/24.10/. "$RUNNER_TEMP/tgeek-release/release/v1.2.27/ipk/"
+          cp -a native-ui/dist/25.12/. "$RUNNER_TEMP/tgeek-release/release/v1.2.27/apk/"
+          cp native-ui/dist/24.10/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.27/ipk/SHA256SUMS-IPK"
+          cp native-ui/dist/25.12/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.27/apk/SHA256SUMS-APK"
+          cp README.md CHANGELOG.md TGEEK-UI-1.2.27-Install.md native-ui/UI-FIX-1.2.27.md "$RUNNER_TEMP/tgeek-release/"
+          git -C "$RUNNER_TEMP/tgeek-release" add release/v1.2.27 README.md CHANGELOG.md TGEEK-UI-1.2.27-Install.md UI-FIX-1.2.27.md
+          git -C "$RUNNER_TEMP/tgeek-release" config user.name "github-actions[bot]"
+          git -C "$RUNNER_TEMP/tgeek-release" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$RUNNER_TEMP/tgeek-release" commit -m "release: publish TGEEK UI 1.2.27 IPK and APK"
+          git -C "$RUNNER_TEMP/tgeek-release" push origin "HEAD:refs/heads/release/v1.2.27"
