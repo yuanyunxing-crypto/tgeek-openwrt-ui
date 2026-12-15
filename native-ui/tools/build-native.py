@@ -70,6 +70,7 @@ WIRELESS_ENGINE_FILES=(
  "usr/share/tgeek-wireless-engine/transport.lua",
  "usr/share/tgeek-wireless-engine/providers/auto.lua",
  "usr/share/tgeek-panel/topology-wireless-engine-bridge.lua",
+ "usr/share/tgeek-panel/wireless-engine-protected.sha256",
  "usr/libexec/tgeek-wireless-engine-daemon.lua",
  "usr/libexec/tgeek-wireless-engine-mode",
  "etc/init.d/tgeek-wireless-engine",

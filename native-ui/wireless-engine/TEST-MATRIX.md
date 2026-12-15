@@ -15,7 +15,7 @@
 | Linksys controller identity | Preserve controller and mesh node IDs for topology mapping | Pass |
 | ASUS station parent | Current station record promotes matching AP hint to observed | Pass |
 | H3C SNMP/SSH parsing | Parse station rows and explicit offline state | Pass |
-| Switch/PVE isolation | Bridge emits only AP nodes and current wireless clients; switch/PVE files remain present and untouched by integration patch | Pass (exact Git blob hashes verified for switch/PVE/access/AP/physical topology modules) |
+| Switch/PVE isolation | Bridge emits only AP nodes and current wireless clients; switch/PVE files remain present and untouched by integration patch | Pass (pre-integration SHA-256 manifest verified for switch/PVE/access/AP/physical topology modules) |
 | Mode rollback | Disable new daemon and resume legacy remote AP polling | Shell/integration checks pass |
 
 ## Not yet hardware-verified

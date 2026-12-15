@@ -559,6 +559,19 @@ function lanDevices(output, flowState, stale) {''')
  f.write_text(src.replace(anchor_css,anchor_css+json.dumps(css)+"+"))
  # V1.3.0 independent wireless engine: install beside the verified Panel,
  # but do not enable it or replace the legacy collector by default.
+ protected_rel=[
+  "usr/libexec/tgeek-topology-switches.lua",
+  "usr/libexec/tgeek-topology-pve.lua",
+  "usr/share/tgeek-panel/topology-access.lua",
+  "usr/share/tgeek-panel/topology-ap.lua",
+  "usr/share/tgeek-panel/topology-pve.lua",
+  "usr/share/tgeek-panel/topology-snmp.lua",
+  "usr/share/tgeek-panel/topology-wireless.lua",
+ ]
+ protected_before={rel:hashlib.sha256((a.output/rel).read_bytes()).hexdigest() for rel in protected_rel}
+ protected_manifest=a.output/"usr/share/tgeek-panel/wireless-engine-protected.sha256"
+ protected_manifest.parent.mkdir(parents=True,exist_ok=True)
+ protected_manifest.write_text("".join(digest+"  /"+rel+"\n" for rel,digest in protected_before.items()))
  engine_src=pathlib.Path(__file__).resolve().parents[1]/"wireless-engine"
  engine_dst=a.output/"usr/share/tgeek-wireless-engine"
  for source in engine_src.rglob("*.lua"):
@@ -612,6 +625,9 @@ if engineProjection then
 end
 '''
  normalize.write_text(normalize_text.replace(anchor_ap,bridge_code+anchor_ap))
+ for rel,expected in protected_before.items():
+  actual=hashlib.sha256((a.output/rel).read_bytes()).hexdigest()
+  if actual!=expected:raise ValueError("V1.3.0 wireless integration changed protected topology source: "+rel)
  # Explicit opt-in only: no post-install service enable command.
  import subprocess
  for generated in (collect,normalize,init_dst,mode_dst):
