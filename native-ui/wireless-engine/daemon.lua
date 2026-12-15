@@ -32,7 +32,7 @@ local targets,config_error=Config.read('/etc/tgeek-panel/access-points.json')
 if not targets then io.stderr:write('TGEEK wireless config: ',tostring(config_error),'\n');os.exit(1)end
 local providers=Providers.new(root)
 local engine=Collector.new(root,targets,providers)
-ensure_dir('/etc/tgeek-panel/wireless-engine')
+if not ensure_dir('/etc/tgeek-panel/wireless-engine')then io.stderr:write('TGEEK wireless history directory is unsafe or unavailable\\n');os.exit(1)end
 local history_path='/etc/tgeek-panel/wireless-engine/history.json'
 local stored=read_json(history_path,32768)
 local restored=stored and engine:restore(stored,os.time())or false
