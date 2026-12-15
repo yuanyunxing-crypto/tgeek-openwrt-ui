@@ -19,12 +19,33 @@ const layoutCSS = `
 .tgeek-monitor-devices .tgeek-panel .tgeek-lan-list .tgeek-lan-row{grid-template-columns:minmax(0,1fr) 38px minmax(48px,.65fr) minmax(48px,.65fr)!important;gap:4px!important}
 .tgeek-monitor-devices .tgeek-panel .tgeek-lan-row .tg-lan-extra{grid-column:1/-1!important;flex-direction:row;gap:8px}
 }
+
+.tgeek-monitor-devices .tgeek-panel .tgeek-lan-list>.tg-lan-header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;padding:6px 2px;border-bottom:1px solid var(--border-color-medium,#d4dce7);background:var(--background-color-high,#f6f7f9);color:var(--text-color-medium,#64748b);font-weight:600;font-size:11px;line-height:1.3;box-sizing:border-box}
+.tgeek-monitor-devices .tg-lan-header:before{content:'';flex:0 0 12px}
+.tgeek-monitor-devices .tg-lan-header .tg-lan-extra{font-size:inherit;font-weight:inherit;color:inherit}
+.tgeek-monitor-devices .tg-lan-header .tg-lan-extra span{white-space:nowrap}
+@container tgdevices (max-width:959px){.tgeek-monitor-devices .tg-lan-header .tg-lan-totals{display:none!important}}
+@container tgdevices (max-width:600px){.tgeek-monitor-devices .tgeek-panel .tgeek-lan-list>.tg-lan-header{padding:5px 2px}.tgeek-monitor-devices .tg-lan-header .tg-lan-extra{display:none!important}}
 `;
+function ensureListHeader(list){
+ if(list.firstElementChild?.classList.contains('tg-lan-header'))return;
+ const header=E('div',{class:'tg-lan-header'},[
+  E('span',{class:'tgeek-lan-row'},[
+   E('span',{},'设备名称 / IP'),E('span',{style:'text-align:center'},'状态'),
+   E('span',{},'实时下载'),E('span',{},'实时上传'),
+   E('span',{class:'tg-lan-extra'},[
+    E('span',{},'速率来源'),E('span',{class:'tg-lan-totals'},'累计收发'),E('span',{},'MAC 地址')
+   ])
+  ])
+ ]);
+ list.prepend(header);
+}
 function fitList(root){
  let frame=0,resize=null,mutation=null;
  function adjust(){
   frame=0;if(!root.isConnected)return;
   const list=root.querySelector('.tgeek-lan-list');if(!list)return;
+  ensureListHeader(list);
   const card=list.parentElement;
   const top=list.getBoundingClientRect().top;
   const bottom=window.visualViewport?window.visualViewport.height+window.visualViewport.offsetTop:window.innerHeight;
