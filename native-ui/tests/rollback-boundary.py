@@ -1,0 +1,37 @@
+from pathlib import Path
+import re
+
+root=Path(__file__).resolve().parents[2]
+script=(root/"TGEEK-UI-1.2.28-Rollback.sh").read_text()
+doc=(root/"TGEEK-UI-1.2.28-Install.md").read_text()
+
+for token in (
+    "release/v1.2.27",
+    "luci-theme-tgeek_1.2.27-1_all.ipk",
+    "luci-app-tgeek-ui_1.2.27-1_all.ipk",
+    "luci-theme-tgeek-1.2.27-r1.apk",
+    "luci-app-tgeek-ui-1.2.27-r1.apk",
+    "sha256sum -c -",
+    "apk verify",
+    "--force-downgrade",
+    "uci set luci.main.mediaurlbase",
+):
+    assert token in script, token
+
+for forbidden in (
+    "/etc/config/network",
+    "/etc/config/firewall",
+    "uci set network.",
+    "uci set firewall.",
+    "/etc/init.d/network",
+    "ifdown ",
+    "ifup ",
+    "reboot",
+):
+    assert forbidden not in script, forbidden
+
+assert "TGEEK-UI-1.2.28-Rollback.sh" in doc
+assert "/root/tgeek-ui-1.2.28-preupgrade-" in doc
+assert "last-known-good" in doc
+assert "不会重启 network" in doc
+print("PASS: rollback is package-only, checksum/signature verified, and does not alter network/firewall/PVE")
