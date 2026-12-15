@@ -1,13 +1,20 @@
 #!/bin/sh
-# Local DMI / hypervisor evidence only; never probes the network or alters UCI.
-read_dmi() { cat "/sys/class/dmi/id/$1" 2>/dev/null || :; }
+# Read local DMI / hypervisor evidence only. No network probe or config changes.
+SYS_ROOT=${TGEEK_PVE_SYSROOT:-/sys}
+CPUINFO=${TGEEK_PVE_CPUINFO:-/proc/cpuinfo}
+read_dmi() { cat "$SYS_ROOT/class/dmi/id/$1" 2>/dev/null || :; }
 dmi=$(for field in sys_vendor product_name product_version board_vendor bios_vendor; do read_dmi "$field"; done | tr '[:upper:]' '[:lower:]')
 case "$dmi" in
  *vmware*|*virtualbox*|*innotek*|*hyper-v*|*'microsoft corporation'*'virtual machine'*|*xen*|*parallels*|*bhyve*) echo other_virtual; exit 0;;
- *proxmox*) echo pve; exit 0;;
- *qemu*|*kvm*) echo qemu_candidate; exit 0;;
+ # PVE/QEMU/KVM DMI only opens candidate status; authenticated PVE topology
+ # must still uniquely identify this guest by UUID or NIC MAC.
+ *proxmox*|*qemu*|*kvm*) echo qemu_candidate; exit 0;;
 esac
-# Generic PVE guests can expose only a QEMU CPU model, not a QEMU DMI vendor.
-if grep -Eiq 'model name[[:space:]]*:.*(QEMU Virtual CPU|KVM Virtual CPU)' /proc/cpuinfo 2>/dev/null; then echo qemu_candidate; exit 0; fi
-# Virtio alone is not proof of PVE; it can be passed through or emulated elsewhere.
-if grep -qw hypervisor /proc/cpuinfo 2>/dev/null; then echo other_virtual; else echo physical_or_unknown; fi
+# With CPU type "host", model name is the host CPU. KVM normally still
+# exposes the hypervisor CPUID flag. vmx/svm alone only mean CPU capability.
+if grep -qw hypervisor "$CPUINFO" 2>/dev/null; then echo qemu_candidate; exit 0; fi
+# Bare-metal x86 OpenWrt: real DMI identity + no VM markers = physical.
+vendor=$(read_dmi sys_vendor)
+product=$(read_dmi product_name)
+board=$(read_dmi board_name)
+if [ -n "$vendor$product$board" ]; then echo physical; else echo physical_or_unknown; fi
