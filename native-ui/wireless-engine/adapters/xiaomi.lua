@@ -5,7 +5,7 @@ return function(root)
   if devices.code~=0 or type(devices.list)~='table'then return out end
   out.valid=true
   local root=C.mac(devices.mac)or C.mac(C.obj(status).hardware and C.obj(C.obj(status).hardware).mac)
-  if C.ip(address)then out.aps[#out.aps+1]={id=root or ('xiaomi-controller:'..address),mac=root,addresses={address},name='小米控制器',online=true,discovered=true,controller=true,source=out.source}end
+  if C.ip(address)then out.aps[#out.aps+1]={id=root or ('xiaomi-controller:'..address),mac=root,addresses={address},name='小米控制器',online=true,discovered=true,source=out.source}end
   for _,d in ipairs(devices.list)do
    d=C.obj(d);local m=C.mac(d.mac);local online=C.bool(d.online);local isap=d.isap==1 or d.isap=='1'
    if m and isap and online==true then

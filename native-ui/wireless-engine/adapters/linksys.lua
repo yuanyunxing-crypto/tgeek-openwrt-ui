@@ -12,13 +12,13 @@ return function(root)
    for _,i in ipairs(C.obj(d.knownInterfaces))do local m=C.mac(i.macAddress);if m then macs[#macs+1]=m end end
    local unique,seen={},{};for _,m in ipairs(macs)do if not seen[m]then unique[#unique+1]=m;seen[m]=true end end
    local controller=false;for _,ip in ipairs(addresses)do if ip==address then controller=true end end
-   local ap={id=d.deviceID,mac=unique[1],macs=unique,addresses=addresses,name=C.text(d.friendlyName),online=#C.obj(d.connections)>0,discovered=true,controller=controller,source=out.source}
+   local ap={id=d.deviceID,mac=unique[1],macs=unique,addresses=addresses,name=C.text(d.friendlyName),online=#C.obj(d.connections)>0,discovered=true,controller=controller,controller_protocol=controller and 'linksys'or nil,source=out.source}
    for _,ip in ipairs(addresses)do if ip==address then ap.controller=true;ap.online=true end end
    node_map[d.deviceID]=ap;out.aps[#out.aps+1]=ap
    if controller then controller_id=d.deviceID;controller_count=controller_count+1 end
   end end
   if controller_count==1 then node_map[controller_id].online=true;out.controller_online=true
-  else local id='linksys-controller:'..(address or 'configured');local root={id=id,addresses=address and {address}or {},name='Linksys 控制器',online=true,discovered=true,controller=true,source=out.source};out.aps[#out.aps+1]=root;node_map[id]=root;out.controller_online=true end
+  else local id='linksys-controller:'..(address or 'configured');local root={id=id,addresses=address and {address}or {},name='Linksys 控制器',online=true,discovered=true,controller=true,controller_protocol='linksys',source=out.source};out.aps[#out.aps+1]=root;node_map[id]=root;out.controller_online=true end
   for _,b in ipairs(C.obj(C.obj(backhaul.output).backhaulDevices))do
    local id=b.deviceUUID or b.deviceID;local ap=node_map[id];if ap then
     ap.backhaul_current=true;ap.online=true

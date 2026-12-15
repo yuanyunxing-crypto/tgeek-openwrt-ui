@@ -1,10 +1,10 @@
 local M={}
 function M.build(devices,now,diagnostics,aps)
  local out={version=1,sampled_at=now,clients={},history={},aps={},diagnostics=diagnostics or {}}
- for id,a in pairs(aps or {})do out.aps[#out.aps+1]={id=id,mac=a.mac,macs=a.macs,addresses=a.addresses,name=a.name,parent=a.parent,online=a.online==true,controller=a.controller==true,hint_online=a.hint_online==true,discovered=a.discovered==true,status=a.status,backhaul_current=a.backhaul_current==true,backhaul_wireless=a.backhaul_wireless==true,backhaul_evidence=a.backhaul_evidence,source=a.source}end
+ for id,a in pairs(aps or {})do out.aps[#out.aps+1]={id=id,mac=a.mac,macs=a.macs,addresses=a.addresses,name=a.name,parent=a.parent,online=a.online==true,controller=a.controller==true,controller_protocol=a.controller_protocol,hint_online=a.hint_online==true,discovered=a.discovered==true,status=a.status,backhaul_current=a.backhaul_current==true,backhaul_wireless=a.backhaul_wireless==true,backhaul_evidence=a.backhaul_evidence,source=a.source}end
  table.sort(out.aps,function(a,b)return a.id<b.id end)
- for _,a in ipairs(out.aps)do if a.controller and type(a.addresses)=='table'and a.addresses[1]then out.controller_address=out.controller_address or a.addresses[1]end end
- out.controller_online=false;for _,a in ipairs(out.aps)do if a.controller and a.online and a.status=='fresh'then out.controller_online=true end end
+ out.controller_online=false
+ for _,a in ipairs(out.aps)do if a.controller and a.controller_protocol=='linksys' and a.online and a.status=='fresh' then out.controller_online=true;if type(a.addresses)=='table'and a.addresses[1]then out.controller_address=out.controller_address or a.addresses[1]end end end
  for mac,d in pairs(devices or {})do
   if d.medium=='wireless'then
    if d.association=='current'or d.association=='stale'then
