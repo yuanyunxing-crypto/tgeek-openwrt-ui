@@ -28,11 +28,14 @@ local function run(command)
  local output=p:read('*a')or '';local ok,why,code=p:close()
  return (ok==true or ok==0 or code==0),output
 end
+local function command_ok(v)return v==true or v==0 end
+function M.command_ok(v)return command_ok(v)end
 function M.validate_target(t)return target_ok(t)end
 function M.validate_path(p)return path_ok(p)end
 function M.new(workdir)
  if type(workdir)~='string'or not workdir:match('^/var/run/tgeek%-wireless/work%.[%w]+$')then return nil,'invalid private work directory'end
- if os.execute('test ! -L '..shell(workdir)..' && mkdir -p -m 700 '..shell(workdir)..' 2>/dev/null')~=0 then return nil,'cannot create private work directory'end
+ local created=os.execute('test ! -L '..shell(workdir)..' && mkdir -p -m 700 '..shell(workdir)..' 2>/dev/null')
+ if not command_ok(created)then return nil,'cannot create private work directory'end
  os.execute('chmod 700 '..shell(workdir)..' 2>/dev/null')
  local function request(target,method,path,headers,body,max,raw)
   if not target_ok(target)or not path_ok(path)then return nil,'invalid local target or path'end

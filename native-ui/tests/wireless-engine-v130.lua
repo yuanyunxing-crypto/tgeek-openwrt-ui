@@ -166,3 +166,6 @@ local ap_hint=AsusParser.parse({get_cfg_clientlist={{mac=asus_parent,online='1',
 assert(ap_hint.aps[1].online==true and ap_hint.aps[1].hint_online==false and ap_hint.clients[1].parent==asus_parent)
 local h3c_off=H.cli('MAC Address Username AP Name RID IP Address State\n'..mac..' phone ap1 1 192.168.2.20 Offline\n',700)
 assert(h3c_off.valid and #h3c_off.clients==0 and #h3c_off.disconnects==1)
+
+assert(Transport.command_ok(true) and Transport.command_ok(0))
+assert(not Transport.command_ok(false) and not Transport.command_ok(nil) and not Transport.command_ok(1))
