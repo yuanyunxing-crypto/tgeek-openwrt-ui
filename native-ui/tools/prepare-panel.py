@@ -23,7 +23,7 @@ def main():
  s=dashboard.read_text()
  def replace(old,new):
   nonlocal s
-  if s.count(old)!=1:raise ValueError("r50 integration anchor missing: "+old[:100])
+  if s.count(old)!=1:raise ValueError("r51 integration anchor missing: "+old[:100])
   s=s.replace(old,new)
  replace("render: function(data) {","render: function(data, scope) {\n        scope = scope || 'hardware';")
  replace("const extras = E('div', {class:'tgeek-panel tgeek-persistent-modules'}, [topology.render(), ...panel.renderExtras()]);","const extras = E('div', {class:'tgeek-panel tgeek-persistent-modules'}, scope === 'hardware' ? panel.renderExtras() : []);")
@@ -155,7 +155,7 @@ def main():
  t=topology.read_text()
  def patch(old,new):
   nonlocal t
-  if t.count(old)!=1:raise ValueError("r50 topology anchor missing: "+old[:100])
+  if t.count(old)!=1:raise ValueError("r51 topology anchor missing: "+old[:100])
   t=t.replace(old,new)
  patch("const height=this.fullscreenShell?(this.viewport.clientHeight||390):typeof window!=='undefined'?Math.max(280,window.innerHeight-240):(this.viewport.clientHeight||390);","const height=this.viewport.clientHeight||390;")
  patch("""const choice=typeof window!=='undefined'
@@ -562,5 +562,5 @@ function lanDevices(output, flowState, stale) {''')
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
   subprocess.run(["node","--check",str(generated)],check=True)
 
- print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
+ print("Embedded Panel r51:",len(list(a.output.rglob("*"))),"paths")
 if __name__=="__main__":main()
