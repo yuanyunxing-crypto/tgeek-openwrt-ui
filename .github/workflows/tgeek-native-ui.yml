@@ -1,7 +1,7 @@
 name: TGEEK Native UI CI
 on:
   push:
-    branches: [main, develop/tgeek-ui-v1.0, develop/v1.2.24-device-compat, develop/v1.2.25-terminal, develop/v1.2.26-device-header, develop/v1.2.28-wireless-recovery]
+    branches: [main, develop/tgeek-ui-v1.0, develop/v1.2.24-device-compat, develop/v1.2.25-terminal, develop/v1.2.26-device-header, develop/v1.2.27-pve-host-cpu, develop/v1.3.0-wireless-engine]
     paths: [native-ui/**, .github/workflows/tgeek-native-ui.yml]
   workflow_dispatch:
 permissions:
@@ -9,6 +9,8 @@ permissions:
 jobs:
   packages:
     runs-on: ubuntu-24.04
+    env:
+      TGEEK_UI_VERSION: ${{ github.ref == 'refs/heads/develop/v1.3.0-wireless-engine' && '1.3.0' || '1.2.27' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -79,8 +81,6 @@ jobs:
       - name: Static source checks
         run: |
           python3 native-ui/tests/check.py
-          python3 native-ui/tests/rollback-boundary.py
-          sh -n TGEEK-UI-1.2.28-Rollback.sh
           python3 native-ui/tests/custom-apps.py
           node native-ui/tests/app-launcher.js
           node native-ui/tests/brand-reset.js
@@ -92,6 +92,18 @@ jobs:
           python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel-r50.tar.gz" "$RUNNER_TEMP/panel-root"
           find "$RUNNER_TEMP/panel-root" -name '*.js' -exec node --check {} \;
           echo "TGEEK_PANEL_ROOT=$RUNNER_TEMP/panel-root" >> "$GITHUB_ENV"
+      - name: Verify V1.3.0 wireless engine integration
+        if: github.ref == 'refs/heads/develop/v1.3.0-wireless-engine'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+          find native-ui/wireless-engine -name '*.lua' -exec luac5.1 -p {} \;
+          lua5.1 native-ui/tests/wireless-engine-v130.lua native-ui/wireless-engine
+          lua5.1 native-ui/tests/wireless-engine-phase4.lua native-ui/wireless-engine
+          python3 native-ui/tests/wireless-engine-integration.py "$RUNNER_TEMP/panel-root"
+          lua5.1 native-ui/tests/topology-ap-controller-v130.lua "$RUNNER_TEMP/panel-root"
+          lua5.1 -e "assert(loadfile('$RUNNER_TEMP/panel-root/usr/libexec/tgeek-topology-normalize.lua'))"
+          lua5.1 -e "assert(loadfile('$RUNNER_TEMP/panel-root/usr/libexec/tgeek-wireless-engine-daemon.lua'))"
       - name: Test switch device rate projection and reader syntax
         run: |
           node native-ui/tests/switch-device-rate.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
@@ -117,9 +129,6 @@ jobs:
           lua5.1 native-ui/tests/attachment-memory.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
           lua5.1 native-ui/tests/device-compat-1.2.24.lua "$TGEEK_PANEL_ROOT"
           node --check "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/wireless.js"
-          lua5.1 native-ui/tests/wireless-recovery-1.2.28.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel"
-          luac5.1 -p "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-wireless-history-save.lua"
-          sh -n "$TGEEK_PANEL_ROOT/usr/libexec/tgeek-panel-topology"
           lua5.1 native-ui/tests/ap-uplink-memory.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
           lua5.1 native-ui/tests/ap-port-boundary.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-access.lua"
           lua5.1 native-ui/tests/linksys-jnap.lua "$TGEEK_PANEL_ROOT/usr/share/tgeek-panel/topology-ap.lua"
@@ -127,9 +136,12 @@ jobs:
           node --check "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/wireless.js"
       - name: Build OpenWrt 24 IPK
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
+      - name: Include V1.3.0 development instructions (IPK)
+        if: github.ref == 'refs/heads/develop/v1.3.0-wireless-engine'
+        run: cp TGEEK-UI-1.3.0-DEV-Install.md native-ui/dist/24.10/
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.28-OpenWrt-24-IPK
+          name: TGEEK-UI-${{ env.TGEEK_UI_VERSION }}-OpenWrt-24-IPK
           path: native-ui/dist/24.10/
           if-no-files-found: error
       - name: Obtain official OpenWrt APK tool
@@ -150,37 +162,40 @@ jobs:
           openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/tgeek-preview-private.pem"
           openssl pkey -in "$RUNNER_TEMP/tgeek-preview-private.pem" -pubout -out "$RUNNER_TEMP/keys/tgeek-ui-preview.pem"
           umask 022
-          sudo env TGEEK_PANEL_ROOT="$TGEEK_PANEL_ROOT" python3 native-ui/tools/build-native.py apk --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --key "$RUNNER_TEMP/tgeek-preview-private.pem" --keys "$RUNNER_TEMP/keys" --output native-ui/dist/25.12
+          sudo env TGEEK_PANEL_ROOT="$TGEEK_PANEL_ROOT" TGEEK_UI_VERSION="$TGEEK_UI_VERSION" python3 native-ui/tools/build-native.py apk --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --key "$RUNNER_TEMP/tgeek-preview-private.pem" --keys "$RUNNER_TEMP/keys" --output native-ui/dist/25.12
           sudo chown -R "$(id -u):$(id -g)" native-ui/dist/25.12
           cp "$RUNNER_TEMP/keys/tgeek-ui-preview.pem" native-ui/dist/25.12/
           rm -f "$RUNNER_TEMP/tgeek-preview-private.pem"
           cd native-ui/dist/25.12
           sha256sum -c SHA256SUMS
+      - name: Include V1.3.0 development instructions (APK)
+        if: github.ref == 'refs/heads/develop/v1.3.0-wireless-engine'
+        run: cp TGEEK-UI-1.3.0-DEV-Install.md native-ui/dist/25.12/
       - uses: actions/upload-artifact@v4
         with:
-          name: TGEEK-UI-1.2.28-OpenWrt-25-APK
+          name: TGEEK-UI-${{ env.TGEEK_UI_VERSION }}-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error
 
       - name: Refresh published checksums and build link
-        if: github.ref == 'refs/heads/develop/v1.2.28-wireless-recovery'
+        if: github.ref == 'refs/heads/develop/v1.2.27-pve-host-cpu'
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import hashlib, re
           root=Path.cwd()
-          doc=root/"TGEEK-UI-1.2.28-Install.md"
+          doc=root/"TGEEK-UI-1.2.27-Install.md"
           text=doc.read_text()
           ipk=root/"native-ui/dist/24.10"
           apk=root/"native-ui/dist/25.12"
           values={
             "THEME_SHA":[
-              hashlib.sha256((ipk/"luci-theme-tgeek_1.2.28-1_all.ipk").read_bytes()).hexdigest(),
-              hashlib.sha256((apk/"luci-theme-tgeek-1.2.28-r1.apk").read_bytes()).hexdigest(),
+              hashlib.sha256((ipk/"luci-theme-tgeek_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
+              hashlib.sha256((apk/"luci-theme-tgeek-1.2.27-r1.apk").read_bytes()).hexdigest(),
             ],
             "APP_SHA":[
-              hashlib.sha256((ipk/"luci-app-tgeek-ui_1.2.28-1_all.ipk").read_bytes()).hexdigest(),
-              hashlib.sha256((apk/"luci-app-tgeek-ui-1.2.28-r1.apk").read_bytes()).hexdigest(),
+              hashlib.sha256((ipk/"luci-app-tgeek-ui_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
+              hashlib.sha256((apk/"luci-app-tgeek-ui-1.2.27-r1.apk").read_bytes()).hexdigest(),
             ],
           }
           for key,pair in values.items():
@@ -199,34 +214,34 @@ jobs:
           readme=root/"README.md"
           readme.write_text(readme.read_text().replace(
             "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/49501665999",
-            "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/workflows/tgeek-native-ui.yml?query=branch%3Adevelop%2Fv1.2.28-wireless-recovery"))
+            "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/workflows/tgeek-native-ui.yml?query=branch%3Adevelop%2Fv1.2.27-pve-host-cpu"))
           PY
       - name: Commit verified install checksums
-        if: github.ref == 'refs/heads/develop/v1.2.28-wireless-recovery'
+        if: github.ref == 'refs/heads/develop/v1.2.27-pve-host-cpu'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add TGEEK-UI-1.2.28-Install.md README.md
+          git add TGEEK-UI-1.2.27-Install.md README.md
           if ! git diff --cached --quiet; then
-            git commit -m "docs: refresh verified TGEEK UI 1.2.28 package checksums"
+            git commit -m "docs: refresh verified TGEEK UI 1.2.27 package checksums"
             git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
           fi
       - name: Publish verified packages to release branch
-        if: github.ref == 'refs/heads/develop/v1.2.28-wireless-recovery'
+        if: github.ref == 'refs/heads/develop/v1.2.27-pve-host-cpu'
         run: |
           set -euo pipefail
           git fetch origin "refs/heads/$GITHUB_REF_NAME:refs/remotes/origin/$GITHUB_REF_NAME"
-          git fetch origin "refs/heads/release/v1.2.28:refs/remotes/origin/release/v1.2.28"
-          git worktree add "$RUNNER_TEMP/tgeek-release" "origin/release/v1.2.28"
+          git fetch origin "refs/heads/release/v1.2.27:refs/remotes/origin/release/v1.2.27"
+          git worktree add "$RUNNER_TEMP/tgeek-release" "origin/release/v1.2.27"
           git -C "$RUNNER_TEMP/tgeek-release" merge --ff-only "origin/$GITHUB_REF_NAME"
-          mkdir -p "$RUNNER_TEMP/tgeek-release/release/v1.2.28/ipk" "$RUNNER_TEMP/tgeek-release/release/v1.2.28/apk"
-          cp -a native-ui/dist/24.10/. "$RUNNER_TEMP/tgeek-release/release/v1.2.28/ipk/"
-          cp -a native-ui/dist/25.12/. "$RUNNER_TEMP/tgeek-release/release/v1.2.28/apk/"
-          cp native-ui/dist/24.10/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.28/ipk/SHA256SUMS-IPK"
-          cp native-ui/dist/25.12/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.28/apk/SHA256SUMS-APK"
-          cp README.md CHANGELOG.md TGEEK-UI-1.2.28-Install.md TGEEK-UI-1.2.28-Rollback.sh "$RUNNER_TEMP/tgeek-release/"
-          git -C "$RUNNER_TEMP/tgeek-release" add release/v1.2.28 README.md CHANGELOG.md TGEEK-UI-1.2.28-Install.md TGEEK-UI-1.2.28-Rollback.sh native-ui/UI-FIX-1.2.28.md
+          mkdir -p "$RUNNER_TEMP/tgeek-release/release/v1.2.27/ipk" "$RUNNER_TEMP/tgeek-release/release/v1.2.27/apk"
+          cp -a native-ui/dist/24.10/. "$RUNNER_TEMP/tgeek-release/release/v1.2.27/ipk/"
+          cp -a native-ui/dist/25.12/. "$RUNNER_TEMP/tgeek-release/release/v1.2.27/apk/"
+          cp native-ui/dist/24.10/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.27/ipk/SHA256SUMS-IPK"
+          cp native-ui/dist/25.12/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.27/apk/SHA256SUMS-APK"
+          cp README.md CHANGELOG.md TGEEK-UI-1.2.27-Install.md "$RUNNER_TEMP/tgeek-release/"
+          git -C "$RUNNER_TEMP/tgeek-release" add release/v1.2.27 README.md CHANGELOG.md TGEEK-UI-1.2.27-Install.md native-ui/UI-FIX-1.2.27.md
           git -C "$RUNNER_TEMP/tgeek-release" config user.name "github-actions[bot]"
           git -C "$RUNNER_TEMP/tgeek-release" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C "$RUNNER_TEMP/tgeek-release" commit -m "release: publish TGEEK UI 1.2.28 IPK and APK"
-          git -C "$RUNNER_TEMP/tgeek-release" push origin "HEAD:refs/heads/release/v1.2.28"
+          git -C "$RUNNER_TEMP/tgeek-release" commit -m "release: publish TGEEK UI 1.2.27 IPK and APK"
+          git -C "$RUNNER_TEMP/tgeek-release" push origin "HEAD:refs/heads/release/v1.2.27"
