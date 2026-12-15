@@ -6,10 +6,10 @@ function M.new(root,targets,adapters)
  for _,t in ipairs(targets)do assert(type(t.id)=='string'and t.id~=''and not slots[t.id],'unique configured target required');slots[t.id]={target=t,policy=S.policy(t)}end
  local engine={slots=slots}
  function engine:due(now)local ids={};for id,s in pairs(slots)do if S.due(s,now)then ids[#ids+1]=id end end;table.sort(ids);return ids end
- function engine:collect(id,now)
+ function engine:collect(id,now,transport)
   local s=slots[id];if not s or not S.due(s,now)then return false end
   local adapter=adapters[s.target.vendor];local ok,raw=false,nil
-  if type(adapter)=='function'then ok,raw=pcall(adapter,s.target,now)end
+  if type(adapter)=='function'then ok,raw=pcall(adapter,s.target,now,transport)end
   local snap=N.snapshot(s.target,ok and raw or nil,now);local accepted=C.accept(s,snap)
   S.finish(s,accepted,now,s.policy);C.prune(s,now,86400);return accepted
  end
@@ -17,11 +17,9 @@ function M.new(root,targets,adapters)
  function engine:export(now)return R.export(slots,now)end
  function engine:restore(record,now)return R.restore(slots,record,now,N)end
  function engine:diagnostics()
-  local out={}
-  for id,s in pairs(slots)do local n=0;for _ in pairs(s.current or {})do n=n+1 end
+  local out={};for id,s in pairs(slots)do local n=0;for _ in pairs(s.current or {})do n=n+1 end
    out[id]={failures=s.failures or 0,last_attempt=s.last_attempt,last_success=s.last_success,next_at=s.next_at,status=s.snapshot and s.snapshot.status or 'not_collected',current_rows=n}
-  end
-  return out
+  end;return out
  end
  return engine
 end
