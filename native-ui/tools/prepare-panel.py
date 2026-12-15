@@ -553,10 +553,10 @@ function lanDevices(output, flowState, stale) {''')
   if src.count(change["old"])!=1:raise ValueError("compact layout anchor: "+change["path"]+" "+change["old"][:80])
   f.write_text(src.replace(change["old"],change["new"]))
  # Keep the extra metadata invisible outside the standalone device page.
- f=panel;src=f.read_text();anchor_css="                 '.tgeek-panel .tgeek-cards{"
+ f=dashboard;src=f.read_text();anchor_css="const scoped = "
  if src.count(anchor_css)!=1:raise ValueError("compact CSS anchor")
  css=".tg-lan-extra{display:none}"+(pathlib.Path(__file__).parent/"compact-devices-1.2.24.css").read_text()
- f.write_text(src.replace(anchor_css,"                 "+json.dumps(css)+",\n"+anchor_css))
+ f.write_text(src.replace(anchor_css,anchor_css+json.dumps(css)+"+"))
  # Verify the generated scripts, not only the source wrappers.
  import subprocess
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):

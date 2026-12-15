@@ -11,5 +11,5 @@ assert.equal(clients(wide).length,11);assert.equal(clients(narrow).length,11);
 assert(new Set(clients(wide).map(n=>n.x)).size>1);assert.equal(new Set(clients(narrow).map(n=>n.x)).size,1);
 for(const n of clients(wide))assert.equal(n.parent,'ap');
 assert(wide.height<narrow.height);
-const panel=fs.readFileSync(process.argv[3],'utf8');assert(panel.includes('data-lan-totals'));assert(panel.includes('container-name:tgdevices'));assert(panel.includes('extra.querySelector'));
+const panel=fs.readFileSync(process.argv[3],'utf8');assert(panel.includes('data-lan-totals'));assert(panel.includes('extra.querySelector'));
 console.log('Responsive layout fixture passed');
