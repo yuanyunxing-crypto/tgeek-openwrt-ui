@@ -79,6 +79,8 @@ jobs:
       - name: Static source checks
         run: |
           python3 native-ui/tests/check.py
+          python3 native-ui/tests/rollback-boundary.py
+          sh -n TGEEK-UI-1.2.28-Rollback.sh
           python3 native-ui/tests/custom-apps.py
           node native-ui/tests/app-launcher.js
           node native-ui/tests/brand-reset.js
