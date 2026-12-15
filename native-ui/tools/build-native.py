@@ -5,6 +5,11 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 VERSION=os.environ.get("TGEEK_UI_VERSION","1.3.0")
+RELEASE=os.environ.get("TGEEK_UI_RELEASE","1")
+CHANNEL=os.environ.get("TGEEK_UI_CHANNEL","preview")
+DESCRIPTION="TGEEK native UI" if CHANNEL=="stable" else "TGEEK native UI preview"
+if not RELEASE.isdigit() or int(RELEASE)<1:
+ raise RuntimeError("TGEEK_UI_RELEASE must be a positive integer")
 DEPS={
  "luci-theme-tgeek":("luci-base","luci-theme-bootstrap"),
  "luci-app-tgeek-ui":("luci-base","luci-app-package-manager","uclient-fetch","ca-bundle","jsonfilter","flock","coreutils-stat","rpcd-mod-file","ip-full","coreutils-timeout","smartmontools","lua","luci-lib-jsonc","curl","python3"),
@@ -88,11 +93,11 @@ def verify_wireless_engine_files(read,dest):
  print("Verified independent wireless engine and opt-in rollback payload")
 
 def ipk(name,dest,out):
- control=f"Package: {name}\nVersion: {VERSION}-1\nArchitecture: all\nDepends: {', '.join(DEPS[name])}\nSection: luci\nDescription: TGEEK native UI preview\n"
+ control=f"Package: {name}\nVersion: {VERSION}-{RELEASE}\nArchitecture: all\nDepends: {', '.join(DEPS[name])}\nSection: luci\nDescription: {DESCRIPTION}\n"
  if name=="luci-app-tgeek-ui":control+="Conflicts: luci-app-tgeek-panel\n"
  entries=[("control",control.encode(),0o644),("postinst",hook(name).encode(),0o755),("prerm",hook(name,True).encode(),0o755)]
  if name=="luci-app-tgeek-ui":entries.append(("conffiles",b"/etc/tgeek-panel/access-points.json\n/etc/tgeek-panel/switches.json\n/etc/tgeek-panel/topology.json\n",0o644))
- path=out/f"{name}_{VERSION}-1_all.ipk"
+ path=out/f"{name}_{VERSION}-{RELEASE}_all.ipk"
  path.write_bytes(archive(entries=[("debian-binary",b"2.0\n",0o644),("control.tar.gz",archive(entries=entries),0o644),("data.tar.gz",archive(root=dest),0o644)]))
  with tarfile.open(path) as tf:
   assert {m.name.lstrip("./") for m in tf}=={"debian-binary","control.tar.gz","data.tar.gz"}
@@ -113,8 +118,8 @@ def apk_pkg(name,dest,out,apk,key,keys,tmp):
  hooks=[]
  for event,remove in (("post-install",False),("post-upgrade",False),("pre-deinstall",True)):
   path=tmp/(event+".sh");path.write_text(hook(name,remove));path.chmod(0o755);hooks+=["--script",event+":"+str(path)]
- file=out/f"{name}-{VERSION}-r1.apk"
- run(apk,"mkpkg","--xattrs=no","--files",dest,"--output",file,"--info","name:"+name,"--info","version:"+VERSION+"-r1","--info","arch:noarch","--info","description:TGEEK native UI preview","--info","license:Apache-2.0","--info","depends:"+" ".join(DEPS[name])+((" !luci-app-tgeek-panel") if name=="luci-app-tgeek-ui" else ""),*hooks)
+ file=out/f"{name}-{VERSION}-r{RELEASE}.apk"
+ run(apk,"mkpkg","--xattrs=no","--files",dest,"--output",file,"--info","name:"+name,"--info","version:"+VERSION+"-r"+RELEASE,"--info","arch:noarch","--info","description:"+DESCRIPTION,"--info","license:Apache-2.0","--info","depends:"+" ".join(DEPS[name])+((" !luci-app-tgeek-panel") if name=="luci-app-tgeek-ui" else ""),*hooks)
  run(apk,"--allow-untrusted","adbsign","--sign-key",key,file)
  run(apk,"--keys-dir",keys,"verify",file)
  if name=="luci-app-tgeek-ui":
