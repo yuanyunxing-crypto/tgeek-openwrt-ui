@@ -13,7 +13,8 @@ for token in (
     "luci-app-tgeek-ui-1.2.27-r1.apk",
     "sha256sum -c -",
     "apk verify",
-    "--force-downgrade",
+    "apk del luci-app-tgeek-ui luci-theme-tgeek",
+    "opkg install --force-downgrade",
     "uci set luci.main.mediaurlbase",
 ):
     assert token in script, token
@@ -27,10 +28,12 @@ for forbidden in (
     "ifdown ",
     "ifup ",
     "reboot",
+    "apk add --force-downgrade",
 ):
     assert forbidden not in script, forbidden
 
 assert "TGEEK-UI-1.2.28-Rollback.sh" in doc
+assert "不会执行 `apk update`/`opkg update`" in doc
 assert "/root/tgeek-ui-1.2.28-preupgrade-" in doc
 assert "last-known-good" in doc
 assert "不会重启 network" in doc
