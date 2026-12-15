@@ -160,7 +160,7 @@ jobs:
           if-no-files-found: error
 
       - name: Refresh published checksums and build link
-        if: github.ref == 'refs/heads/develop/v1.2.28-pve-host-cpu'
+        if: github.ref == 'refs/heads/develop/v1.2.28-wireless-recovery'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -196,10 +196,10 @@ jobs:
           readme=root/"README.md"
           readme.write_text(readme.read_text().replace(
             "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/49501665999",
-            "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/workflows/tgeek-native-ui.yml?query=branch%3Adevelop%2Fv1.2.28-pve-host-cpu"))
+            "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/workflows/tgeek-native-ui.yml?query=branch%3Adevelop%2Fv1.2.28-wireless-recovery"))
           PY
       - name: Commit verified install checksums
-        if: github.ref == 'refs/heads/develop/v1.2.28-pve-host-cpu'
+        if: github.ref == 'refs/heads/develop/v1.2.28-wireless-recovery'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -209,7 +209,7 @@ jobs:
             git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
           fi
       - name: Publish verified packages to release branch
-        if: github.ref == 'refs/heads/develop/v1.2.28-pve-host-cpu'
+        if: github.ref == 'refs/heads/develop/v1.2.28-wireless-recovery'
         run: |
           set -euo pipefail
           git fetch origin "refs/heads/$GITHUB_REF_NAME:refs/remotes/origin/$GITHUB_REF_NAME"
@@ -222,7 +222,7 @@ jobs:
           cp native-ui/dist/24.10/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.28/ipk/SHA256SUMS-IPK"
           cp native-ui/dist/25.12/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.28/apk/SHA256SUMS-APK"
           cp README.md CHANGELOG.md TGEEK-UI-1.2.28-Install.md TGEEK-UI-1.2.28-Rollback.sh "$RUNNER_TEMP/tgeek-release/"
-          git -C "$RUNNER_TEMP/tgeek-release" add release/v1.2.28 README.md CHANGELOG.md TGEEK-UI-1.2.28-Install.md native-ui/UI-FIX-1.2.28.md
+          git -C "$RUNNER_TEMP/tgeek-release" add release/v1.2.28 README.md CHANGELOG.md TGEEK-UI-1.2.28-Install.md TGEEK-UI-1.2.28-Rollback.sh native-ui/UI-FIX-1.2.28.md
           git -C "$RUNNER_TEMP/tgeek-release" config user.name "github-actions[bot]"
           git -C "$RUNNER_TEMP/tgeek-release" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$RUNNER_TEMP/tgeek-release" commit -m "release: publish TGEEK UI 1.2.28 IPK and APK"
