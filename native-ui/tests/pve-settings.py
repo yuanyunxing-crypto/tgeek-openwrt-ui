@@ -4,7 +4,10 @@ root=Path(__file__).resolve().parents[2]
 assert (root/"native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/rpcd/tgeek-pve-pair").stat().st_mode & 0o111
 env_script=(root/"native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-pve-environment").read_text()
 assert 'QEMU Virtual CPU' in env_script
-assert 'if grep -qw hypervisor /proc/cpuinfo 2>/dev/null; then echo qemu_candidate;' in env_script
+assert 'if grep -qw hypervisor "$CPUINFO" 2>/dev/null; then echo qemu_candidate;' in env_script
+assert 'if [ -n "$vendor$product$board" ]; then echo physical;' in env_script
+assert 'vmx/svm' in env_script
+assert '*proxmox*|*qemu*|*kvm*) echo qemu_candidate;' in env_script
 pair=(root/"native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/rpcd/tgeek-pve-pair").read_text()
 assert 'if environment()=="qemu_candidate":' in pair
 assert 'topology.get("available") is not True' in pair
