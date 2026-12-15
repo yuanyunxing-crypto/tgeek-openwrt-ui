@@ -222,7 +222,7 @@ scp -O luci-theme-tgeek-1.2.28-r1.apk luci-app-tgeek-ui-1.2.28-r1.apk tgeek-ui-p
   for f in /etc/config/tgeek-panel /etc/config/tgeek-pve /etc/config/luci; do
     [ ! -f "$f" ] || cp -p "$f" "$BACKUP/etc/config/"
   done
-  printf '%s\\n' "$BACKUP" > /root/tgeek-ui-1.2.28-backup-path
+  printf '%s\n' "$BACKUP" > /root/tgeek-ui-1.2.28-backup-path
   chmod 600 /root/tgeek-ui-1.2.28-backup-path
   echo "配置备份：$BACKUP"
   # 仅使用已上传文件，不更新软件索引，不下载 TGEEK 包。
