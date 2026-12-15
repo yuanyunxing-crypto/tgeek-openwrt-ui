@@ -5,7 +5,7 @@ function M.snapshot(projection)
  for _,d in pairs(projection.diagnostics or {})do if d.status=='partial'or d.status=='complete'then out.valid=true;break end end
  for _,a in ipairs(projection.aps or {})do
   if type(a.id)=='string'and #a.id<=96 then
-   out.nodes[#out.nodes+1]={id=a.id,mac=a.mac,macs=a.macs,addresses=a.addresses,name=a.name,online=a.online==true,discovered=true,controller=a.controller==true,parent=a.parent,wireless=a.backhaul_wireless==true,source=a.source or out.source}
+   out.nodes[#out.nodes+1]={id=a.id,mac=a.mac,macs=a.macs,addresses=a.addresses,name=a.name,online=a.online==true and a.status~='stale'and a.status~='historical',discovered=true,controller=a.controller==true and a.status~='stale'and a.status~='historical',status=a.status,parent=a.parent,wireless=a.backhaul_wireless==true,source=a.source or out.source}
   end
  end
  for _,c in ipairs(projection.clients or {})do

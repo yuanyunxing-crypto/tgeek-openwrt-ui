@@ -19,7 +19,13 @@ function M.resolve(slots,activity,now)
  for _,s in pairs(slots)do
   for id,a in pairs(s.aps or {})do
    local old=access_points[id]
-   if not old or a.at>=old.at then access_points[id]=a end
+   if not old or a.at>=old.at then
+    local copy={};for k,v in pairs(a)do copy[k]=v end
+    copy.status=fresh(a.at,now,s.policy.fresh)and 'fresh'or fresh(a.at,now,s.policy.grace)and 'stale'or 'historical'
+    copy.online=a.online==true and copy.status=='fresh'
+    copy.discovered=true
+    access_points[id]=copy
+   end
   end
  end
  for mac,a in pairs(activity or {})do
