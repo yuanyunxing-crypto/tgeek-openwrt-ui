@@ -45,3 +45,5 @@ else:raise AssertionError("partial FDB accepted")
 xt[X+".6.101"]="Counter32: 500"
 assert not candidate()
 print("Switch opt-in, exact Counter64, FDB uniqueness, mapping, direction and reset tests passed")
+
+assert m["walk_once"] and m["walk"]

@@ -182,7 +182,7 @@ def blockers():
                 if idx.isdecimal():port_id(str(n.get("id"))+":port:"+idx)
                 else:port_id(idx)
     return macs,ports
-def walk(tool,addr,ver,env,root):
+def walk_once(tool,addr,ver,env,root):
     args=[tool,"-v",ver,"-t","0.8","-r","0","-On","-Oe","-Ot","-m",""]
     if tool.endswith("snmpbulkwalk"):args+=["-Cr12"]
     args+=["udp:"+addr+":161",root]
@@ -195,6 +195,14 @@ def walk(tool,addr,ver,env,root):
         return parse_walk(data,root)
     except subprocess.TimeoutExpired:raise Unavailable('SNMP timeout')
     except (OSError,UnicodeError):raise Unavailable('SNMP tool or encoding error')
+def walk(tool,addr,ver,env,root):
+    try:return walk_once(tool,addr,ver,env,root)
+    except Unavailable as first:
+        fallback=shutil.which("snmpwalk") if tool.endswith("snmpbulkwalk") else None
+        if not fallback:raise
+        # Retry with GETNEXT, never accept a truncated bulk response.
+        try:return walk_once(fallback,addr,ver,env,root)
+        except Unavailable as second:raise Unavailable("bulk: "+str(first)+"; walk: "+str(second))
 def collect(target,tool,blocked_macs,blocked_ports,known_macs=None,diagnostics=None):
     addr,ver,wanted,auth=target
     stage='init'
@@ -219,7 +227,7 @@ def collect(target,tool,blocked_macs,blocked_ports,known_macs=None,diagnostics=N
             stage='validation'
             if after<before or after-before>2200:raise Unavailable('unstable sample window')
             rows=candidates(addr,wanted,ift,xt,bridge,fdb,qfdb,after,at,blocked_macs,blocked_ports,known_macs)
-            if diagnostics is not None:diagnostics[addr]={'stage':'complete','eligible_ports':len(rows),'manual_ports':len(wanted),'reason':'ok' if rows else 'no eligible exclusive mapped port with Counter64'}
+            if diagnostics is not None:diagnostics[addr]={'stage':'complete','eligible_ports':len(rows),'manual_ports':len(wanted),'known_lan_macs':len(known_macs or set()),'bridge_mappings':len(bridge),'fdb_entries':len(col(fdb,FDB,2)),'qfdb_entries':len(col(qfdb,QFDB,2)),'if_counter64_rx':len(col(xt,X,6)),'if_counter64_tx':len(col(xt,X,10)),'reason':'ok' if rows else 'no eligible exclusive mapped port with Counter64'}
             return rows
     except (Unavailable,OSError,ValueError,TypeError) as e:
         if diagnostics is not None:diagnostics[addr]={'stage':stage,'reason':str(e) if isinstance(e,Unavailable) and str(e) else 'missing, malformed or incomplete MIB data'}
@@ -248,9 +256,12 @@ def main():
     os.umask(0o077)
     if not active():return
     tool=shutil.which("snmpbulkwalk") or shutil.which("snmpwalk")
-    if not tool:return
+    if not tool:
+        atomic(DIR/'switch-diagnostics.json',json.dumps(dict(stage='tool',reason='snmpwalk/snmpbulkwalk not installed')))
+        return
     # Yield to the existing optional topology SNMP collector, never wait on it.
-    if Path("/var/run/tgeek-topology/lock").exists():return
+    if Path("/var/run/tgeek-topology/lock").exists():
+        return
     lock=os.open(DIR/"switch-rate.lock",os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
     try:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -281,7 +292,7 @@ def main():
                 down,up,dt=value
                 lines.append("TGEEK_SWITCH_RATE\t%s\t%.2f\t%.2f\t%.2f\t%.2f\t%s\t%s"%(row["mac"],down,up,row["at"],dt,key,row["scope"]))
         atomic(DIR/"switch-state.json",json.dumps(dict(config=signature,rows=rows),separators=(",",":")))
-        atomic(DIR/"switch-diagnostics.json",json.dumps(dict(targets=len(targets),eligible=len(rows),switches=diagnostics),ensure_ascii=False))
+        atomic(DIR/"switch-diagnostics.json",json.dumps(dict(sampled_at=int(time.time()),targets=len(targets),eligible=len(rows),published_rates=len(lines),known_lan_macs=len(known) if targets else 0,reason='no enabled SNMP target (Web-only targets cannot supply counters)' if not targets else 'waiting for two consistent samples' if rows and not lines else 'see per-switch stages',switches=diagnostics),ensure_ascii=False))
         atomic(DIR/"switch.snapshot","\n".join(lines)+("\n" if lines else ""))
     finally:os.close(lock)
 if __name__=="__main__":
