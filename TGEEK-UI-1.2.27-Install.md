@@ -37,16 +37,16 @@ echo "$BACKUP"
       FORMAT=ipk
       THEME=luci-theme-tgeek_1.2.27-1_all.ipk
       APP=luci-app-tgeek-ui_1.2.27-1_all.ipk
-      THEME_SHA=PENDING_IPK_THEME
-      APP_SHA=PENDING_IPK_APP
+      THEME_SHA=b885abec343bae0cb7ea005c52aa20a9320674c8df93df4a44abe3dd5fbdc92e
+      APP_SHA=b010c1e0c546a7703ee262c2972dbd64490569b80f13f0a2110056de0a19f223
       ;;
     25.12.*)
       PM=apk
       FORMAT=apk
       THEME=luci-theme-tgeek-1.2.27-r1.apk
       APP=luci-app-tgeek-ui-1.2.27-r1.apk
-      THEME_SHA=PENDING_APK_THEME
-      APP_SHA=PENDING_APK_APP
+      THEME_SHA=0a601056b48d3a0f918f1e626676f9fc9ecfc61df27c0c08760ddb0a03e53ec9
+      APP_SHA=a5692458b39473c528bbb715a65cecc7df61b76fe080102a712cf239b9b10424
       ;;
     *) echo "不支持此系统版本: $DISTRIB_RELEASE"; exit 1 ;;
   esac
@@ -86,7 +86,7 @@ echo "$BACKUP"
     sha256sum -c -
 
   if [ "$PM" = apk ]; then
-    printf '%s\n' 'PENDING_APK_KEY  tgeek-ui-preview.pem' | sha256sum -c -
+    printf '%s\n' '550110fee28b413f197ea3b7f28d2d6bf9064da9aecea4587008b0c912fd7f91  tgeek-ui-preview.pem' | sha256sum -c -
     mkdir -p /etc/apk/keys
     cp tgeek-ui-preview.pem /etc/apk/keys/tgeek-ui-v1.2.27-preview.pem
     chmod 644 /etc/apk/keys/tgeek-ui-v1.2.27-preview.pem
@@ -113,7 +113,7 @@ echo "$BACKUP"
 )
 ```
 
-仅在信任此构建发布者后运行：APK 会导入经过固定 SHA256 校验的 Preview 公钥。不会绕过签名验证。安装包已同时保存在仓库固定版本目录和 GitHub Release，在线安装锁定发布分支及 SHA256，不依赖 Actions 产物的保留期限。当前公开仓库无需令牌；若未来转为私有，需改用认证下载。
+仅在信任此构建发布者后运行：APK 会导入经过固定 SHA256 校验的 Preview 公钥。不会绕过签名验证。安装包已同时保存在仓库固定版本目录的 release 分支，在线安装锁定发布分支及 SHA256，不依赖 Actions 产物的保留期限。当前公开仓库无需令牌；若未来转为私有，需改用认证下载。
 
 ## 1A. 离线上传安装（24 / 25 自动识别）
 
@@ -123,10 +123,10 @@ echo "$BACKUP"
 
 | OpenWrt 24.10.x（IPK） | OpenWrt 25.12.x（APK） |
 | --- | --- |
-| [主题 IPK](https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.2.27/release/v1.2.27/luci-theme-tgeek_1.2.27-1_all.ipk) | [主题 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.27/luci-theme-tgeek-1.2.27-r1.apk) |
-| [应用 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.27/luci-app-tgeek-ui_1.2.27-1_all.ipk) | [应用 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.27/luci-app-tgeek-ui-1.2.27-r1.apk) |
-| [SHA256SUMS-IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.27/SHA256SUMS-IPK)（备用校验） | [SHA256SUMS-APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.27/SHA256SUMS-APK)（备用校验） |
-| 无需额外公钥 | [APK 签名公钥](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.2.27/tgeek-ui-preview.pem)（必需） |
+| [主题 IPK](https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.2.27/release/v1.2.27/ipk/luci-theme-tgeek_1.2.27-1_all.ipk) | [主题 APK](https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.2.27/release/v1.2.27/apk/luci-theme-tgeek-1.2.27-r1.apk) |
+| [应用 IPK](https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.2.27/release/v1.2.27/ipk/luci-app-tgeek-ui_1.2.27-1_all.ipk) | [应用 APK](https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.2.27/release/v1.2.27/apk/luci-app-tgeek-ui-1.2.27-r1.apk) |
+| [SHA256SUMS-IPK](https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.2.27/release/v1.2.27/ipk/SHA256SUMS-IPK)（备用校验） | [SHA256SUMS-APK](https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.2.27/release/v1.2.27/apk/SHA256SUMS-APK)（备用校验） |
+| 无需额外公钥 | [APK 签名公钥](https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.2.27/release/v1.2.27/apk/tgeek-ui-preview.pem)（必需） |
 
 保留原始文件名，不要混用不同版本的包或公钥。仅在信任此发布者后安装。
 
@@ -171,16 +171,16 @@ scp -O luci-theme-tgeek-1.2.27-r1.apk luci-app-tgeek-ui-1.2.27-r1.apk tgeek-ui-p
       FORMAT=ipk
       THEME=luci-theme-tgeek_1.2.27-1_all.ipk
       APP=luci-app-tgeek-ui_1.2.27-1_all.ipk
-      THEME_SHA=PENDING_IPK_THEME
-      APP_SHA=PENDING_IPK_APP
+      THEME_SHA=b885abec343bae0cb7ea005c52aa20a9320674c8df93df4a44abe3dd5fbdc92e
+      APP_SHA=b010c1e0c546a7703ee262c2972dbd64490569b80f13f0a2110056de0a19f223
       ;;
     25.12.*)
       PM=apk
       FORMAT=apk
       THEME=luci-theme-tgeek-1.2.27-r1.apk
       APP=luci-app-tgeek-ui-1.2.27-r1.apk
-      THEME_SHA=PENDING_APK_THEME
-      APP_SHA=PENDING_APK_APP
+      THEME_SHA=0a601056b48d3a0f918f1e626676f9fc9ecfc61df27c0c08760ddb0a03e53ec9
+      APP_SHA=a5692458b39473c528bbb715a65cecc7df61b76fe080102a712cf239b9b10424
       ;;
     *) echo "不支持此系统版本: $DISTRIB_RELEASE"; exit 1 ;;
   esac
@@ -195,7 +195,7 @@ scp -O luci-theme-tgeek-1.2.27-r1.apk luci-app-tgeek-ui-1.2.27-r1.apk tgeek-ui-p
     sha256sum -c -
 
   if [ "$PM" = apk ]; then
-    printf '%s\n' 'PENDING_APK_KEY  tgeek-ui-preview.pem' | sha256sum -c -
+    printf '%s\n' '550110fee28b413f197ea3b7f28d2d6bf9064da9aecea4587008b0c912fd7f91  tgeek-ui-preview.pem' | sha256sum -c -
     mkdir -p /etc/apk/keys
     cp tgeek-ui-preview.pem /etc/apk/keys/tgeek-ui-v1.2.27-preview.pem
     chmod 644 /etc/apk/keys/tgeek-ui-v1.2.27-preview.pem
@@ -248,7 +248,7 @@ uci commit luci
 
 ## 4. 正式发布与备用下载
 
-- [V1.2.27 发布页](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.2.27)
+- [V1.2.27 发布分支](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.27)
 - [固定 APK 文件目录](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.27/release/v1.2.27/apk)
 - [固定 IPK 文件目录](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.27/release/v1.2.27/ipk)
 - [成功构建日志](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/49463353401)
