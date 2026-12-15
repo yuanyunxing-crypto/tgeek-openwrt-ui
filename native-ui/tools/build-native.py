@@ -63,6 +63,29 @@ def verify_switch_files(read,dest):
  for path in ("usr/libexec/tgeek-switch-rates.py","usr/libexec/tgeek-panel-rates","usr/libexec/tgeek-panel-rates-update","www/luci-static/resources/tgeek/panel.js","usr/share/rpcd/acl.d/tgeek-panel.json"):
   if read(path)!=(dest/path).read_bytes():raise RuntimeError("Switch rate payload mismatch: "+path)
  print("Verified actual switch rate package files")
+WIRELESS_ENGINE_FILES=(
+ "usr/share/tgeek-wireless-engine/collector.lua",
+ "usr/share/tgeek-wireless-engine/normalizer.lua",
+ "usr/share/tgeek-wireless-engine/state-machine.lua",
+ "usr/share/tgeek-wireless-engine/transport.lua",
+ "usr/share/tgeek-wireless-engine/providers/auto.lua",
+ "usr/share/tgeek-panel/topology-wireless-engine-bridge.lua",
+ "usr/libexec/tgeek-wireless-engine-daemon.lua",
+ "usr/libexec/tgeek-wireless-engine-mode",
+ "etc/init.d/tgeek-wireless-engine",
+ "usr/libexec/tgeek-topology-collect",
+ "usr/libexec/tgeek-topology-normalize.lua",
+)
+def verify_wireless_engine_files(read,dest):
+ if VERSION!="1.3.0":return
+ for path in WIRELESS_ENGINE_FILES:
+  if read(path)!=(dest/path).read_bytes():raise RuntimeError("Wireless engine payload mismatch: "+path)
+ init=read("etc/init.d/tgeek-wireless-engine").decode()
+ mode=read("usr/libexec/tgeek-wireless-engine-mode").decode()
+ if "[ -f /etc/tgeek-panel/wireless-engine-enabled ] || return 0" not in init:raise RuntimeError("Wireless engine service is not opt-in")
+ if 'rm -f "$MARKER"' not in mode:raise RuntimeError("Wireless engine legacy rollback path missing")
+ print("Verified independent wireless engine and opt-in rollback payload")
+
 def ipk(name,dest,out):
  control=f"Package: {name}\nVersion: {VERSION}-1\nArchitecture: all\nDepends: {', '.join(DEPS[name])}\nSection: luci\nDescription: TGEEK native UI preview\n"
  if name=="luci-app-tgeek-ui":control+="Conflicts: luci-app-tgeek-panel\n"
