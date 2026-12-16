@@ -92,4 +92,29 @@ for(const kind of ['container','virtual','tunnel']){
   if(slots===16)assert(out.get('answer').x<out.get('bridge').x);
  }
 }
-console.log('47 topology fixtures passed');
+// PVE: a five-interface VM next to expanded or collapsed guests and bridges.
+for(const count of [0,1,2,3,4]){
+ const map=new Map(),children=new Map();
+ function add(id,parent,kind){
+  const node={id,parent,kind,info:{}};
+  map.set(id,node);
+  if(!children.has(parent))children.set(parent,[]);
+  children.get(parent).push(node);
+ }
+ add('router',null,'hypervisor');
+ for(let i=0;i<9;i++)add('p'+i,'router',i===0?'vm_router':i<3?'vm':'host_bridge');
+ for(let i=0;i<5;i++)add('if'+i,'p0','interface');
+ for(let i=1;i<=count;i++)add('net'+i,'p'+i,'vm_nic');
+ const out=layout(map,children,1480,136,72,36);
+ const runs=[];
+ for(const n of out.values()){
+  if(!n.parent?.startsWith('p'))continue;
+  const [_,x,y,v,horizontal,h,to]=n.edge.split(' ');
+  assert(+horizontal>=+y+32&&+horizontal<=n.y-36-24);
+  const lo=Math.min(+x,+to),hi=Math.max(+x,+to);
+  for(const b of runs)if(b.p!==n.parent&&lo<=b.hi&&hi>=b.lo)
+   assert(Math.abs(b.y-horizontal)>=16);
+  runs.push({p:n.parent,lo,hi,y:+horizontal});
+ }
+}
+console.log('52 topology fixtures passed');
