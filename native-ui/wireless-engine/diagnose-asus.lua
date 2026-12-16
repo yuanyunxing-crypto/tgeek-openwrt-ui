@@ -4,8 +4,7 @@ local root='/usr/share/tgeek-wireless-engine'
 local json=require 'luci.jsonc'
 local Config=dofile(root..'/config.lua')
 local Providers=dofile(root..'/providers/registry.lua')
-local Transport=dofile(root..'/transport.lua'
-)
+local Transport=dofile(root..'/transport.lua')
 local wanted=(arg[1] or 'f8:d5:54:fe:79:f9'):lower()
 if not wanted:match('^[%x:]+$') or #wanted~=17 then
  io.stderr:write('MAC 参数格式无效\n');os.exit(2)
