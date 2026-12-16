@@ -11,6 +11,7 @@ return function(root)
   local devices=io.http(target,'POST','/JNAP/',{auth,'X-JNAP-Action: http://linksys.com/jnap/devicelist/GetDevices3','Content-Type: application/json'},'{}',262144)
   if type(devices)~='table'or devices.result~='OK'then return nil end
   local backhaul=io.http(target,'POST','/JNAP/',{auth,'X-JNAP-Action: http://linksys.com/jnap/nodes/diagnostics/GetBackhaulInfo','Content-Type: application/json'},'{}',65536)or {}
-  return parse.parse(devices,backhaul,now,target.address)
+  local stations=io.http(target,'POST','/JNAP/',{auth,'X-JNAP-Action: http://linksys.com/jnap/nodes/networkconnections/GetNodesWirelessNetworkConnections','Content-Type: application/json'},'{}',262144)
+  return parse.parse(devices,backhaul,now,target.address,stations)
  end
 end
