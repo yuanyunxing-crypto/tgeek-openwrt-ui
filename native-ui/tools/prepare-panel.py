@@ -749,5 +749,30 @@ local interval="""
  topology.write_text(topology_src[:layout_start]+layout_body+topology_src[layout_end:])
  subprocess.run(["node","--check",str(topology)],check=True)
 
+ # V1.3.3-r3: classified wireless connection editor, using the existing RPC.
+ wireless_view=a.output/"www/luci-static/resources/tgeek/wireless.js"
+ wireless_view.write_text((pathlib.Path(__file__).parent/"wireless-classified.js").read_text())
+ subprocess.run(["node","--check",str(wireless_view)],check=True)
+ cfg_file=a.output/"usr/share/tgeek-panel/wireless-config.lua"
+ cfg_src=cfg_file.read_text()
+ # Some verified Panel snapshots already accept diagnostic-only Magic.
+ if "vendor~='h3c-magic'" not in cfg_src and "vendor=='h3c-magic'" not in cfg_src:
+  old="vendor~='xiaomi'then"
+  if cfg_src.count(old)!=1:raise ValueError("Magic config vendor anchor missing")
+  cfg_src=cfg_src.replace(old,"vendor~='xiaomi'and vendor~='h3c-magic'then")
+  old=" if kind=='http'then\\n  n.username="
+  if cfg_src.count(old)!=1:raise ValueError("Magic config credentials anchor missing")
+  cfg_src=cfg_src.replace(old," if kind=='http'and vendor=='h3c-magic'then\\n  n.mesh_credentials=false\\n elseif kind=='http'then\\n  n.username=")
+  cfg_file.write_text(cfg_src)
+ rpc_file=a.output/"usr/libexec/rpcd/tgeek.wireless"
+ rpc_src=rpc_file.read_text()
+ # Reload only the opt-in TGEEK collector after successful configuration writes.
+ old="rows=kept;status();return"
+ if rpc_src.count(old)!=1:raise ValueError("wireless remove anchor missing")
+ rpc_src=rpc_src.replace(old,"rows=kept;os.execute('if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then /etc/init.d/tgeek-wireless-engine restart >/dev/null 2>&1 & fi');status();return")
+ old="local saved,err=cfg.write(rows,original);if not saved then reply({error=err});return end"
+ if rpc_src.count(old)!=1:raise ValueError("wireless save anchor missing")
+ rpc_src=rpc_src.replace(old,old+"\\nos.execute('if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then /etc/init.d/tgeek-wireless-engine restart >/dev/null 2>&1 & fi')")
+ rpc_file.write_text(rpc_src)
  print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
 if __name__=="__main__":main()
