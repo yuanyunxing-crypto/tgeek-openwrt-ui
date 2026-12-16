@@ -746,7 +746,13 @@ local interval="""
  layout_start=topology_src.index(" const pitch=cardWidth",topology_src.index("function layoutNodes("))
  layout_end=topology_src.index(" place(tree,20,36);",layout_start)+len(" place(tree,20,36);")
  layout_body=(pathlib.Path(__file__).parent/"topology-layer-layout.js").read_text()
- topology.write_text(topology_src[:layout_start]+layout_body+topology_src[layout_end:])
+ # Route same-row WAN links independently from the next layer's bus.
+ edge_curve="'M '+from.x+' '+(from.y+49)+' C '+from.x+' '+(from.y+85)+', '+to.x+' '+(to.y-70)+', '+to.x+' '+(to.y-33)"
+ if topology_src.count(edge_curve)!=1:raise ValueError("WAN path anchor missing")
+ topology_src=topology_src[:layout_start]+layout_body+topology_src[layout_end:]
+ topology_src=topology_src.replace(edge_curve,"sameRowUplink(from,to)||"+edge_curve)
+ topology_src=topology_src.replace("function layoutNodes(","function sameRowUplink(from,to){\n if(to.id!=='view:internet'||from.y!==to.y)return null;\n const direction=Math.sign(to.x-from.x);\n if(Math.abs(to.x-from.x)===cardWidth+24)\n  return 'M '+(from.x+direction*cardWidth/2)+' '+(from.y-cardTop+cardHeight/2)+' H '+(to.x-direction*cardWidth/2);\n const top=from.y-cardTop;\n const span=Math.round(Math.abs(to.x-from.x)/(cardWidth+24));\n const offset=Math.min(24,10+7*(span-2));\n const entry=to.x-direction*Math.min(40,8*(span-2));\n return 'M '+(from.x+direction*cardWidth/4)+' '+top+' V '+(top-offset)+' H '+entry+' V '+top;\n}\n"+"function layoutNodes(",1)
+ topology.write_text(topology_src)
  subprocess.run(["node","--check",str(topology)],check=True)
 
  # V1.3.3-r3: classified wireless connection editor, using the existing RPC.
