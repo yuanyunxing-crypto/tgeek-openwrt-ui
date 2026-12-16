@@ -764,6 +764,12 @@ local interval="""
   if cfg_src.count(old)!=1:raise ValueError("Magic config credentials anchor missing")
   cfg_src=cfg_src.replace(old," if kind=='http'and vendor=='h3c-magic'then\\n  n.mesh_credentials=false\\n elseif kind=='http'then\\n  n.username=")
   cfg_file.write_text(cfg_src)
+ # Enforce brand/protocol pairs at the RPC boundary, not only in the editor.
+ cfg_src=cfg_file.read_text()
+ old=" local https=kind=='omada'or c.https==true;"
+ if cfg_src.count(old)!=1:raise ValueError("wireless protocol guard anchor missing")
+ cfg_src=cfg_src.replace(old," if kind=='snmp'and vendor~='auto'and vendor~='h3c'or kind=='ssh'and vendor~='auto'and vendor~='h3c'and vendor~='ruijie'then return nil,'品牌与读取方式不匹配'end\n"+old)
+ cfg_file.write_text(cfg_src)
  rpc_file=a.output/"usr/libexec/rpcd/tgeek.wireless"
  rpc_src=rpc_file.read_text()
  # Reload only the opt-in TGEEK collector after successful configuration writes.
