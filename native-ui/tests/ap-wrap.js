@@ -20,20 +20,23 @@ for(const slots of [2,3,6,9,12,18]){
   });
   const out=layout(map,children,slots*160+40,136,72,36);
   assert.equal(out.size,map.size);
-  let right=-Infinity;
+  const right=new Map();
   counts.forEach((count,i)=>{
-   const ap=out.get('ap'+i),xs=[],rows=new Set();
+   const ap=out.get('ap'+i),rows=new Set();
    for(let k=0;k<count;k++){
     const n=out.get(i+'-'+k);
     assert.equal(n.parent,ap.id);
-    assert(n.x>right);
+    assert(n.x>(right.get(n.y)??-Infinity));
     if(!rows.has(n.y))assert.equal(n.x,ap.x);
-    rows.add(n.y);xs.push(n.x);
+    rows.add(n.y);
     assert(n.edge.startsWith('M '+ap.x+' '));
     if(k===1&&counts.length===2&&counts.every(Boolean)&&slots>=6)
      assert(i===0?n.x<ap.x:n.x>ap.x);
    }
-   if(count)right=Math.max(...xs);
+   for(let k=0;k<count;k++){
+    const n=out.get(i+'-'+k);
+    right.set(n.y,Math.max(n.x,right.get(n.y)??-Infinity));
+   }
   });
   const nodes=[...out.values()];
   for(const a of nodes)for(const b of nodes)if(a!==b){
@@ -117,4 +120,34 @@ for(const count of [0,1,2,3,4]){
   runs.push({p:n.parent,lo,hi,y:+horizontal});
  }
 }
-console.log('52 topology fixtures passed');
+// Adjacent APs at the canvas edge, with a short neighboring row.
+for(const slots of [8,9,10,11,12])for(const mirror of [false,true]){
+ const map=new Map(),children=new Map();
+ function add(id,kind,parent){
+  const node={id,kind,parent,info:{}};
+  map.set(id,node);
+  if(!children.has(parent))children.set(parent,[]);
+  children.get(parent).push(node);
+ }
+ add('router','router');
+ const ids=Array.from({length:8},(_,i)=>i);
+ if(mirror)ids.reverse();
+ for(const id of ids)add('p'+id,id<2?'wifi':'switch_port','router');
+ for(let i=0;i<10;i++)add('a'+i,'client','p0');
+ for(let i=0;i<6;i++)add('b'+i,'client','p1');
+ const out=layout(map,children,slots*160+40,136,72,36);
+ const rows=new Map();
+ for(const n of out.values()){
+  assert(n.x>=88&&n.x<=slots*160+40-88);
+  if(n.parent!=='p0')continue;
+  if(!rows.has(n.y))rows.set(n.y,[]);
+  rows.get(n.y).push(n.x);
+ }
+ const widths=[...rows.values()].map(xs=>xs.length);
+ assert.deepEqual(widths,slots===8?[1,3,3,3]:slots===9?[2,4,4]:[3,4,3]);
+ assert(widths.length<=4);
+ assert(widths[1]>=3);
+ assert.equal(out.get('a0').x,out.get('p0').x);
+ assert.equal(out.get('b0').x,out.get('p1').x);
+}
+console.log('62 topology fixtures passed');
