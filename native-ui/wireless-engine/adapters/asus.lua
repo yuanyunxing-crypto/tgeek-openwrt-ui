@@ -31,7 +31,8 @@ return function(root)
     for key,value in pairs(C.obj(stations))do
      local c=C.obj(value);local m=C.mac(c.mac or key);local online=C.bool(c.isOnline)
      if online==nil then online=C.bool(c.online)end
-     local wireless=m and medium(band,c)or nil
+     local wireless=nil
+     if m then wireless=medium(band,c)end
      if m and wireless==nil then
       -- Unknown interface labels are not safe evidence of Wi-Fi or Ethernet.
       out.partial=true
