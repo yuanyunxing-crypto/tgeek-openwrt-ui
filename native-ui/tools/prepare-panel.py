@@ -567,6 +567,22 @@ function lanDevices(output, flowState, stale) {''')
 """+old
  if media_src.count(old)!=1:raise ValueError("r4 history guard anchor missing")
  media_access.write_text(media_src.replace(old,new))
+ # V1.3.2: last location is independent of lease/online status and never expires by age.
+ location_access=a.output/"usr/share/tgeek-panel/topology-access.lua"
+ location_src=location_access.read_text()
+ def location_replace(old,new):
+  nonlocal location_src
+  if location_src.count(old)!=1:raise ValueError("location memory anchor missing: "+old[:80])
+  location_src=location_src.replace(old,new)
+ location_replace("observedParent(last,old,previous.sampled_at,2592000)","observedParent(last,old,previous.sampled_at,math.huge)")
+ location_replace("and (n.info.engine_medium=='wired'or n.info.engine_medium=='unknown') then confirmed=true end","and medium=='wireless' and n.info.engine_medium=='wired' then confirmed=true end")
+ location_replace("if confirmed and kind~='inferred' and newKind=='inferred' then confirmed=false end","if confirmed and newKind=='inferred' and (kind~='inferred' or n.parent~=last.parent) then confirmed=false end")
+ location_replace("return 'unknown','inferred',fresh(i.passive_traffic_at) or now","return i.connection_medium=='wired' and 'wired' or 'unknown','inferred',fresh(i.passive_traffic_at) or now")
+ location_replace("if type(at)=='number' and at<=out.sampled_at and not confirmed and (n or count<96)then","if type(at)=='number' and at<=out.sampled_at and not confirmed and (n or count<96) and not (n and (n.info.manual_parent or n.info.pve_vm or n.info.pve_ambiguous)) then")
+ location_replace("     n.info.last_attachment_at=at;n.info.last_attachment_medium=medium","     n.info.last_attachment_at=at;n.info.last_attachment_medium=medium\n     if medium=='wired' then n.info.connection_medium='wired' end")
+ location_replace("    if lease or i.static_binding then n.state='history_only'\n    else remove[n.id]=n.parent or 'router' end","    n.state='history_only' -- A lost/expired lease cannot erase a remembered location.")
+ location_replace("elseif i.terminal_replaced_by and not lease and not i.static_binding and not i.is_static and not active then","elseif i.terminal_replaced_by and n.link~='remembered' and not lease and not i.static_binding and not i.is_static and not active then")
+ location_access.write_text(location_src)
  # Protect confirmed guest NIC edges in both topology projections.
  physical_view=a.output/"www/luci-static/resources/tgeek/topology.js"
  physical_src=physical_view.read_text()
