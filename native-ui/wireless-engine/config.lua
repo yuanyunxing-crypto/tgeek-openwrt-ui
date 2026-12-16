@@ -19,14 +19,17 @@ function M.normalize(rows)
    local kind=c.kind or 'http';local vendor=c.vendor or 'auto'
    if kind=='omada'then vendor='omada'end
    if kind~='http'and kind~='omada'and kind~='snmp'and kind~='ssh'then return nil,'存在不支持的采集协议'end
-   local allowed=(kind=='http'and(vendor=='auto'or vendor=='asus'or vendor=='linksys'or vendor=='xiaomi'))or(kind=='omada'and vendor=='omada')or(kind=='snmp'and(vendor=='auto'or vendor=='h3c'))or(kind=='ssh'and(vendor=='auto'or vendor=='h3c'or vendor=='ruijie'))
+   local allowed=(kind=='http'and(vendor=='auto'or vendor=='asus'or vendor=='linksys'or vendor=='xiaomi'or vendor=='h3c-magic'))or(kind=='omada'and vendor=='omada')or(kind=='snmp'and(vendor=='auto'or vendor=='h3c'))or(kind=='ssh'and(vendor=='auto'or vendor=='h3c'or vendor=='ruijie'))
    if not allowed then return nil,'品牌与采集协议组合不受支持'end
    local port=tonumber(c.port)or(kind=='omada'and 8043 or kind=='snmp'and 161 or kind=='ssh'and 22 or c.https and 443 or 80)
    if port%1~=0 or port<1 or port>65535 then return nil,'AP 管理端口无效'end
    local id=address..'-'..kind..'-'..port..(kind=='omada'and '-'..tostring(c.site_id)or '')
    if ids[id]then return nil,'检测到重复的无线采集来源'end;ids[id]=true
    local t={id=id,address=address,kind=kind,vendor=vendor,port=port,https=kind=='omada'or c.https==true,enabled=true,interval=tonumber(c.interval)or 30,retry=tonumber(c.retry),fresh=tonumber(c.fresh),grace=tonumber(c.grace)}
-   if kind=='http'then
+   if kind=='http'and vendor=='h3c-magic'then
+    -- Consumer Mesh diagnostic only: never retain credentials or infer stations.
+    t.interval=math.max(60,t.interval)
+   elseif kind=='http'then
     t.username=clean(c.username or 'admin',128);t.password=clean(c.password,256)
     if not t.username or not t.password or t.password==''then return nil,'HTTP API 登录信息不完整'end
    elseif kind=='omada'then
