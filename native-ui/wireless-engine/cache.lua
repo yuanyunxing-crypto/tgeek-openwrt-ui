@@ -44,7 +44,7 @@ function M.accept(slot,snapshot)
 end
 function M.prune(slot,now,ttl)
  slot.current=slot.current or {};slot.history=slot.history or {};slot.aps=slot.aps or {};slot.disconnects=slot.disconnects or {}
- for k,r in pairs(slot.current)do if r.at>now or now-r.at>ttl then local hk=r.mac..'|'..(r.ap or '');local old=slot.history[hk];if not old or old.at<r.at then slot.history[hk]=r end;slot.current[k]=nil end end
+ for k,r in pairs(slot.current)do if r.at>now or now-r.at>ttl then local hk=key(r);local old=slot.history[hk];if not old or old.at<r.at then slot.history[hk]=r end;slot.current[k]=nil end end
  for k,a in pairs(slot.aps)do if a.at>now or now-a.at>ttl then slot.aps[k]=nil end end
  for k,d in pairs(slot.disconnects)do if d.at>now or now-d.at>ttl then slot.disconnects[k]=nil end end
  local function trim(map,limit)
