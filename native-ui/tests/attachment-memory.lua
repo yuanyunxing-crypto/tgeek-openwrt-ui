@@ -38,14 +38,14 @@ local j,k=step(i,160,c('group:subnet','subnet',{},'lease_only'),'switch:1','reme
 assert(k.info.last_attachment_kind=='inferred')
 step(g,220,c('switch:1','inference',{passive_switch_inferred=true,display_switch='switch:1'}),'switch:1:port:4','remembered')
 local expiry=snapshot(10001,c('group:subnet','subnet',{lease_until=10000},'lease_only'))
-M.remember(expiry,j);M.finalizeClients(expiry,function()return false end);assert(find(expiry) and find(expiry).parent=='switch:1' and find(expiry).state=='history_only','expired lease must retain location, never online')
+M.remember(expiry,j);M.finalizeClients(expiry,function()return false end);assert(not find(expiry),'expired offline lease must disappear from display')
 local missing=snapshot(220,nil);missing.capabilities.dhcp=false
 M.remember(missing,j);M.finalizeClients(missing,function()return false end);assert(find(missing) and find(missing).parent=='switch:1')
 print('attachment memory regression passed')
 
 -- V1.3.2: no aging out, no movement without a new valid path.
 local veryLate=4000000
-local longIdle,li=step(g,veryLate,c('group:subnet','subnet',{lease_until=1,engine_medium='wired',engine_medium_at=veryLate,connection_medium='wired'},'lease_only'),'switch:1:port:4','remembered')
+local longIdle,li=step(g,veryLate,c('group:subnet','subnet',{lease_until=veryLate+300},'lease_only'),'switch:1:port:4','remembered')
 assert(li.info.last_attachment_at==100 and li.state=='history_only')
 local _,reconnected=step(longIdle,veryLate+60,c('switch:1:port:5','learned',{switch_port='switch:1:port:5',switch_fdb_at=veryLate+60,connection_medium='wired'}),'switch:1:port:5','learned')
 assert(reconnected.state=='recent')
@@ -60,7 +60,13 @@ if arg[2] then
  local previous=L.previous(nil,ledger,veryLate,M)
  local empty=snapshot(veryLate,nil)
  M.remember(empty,previous);M.finalizeClients(empty,function()return false end)
- assert(find(empty) and find(empty).parent=='switch:1:port:4' and find(empty).state=='history_only')
+ assert(not find(empty),'offline absent device must stay hidden after restart')
+ local returning=snapshot(veryLate+1,c('group:subnet','subnet',{lease_until=veryLate+300},'recent'))
+ M.remember(returning,L.previous(empty,ledger,veryLate+1,M));M.finalizeClients(returning,function()return false end)
+ assert(find(returning) and find(returning).parent=='switch:1:port:4' and find(returning).state=='recent')
+ local expired=snapshot(veryLate+2,c('group:subnet','subnet',{lease_until=1},'lease_only'))
+ M.remember(expired,L.previous(empty,ledger,veryLate+2,M));M.finalizeClients(expired,function()return false end)
+ assert(not find(expired) and ledger.records[mac].client.parent=='switch:1:port:4')
  local new=snapshot(veryLate+60,c('switch:1:port:5','learned',{switch_port='switch:1:port:5',switch_fdb_at=veryLate+60,connection_medium='wired'}))
  local moved,changed=L.merge(ledger,new,M)
  assert(changed and moved.records[mac].client.parent=='switch:1:port:5')
