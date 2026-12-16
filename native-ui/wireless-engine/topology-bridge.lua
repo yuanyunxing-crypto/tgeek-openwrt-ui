@@ -41,8 +41,16 @@ function M.applyMedia(out,projection)
     i.connection_medium=r.medium=='wired' and 'wired' or 'unresolved'
     i.medium_at=r.last_seen;i.medium_sources={r.source or 'TGEEK 接入证据'}
     i.ap_association=nil;i.association_at=nil;i.band=nil
-    i.last_attachment_medium=nil;i.last_attachment_at=nil;i.last_attachment_sources=nil
-    if n.link=='wireless' or n.link=='remembered' then
+    -- Media evidence alone does not identify a new switch port. Preserve
+    -- the remembered LAN path unless explicit wired evidence invalidates
+    -- an old wireless association.
+    local oldWireless=n.link=='wireless' or n.link=='remembered' and i.last_attachment_medium=='wireless'
+    local invalidated=oldWireless and r.medium=='wired' and r.last_seen>=(tonumber(i.last_attachment_at)or 0)
+    if invalidated then
+     i.last_attachment_medium=nil;i.last_attachment_at=nil;i.last_attachment_sources=nil
+     i.last_attachment_kind=nil
+    end
+    if invalidated then
      local p=map[i.switch_port] or map[i.forwarding_parent] or map[i.subnet_access]
      if not p and type(i.local_port)=='string' then p=map['if:'..i.local_port] end
      if not p then
@@ -54,7 +62,7 @@ function M.applyMedia(out,projection)
      n.link='reachability'
     end
     if r.medium=='wired' then
-     i.attachment_pending=not (map[i.switch_port] and map[i.switch_port].kind=='switch_port')
+     i.attachment_pending=n.link~='remembered' and not (map[i.switch_port] and map[i.switch_port].kind=='switch_port')
      n.evidence='AP 当前有线清单；交换机端口独立定位'
     else i.attachment_pending=true;n.evidence='当前接入证据冲突；不恢复旧无线归属' end
    end
