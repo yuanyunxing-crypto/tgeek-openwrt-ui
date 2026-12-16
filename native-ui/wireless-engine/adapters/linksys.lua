@@ -33,6 +33,15 @@ return function(root)
    for _,i in ipairs(C.obj(d.knownInterfaces))do local m=C.mac(i.macAddress or i.mac);local medium=C.medium(i.interfaceType or i.medium)
     if m then if conflicts[m]or(types[m]and medium and types[m]~=medium)then conflicts[m]=true elseif medium then types[m]=medium end end
    end
+   local connection_macs={}
+   for _,c in ipairs(C.obj(d.connections))do local m=C.mac(c.macAddress or c.mac);if m then connection_macs[m]=true end end
+   -- Inventory-only devices are diagnostic hints, not current associations.
+   for _,i in ipairs(C.obj(d.knownInterfaces))do
+    local m=C.mac(i.macAddress or i.mac)
+    if m and not connection_macs[m] and #out.diagnostics<192 then
+     out.diagnostics[#out.diagnostics+1]={mac=m,accepted=false,inventory_only=true,interface_medium=C.medium(i.interfaceType or i.medium),device_id=C.text(d.deviceID),name=C.text(d.friendlyName)}
+    end
+   end
    for _,c in ipairs(C.obj(d.connections))do
     local m=C.mac(c.macAddress or c.mac);local medium=C.medium(c.connectionType or c.interfaceType or c.medium or c.linkType)
     if c.wireless==true then medium='wireless'elseif c.wireless==false and not medium then medium='wired'end
