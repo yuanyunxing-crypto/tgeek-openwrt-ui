@@ -48,7 +48,6 @@ function M.resolve(slots,activity,now)
    return (a.row.bssid or '')<(b.row.bssid or '')
   end)
   local latest=d.candidates[1]
-  if latest and d.disconnect and d.disconnect.at>latest.row.at then latest=nil end
   if latest then
    local ap_set,radio_set,bssid_set={},{},{}
    for _,c in ipairs(d.candidates)do if c.row.at==latest.row.at and c.row.medium==latest.row.medium then
