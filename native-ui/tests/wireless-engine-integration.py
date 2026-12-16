@@ -19,7 +19,7 @@ assert "c.online=='online'and c.association=='current'" in bridge
 # endpoint handoff may read existing LAN evidence but must never collect or
 # modify infrastructure nodes. Behavioral checks run in the Lua suite.
 snapshot,sep,media=bridge.partition("function M.applyMedia")
-assert sep and 'switch' not in snapshot.lower().split('-- Apply endpoint medium')[0] and 'pve' not in snapshot.lower().split('-- Apply endpoint medium')[0] and 'fdb' not in snapshot.lower().split('-- Apply endpoint medium')[0]
+assert sep and 'switch' not in snapshot.split('-- Apply endpoint medium')[0].lower() and 'pve' not in snapshot.split('-- Apply endpoint medium')[0].lower() and 'fdb' not in snapshot.split('-- Apply endpoint medium')[0].lower()
 assert "n.kind=='client'" in media and "not i.pve_vm" in media and "not i.pve_ambiguous" in media
 assert "not i.manual_parent" in media
 assert "io.popen" not in media and "os.execute" not in media
