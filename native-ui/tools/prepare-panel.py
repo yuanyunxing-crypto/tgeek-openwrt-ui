@@ -557,6 +557,16 @@ function lanDevices(output, flowState, stale) {''')
  if src.count(anchor_css)!=1:raise ValueError("compact CSS anchor")
  css=".tg-lan-extra{display:none}"+(pathlib.Path(__file__).parent/"compact-devices-1.2.24.css").read_text()
  f.write_text(src.replace(anchor_css,anchor_css+json.dumps(css)+"+"))
+ # r4: explicit current endpoint media can invalidate obsolete wireless history.
+ media_access=a.output/"usr/share/tgeek-panel/topology-access.lua"
+ media_src=media_access.read_text()
+ old="   if type(at)=='number' and at<=out.sampled_at and not confirmed and (n or count<96)then"
+ new="""   local engineAt=n and tonumber(n.info.engine_medium_at)
+   if engineAt and engineAt<=out.sampled_at and out.sampled_at-engineAt<=90
+    and engineAt>=(tonumber(at)or 0) and (n.info.engine_medium=='wired'or n.info.engine_medium=='unknown') then confirmed=true end
+"""+old
+ if media_src.count(old)!=1:raise ValueError("r4 history guard anchor missing")
+ media_access.write_text(media_src.replace(old,new))
  # Protect confirmed guest NIC edges in both topology projections.
  physical_view=a.output/"www/luci-static/resources/tgeek/topology.js"
  physical_src=physical_view.read_text()
@@ -674,7 +684,11 @@ if engineProjection then
  end
 end
 '''
- normalize.write_text(normalize_text.replace(anchor_ap,bridge_code+anchor_ap))
+ normalize_text=normalize_text.replace(anchor_ap,bridge_code+anchor_ap)
+ media_anchor='result=access.guardApPortBoundary(result);result=access.remember(result,previous);result=access.guardApPortBoundary(result);result=access.finalizeClients(result,evidence.contains)'
+ if normalize_text.count(media_anchor)!=2:raise ValueError("r4 media integration anchor missing")
+ normalize_text=normalize_text.replace(media_anchor,'result=access.guardApPortBoundary(result);if engineProjection then result=dofile("/usr/share/tgeek-panel/topology-wireless-engine-bridge.lua").applyMedia(result,engineProjection) end;result=access.remember(result,previous);result=access.guardApPortBoundary(result);if engineProjection then result=dofile("/usr/share/tgeek-panel/topology-wireless-engine-bridge.lua").applyMedia(result,engineProjection) end;result=access.finalizeClients(result,evidence.contains)')
+ normalize.write_text(normalize_text)
  for rel,expected in protected_before.items():
   actual=hashlib.sha256((a.output/rel).read_bytes()).hexdigest()
   if actual!=expected:raise ValueError("V1.3.0 wireless integration changed protected topology source: "+rel)
