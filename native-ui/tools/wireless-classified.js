@@ -36,12 +36,12 @@ return baseclass.extend({
    const selectedType=()=>catalog[brand.value]?.types.find(t=>t[0]===deviceType.value);
    function selectProtocol(preferred){
     const methods=selectedType()?.[2]||[];
-    options(kind,methods);if(methods.some(m=>m[0]===preferred))kind.value=preferred;
+    options(kind,methods);if(methods.some(m=>m[0]===preferred))kind.value=preferred;else kind.value=methods[0]?.[0]||'';
     vendor.value=methods.find(m=>m[0]===kind.value)?.[2]||'';
    }
    function selectBrand(preferredType,preferredKind){
     const types=catalog[brand.value]?.types||[];
-    options(deviceType,types);if(types.some(t=>t[0]===preferredType))deviceType.value=preferredType;
+    options(deviceType,types);if(types.some(t=>t[0]===preferredType))deviceType.value=preferredType;else deviceType.value=types[0]?.[0]||'';
     selectProtocol(preferredKind);
    }
    function defaultPort(){port.value=kind.value==='omada'?'8043':kind.value==='snmp'?'161':kind.value==='ssh'?'22':https.checked?'443':'80';}
