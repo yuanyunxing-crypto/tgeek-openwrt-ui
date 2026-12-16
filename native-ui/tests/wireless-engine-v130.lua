@@ -219,3 +219,37 @@ assert(reboot_ap:resolve({},3030)[mac].online=='online')
 assert(reboot_ap:collect('ap-reboot',3035))
 local recovered=reboot_ap:resolve({},3035)[mac]
 assert(recovered.online=='online' and recovered.ap=='ap-after-reboot' and recovered.last_seen==3035)
+
+-- ASUS medium classification regression: wired_mac is Ethernet, not Wi-Fi.
+local mixed_wired='02:00:00:00:00:41'
+local mixed_radio='02:00:00:00:00:42'
+local mixed_radio5='02:00:00:00:00:43'
+local mixed_unknown='02:00:00:00:00:44'
+local asus_mixed=AsusParser.parse(
+ {get_cfg_clientlist={{mac=asus_parent,online='1',alias='mesh'}}},
+ {get_allclientlist={[asus_parent]={
+  wired_mac={
+   [mixed_wired]={isOnline=1,ip='192.168.2.41'},
+   [asus_parent]={isOnline=1,ip='192.168.2.10'}
+  },
+  ['2G']={[mixed_radio]={isOnline=1,ip='192.168.2.42',ssid='Home'}},
+  ['5G1']={[mixed_radio5]={isOnline=1,ip='192.168.2.43',ssid='Home-5G'}},
+  ['unclassified-radio']={[mixed_unknown]={isOnline=1,ip='192.168.2.44'}}
+ }}},701,'192.168.2.3')
+assert(asus_mixed.valid and asus_mixed.partial==true)
+local mixed={}
+for _,r in ipairs(asus_mixed.clients)do mixed[r.mac]=r end
+assert(mixed[mixed_wired] and mixed[mixed_wired].wireless==false)
+assert(mixed[mixed_radio] and mixed[mixed_radio].wireless==true and mixed[mixed_radio].radio=='2G')
+assert(mixed[mixed_radio5] and mixed[mixed_radio5].wireless==true and mixed[mixed_radio5].radio=='5G1')
+assert(mixed[mixed_unknown]==nil)
+assert(mixed[asus_parent]==nil,'AiMesh node MAC must not be emitted as an end-user client')
+local medium_engine=E.new(root,{{id='asus-medium',vendor='asus',interval=30}},{asus=function()return asus_mixed end})
+assert(medium_engine:collect('asus-medium',701))
+local medium_devices=medium_engine:resolve({},701)
+assert(medium_devices[mixed_wired].medium=='wired')
+assert(medium_devices[mixed_radio].medium=='wireless')
+local medium_projection=Projection.build(medium_devices,701,{}, {})
+local projected_macs={}
+for _,r in ipairs(medium_projection.clients)do projected_macs[r.mac]=true end
+assert(not projected_macs[mixed_wired] and projected_macs[mixed_radio] and projected_macs[mixed_radio5])
