@@ -34,6 +34,12 @@ function M.resolve(slots,activity,now)
   local d=get(mac)
   if type(a)=='table' and fresh(a.at,now,90) and (a.kind=='neighbor_reachable' or a.kind=='traffic')then d.activity=true end
  end
+ local infrastructure={}
+ for _,a in pairs(access_points)do
+  if a.mac then infrastructure[a.mac]=true end
+  for _,m in ipairs(a.macs or {})do infrastructure[m]=true end
+ end
+ for mac in pairs(infrastructure)do devices[mac]=nil end
  for _,d in pairs(devices)do
   table.sort(d.candidates,function(a,b)
    if a.row.at~=b.row.at then return a.row.at>b.row.at end
@@ -42,6 +48,7 @@ function M.resolve(slots,activity,now)
    return (a.row.bssid or '')<(b.row.bssid or '')
   end)
   local latest=d.candidates[1]
+  if latest and d.disconnect and d.disconnect.at>latest.row.at then latest=nil end
   if latest then
    local ap_set,radio_set,bssid_set={},{},{}
    for _,c in ipairs(d.candidates)do if c.row.at==latest.row.at and c.row.medium==latest.row.medium then
