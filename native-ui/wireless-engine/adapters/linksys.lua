@@ -1,6 +1,6 @@
 return function(root)
  local C=dofile(root..'/adapters/common.lua');local M={}
- function M.parse(devices,backhaul,at,address)
+ function M.parse(devices,backhaul,at,address,stations)
   devices=C.obj(devices);backhaul=C.obj(backhaul);local out=C.base(at,'Linksys JNAP GetDevices3');out.aps={};out.controller_online=false;out.controller_address=address;out.diagnostics={}
   local list=C.obj(devices.output).devices
   if devices.result~='OK'or type(list)~='table'then return out end
@@ -55,6 +55,30 @@ return function(root)
     elseif m then out.partial=true end
    end
   end end
+  -- Node wireless table is a separate, more direct association source.
+  local station_rows,station_macs={},{}
+  local inventory={}
+  for _,d in ipairs(list)do if type(d)=='table' and not d.nodeType then
+   for _,i in ipairs(C.obj(d.knownInterfaces))do local m=C.mac(i.macAddress or i.mac);if m then inventory[m]=C.text(d.friendlyName) end end
+  end end
+  local station_nodes=C.obj(C.obj(stations).output).nodeWirelessConnections
+  if C.obj(stations).result=='OK' and type(station_nodes)=='table' then
+   for _,node in ipairs(station_nodes)do
+    local parent=type(node.deviceID)=='string' and node_ids[node.deviceID] and node.deviceID or nil
+    for _,c in ipairs(C.obj(node.connections))do
+     local m=C.mac(c.macAddress);local w=C.obj(c.wireless)
+     if m and parent and #station_rows<192 then
+      station_macs[m]=true
+      station_rows[#station_rows+1]=C.row(m,true,parent,c.ipAddress,inventory[m],'Linksys 当前节点无线关联表',{bssid=w.bssid,radio=w.band or w.radio})
+      if #out.diagnostics<192 then out.diagnostics[#out.diagnostics+1]={mac=m,parent=parent,accepted=true,connection_medium='wireless',station_table=true,bssid=C.mac(w.bssid)} end
+     end
+    end
+   end
+   local filtered={}
+   for _,r in ipairs(out.clients)do if not station_macs[r.mac] then filtered[#filtered+1]=r end end
+   for _,r in ipairs(station_rows)do filtered[#filtered+1]=r end
+   out.clients=filtered
+  end
   out.authoritative=devices.authoritative==true and not out.partial
   return out
  end
