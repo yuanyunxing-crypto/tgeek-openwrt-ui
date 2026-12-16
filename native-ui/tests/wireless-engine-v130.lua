@@ -43,7 +43,7 @@ local fake={http=function(target,method,path,headers,body)
  return {result='OK',output={backhaulDevices={}}}
 end}
 local pr=LP({address='192.168.2.3',username='u',password='p'},200,fake)
-assert(pr and pr.valid and #pr.clients==1 and #calls==2)
+assert(pr and pr.valid and #pr.clients==1 and #calls==3)
 local Transport=dofile(root..'/transport.lua')
 assert(Transport.validate_target({address='192.168.2.3',port=80}))
 assert(not Transport.validate_target({address='8.8.8.8',port=80}))
@@ -277,3 +277,17 @@ for _,vendor in ipairs({'asus','linksys','xiaomi','omada','h3c','ruijie','future
  assert(test:resolve({},160)[mac].medium=='wired')
 end
 print('All-vendor medium conflict, monotonic cache and history migration fixtures passed')
+
+-- r4 field regressions: controller inventory must not cancel a real station.
+local mesh='02:00:00:00:00:20'
+local ar=AsusParser.parse({get_cfg_clientlist={{mac=asus_parent,online=1},{mac=mesh,online=1}}},{get_allclientlist={[asus_parent]={wired_mac={[mac]={ip='192.168.2.132'},[cam]={ip='192.168.2.11'}}},[mesh]={['2G']={[mac]={ip='192.168.2.131'}}}}},800,'192.168.2.8')
+local by={};for _,r in ipairs(ar.clients)do assert(not by[r.mac]);by[r.mac]=r end
+assert(by[mac].wireless and by[mac].parent==mesh and by[cam].wireless==false)
+local lr4=L.parse({result='OK',output={devices={{nodeType='Master',deviceID='node-one',connections={{macAddress=mesh,ipAddress='192.168.2.3'}}},{friendlyName='phone',knownInterfaces={{macAddress=mac,interfaceType='Wireless'}}}}}},{},800,'192.168.2.3',{result='OK',output={nodeWirelessConnections={{deviceID='node-one',connections={{macAddress=mac,wireless={bssid=asus_parent}}}}}}})
+assert(#lr4.clients==1 and lr4.clients[1].mac==mac and lr4.clients[1].parent=='node-one')
+local p4=Projection.build({[cam]={medium='wired',association='current',online='online',last_seen=800}},800,{}, {})
+assert(#p4.media==1 and #p4.clients==0)
+local o4={sampled_at=800,nodes={{id='router',kind='router',info={}},{id='lan',kind='port',info={}},{id='ap',kind='wifi',info={}},{id='camera',kind='client',parent='ap',link='remembered',info={mac=cam,subnet_access='lan',last_attachment_medium='wireless',last_attachment_at=700}}}}
+Bridge.applyMedia(o4,p4)
+assert(o4.nodes[4].parent=='lan' and o4.nodes[4].info.connection_medium=='wired' and not o4.nodes[4].info.last_attachment_medium)
+print('r4 ASUS inventory, Linksys node station and wired handoff fixtures passed')
