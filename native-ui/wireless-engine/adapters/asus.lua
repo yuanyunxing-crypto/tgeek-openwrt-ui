@@ -14,7 +14,7 @@ return function(root)
   return nil
  end
  function M.parse(nodes,clients,at,address)
-  clients=C.obj(clients);local out=C.base(at,'ASUS AiMesh get_allclientlist station table');out.aps={};out.controller_address=address
+  clients=C.obj(clients);local out=C.base(at,'ASUS AiMesh get_allclientlist station table');out.aps={};out.diagnostics={};out.controller_address=address
   if type(clients.get_allclientlist)~='table'then return out end
   out.valid=true
   local known_ap={}
@@ -33,6 +33,11 @@ return function(root)
      if online==nil then online=C.bool(c.online)end
      local wireless=nil
      if m then wireless=medium(band,c)end
+     if m and #out.diagnostics<96 then
+      out.diagnostics[#out.diagnostics+1]={mac=m,parent=ap,band=C.text(band,32),wireless=wireless,
+       online=online,ip=C.ip(c.ip),ssid=C.text(c.ssid,64),bssid=C.mac(c.bssid),
+       name=C.text(c.name or c.nickName,96)}
+     end
      if m and wireless==nil then
       -- Unknown interface labels are not safe evidence of Wi-Fi or Ethernet.
       out.partial=true
