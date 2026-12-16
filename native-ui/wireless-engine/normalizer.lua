@@ -28,7 +28,7 @@ function M.snapshot(target,raw,now)
    if m and type(c.wireless)=='boolean' and type(at)=='number' and at>=0 and at<=raw.at then
     local parent=text(c.parent or c.ap,96);local bssid=M.mac(c.bssid)
     local row={mac=m,medium=c.wireless and 'wireless' or 'wired',ap=parent,ssid=text(c.ssid,64),bssid=bssid,radio=text(c.radio or c.band,32),ip=ip(c.address or c.ip),name=text(c.name,96),at=at,source=text(c.source or raw.source,96),target=target.id}
-    local key=m..'|'..(parent or '')..'|'..(bssid or '')
+    local key=m..'|'..row.medium..'|'..(parent or '')..'|'..(bssid or '')
     if not seen[key] then rows[#rows+1]=row;seen[key]=#rows
     elseif rows[seen[key]].at<=at then rows[seen[key]]=row end
    else partial=true end
