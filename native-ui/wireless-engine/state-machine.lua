@@ -50,12 +50,15 @@ function M.resolve(slots,activity,now)
    local ap,count=nil,0;for v in pairs(ap_set)do ap=v;count=count+1 end
    local radio,rc=nil,0;for v in pairs(radio_set)do radio=v;rc=rc+1 end
    local bssid,bc=nil,0;for v in pairs(bssid_set)do bssid=v;bc=bc+1 end
-   d.medium=latest.row.medium;d.ap=count==1 and ap or nil
+   local conflict=false
+   for _,c in ipairs(d.candidates)do if c.row.at==latest.row.at and c.row.medium~=latest.row.medium then conflict=true end end
+   d.medium=conflict and 'unknown' or latest.row.medium;d.ap=not conflict and d.medium=='wireless' and count==1 and ap or nil
    d.parent_state=d.medium=='wireless' and (count==1 and 'resolved' or 'unresolved') or 'not_applicable'
    d.ssid=latest.row.ssid;d.radio=rc==1 and radio or nil;d.bssid=bc==1 and bssid or nil
    d.ip=latest.row.ip;d.name=latest.row.name;d.source=latest.row.source;d.last_seen=latest.row.at
    d.association=latest.fresh and 'current' or 'stale';d.online=latest.fresh and 'online' or 'stale'
-   if d.medium=='wireless' and count>1 then d.reason='同一采样时间存在多个 AP 父级，保留无线判断但不指定 AP'
+   if conflict then d.reason='同一采样时间存在有线与无线证据冲突，接入待辨'
+   elseif d.medium=='wireless' and count>1 then d.reason='同一采样时间存在多个 AP 父级，保留无线判断但不指定 AP'
    elseif not latest.fresh then d.reason='最近一次接入证据已过新鲜期；保留关系但不宣称实时在线' end
   elseif d.disconnect and (not d.history or d.disconnect.at>=d.history.at)then
    d.online='offline';d.association='disconnected';d.reason='AP 明确报告设备断开'
