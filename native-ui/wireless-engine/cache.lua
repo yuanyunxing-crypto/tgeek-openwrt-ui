@@ -1,11 +1,12 @@
 local M={}
-local function key(r)return r.mac..'|'..(r.ap or '')..'|'..(r.bssid or '')end
+local function key(r)return r.mac..'|'..r.medium..'|'..(r.ap or '')..'|'..(r.bssid or '')end
 local function move_history(slot,r)
  slot.history=slot.history or {};local k=key(r)
  if not slot.history[k] or slot.history[k].at<r.at then slot.history[k]=r end
 end
 function M.accept(slot,snapshot)
  if snapshot.status=='unavailable' then return false end
+ if slot.snapshot and snapshot.at<slot.snapshot.at then return false end
  slot.current=slot.current or {};slot.disconnects=slot.disconnects or {};slot.history=slot.history or {};slot.aps=slot.aps or {}
  local seen={}
  for _,r in ipairs(snapshot.rows or {})do
