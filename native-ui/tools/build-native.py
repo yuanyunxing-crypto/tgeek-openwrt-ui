@@ -83,8 +83,8 @@ WIRELESS_ENGINE_FILES=(
  "usr/libexec/tgeek-topology-normalize.lua",
 )
 def verify_wireless_engine_files(read,dest):
- if VERSION!="1.3.0":return
- for path in WIRELESS_ENGINE_FILES:
+ if VERSION not in ("1.3.0","1.3.1"):return
+ for path in WIRELESS_ENGINE_FILES + (("usr/share/tgeek-wireless-engine/adapters/asus.lua","usr/share/tgeek-wireless-engine/diagnose-asus.lua") if VERSION=="1.3.1" else ()):
   if read(path)!=(dest/path).read_bytes():raise RuntimeError("Wireless engine payload mismatch: "+path)
  init=read("etc/init.d/tgeek-wireless-engine").decode()
  mode=read("usr/libexec/tgeek-wireless-engine-mode").decode()
