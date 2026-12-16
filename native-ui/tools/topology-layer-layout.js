@@ -1,5 +1,5 @@
 // Depth-first relationships are preserved; only display coordinates change.
- const pitch=cardWidth+24,levelStep=cardHeight+36,rowGap=cardHeight+22;
+ const pitch=cardWidth+24,levelStep=cardHeight+68,rowGap=cardHeight+42;
  const root=map.get('router'),positioned=new Map(),seen=new Set();
  const levels=[];
  let layer=[root];
@@ -57,7 +57,32 @@
    if(!best)break;
    best.g[best.side]=best.col;
   }
-  for(const g of groups){
+  // Separate overlapping horizontal runs. Route the inner bend first so
+  // outer bends pass below neighboring stems and above their own children.
+  const tracks=groups.map(g=>{
+   const pad=g.kids.length>g.right-g.left+1?cardWidth/2+7:0;
+   const x=positioned.get(g.parent)?.x??rootX;
+   return {x,lo:Math.min(x,center(g.left)-pad),hi:Math.max(x,center(g.right)+pad),rank:0};
+  });
+  for(let i=0;i<tracks.length;i++){
+   const a=tracks[i];
+   for(let k=i-1;k>=0;k--){
+    const b=tracks[k];
+    if(a.lo>b.hi+6)break;
+    if(a.lo<=b.x)a.rank=Math.max(a.rank,b.rank+1);
+   }
+  }
+  for(let i=tracks.length-1;i>=0;i--){
+   const a=tracks[i];
+   for(let k=i+1;k<tracks.length;k++){
+    const b=tracks[k];
+    if(b.lo>a.hi+6)break;
+    if(a.hi>=b.x)a.rank=Math.max(a.rank,b.rank+1);
+   }
+  }
+  const trackTop=y-32;
+  y+=Math.max(0,...tracks.map(t=>t.rank))*16;
+  for(const [groupIndex,g] of groups.entries()){
    const p=positioned.get(g.parent),start=g.left;
    g.cols=g.right-start+1;
    const columns=Array.from({length:g.cols},(_,i)=>start+i);
@@ -71,8 +96,8 @@
     const x=center(columns[col]),top=y+row*rowGap;
     const n={...item,x,y:top+cardTop,zone:'main'};
     if(p){
-     const from=p.y+cardHeight-cardTop,join=top-10;
-     const branchY=y-22;
+     const from=p.y+cardHeight-cardTop,join=top-21;
+     const branchY=trackTop+tracks[groupIndex].rank*16;
      // Wrapped clients use a side lane, never a vertical line through a card.
      const bus=row?lane:x;
      n.edge='M '+p.x+' '+from+' V '+branchY+' H '+bus+(row?' V '+join+' H '+x:'')+' V '+top;
