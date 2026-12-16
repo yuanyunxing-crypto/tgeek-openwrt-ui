@@ -1,7 +1,7 @@
 name: TGEEK independent wireless engine
 on:
   push:
-    branches: [develop/v1.3.0-wireless-engine-v1.2.28, develop/v1.3.1-asus-medium-topology, develop/v1.3.1-r4-evidence]
+    branches: [develop/v1.3.0-wireless-engine-v1.2.28, develop/v1.3.1-asus-medium-topology, develop/v1.3.1-r4-evidence, develop/v1.3.2-location-memory]
     paths: [native-ui/**, .github/workflows/wireless-engine-v130.yml]
   workflow_dispatch:
 permissions:
@@ -28,6 +28,7 @@ jobs:
           python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel-r50.tar.gz" "$RUNNER_TEMP/panel-root"
           python3 native-ui/tests/wireless-engine-integration.py "$RUNNER_TEMP/panel-root"
           lua5.1 native-ui/tests/topology-ap-controller-v130.lua "$RUNNER_TEMP/panel-root"
+          lua5.1 native-ui/tests/attachment-memory.lua "$RUNNER_TEMP/panel-root/usr/share/tgeek-panel/topology-access.lua" "$RUNNER_TEMP/panel-root/usr/share/tgeek-wireless-engine/location-memory.lua"
           sh -n "$RUNNER_TEMP/panel-root/usr/libexec/tgeek-topology-collect"
           lua5.1 -e "assert(loadfile('$RUNNER_TEMP/panel-root/usr/libexec/tgeek-topology-normalize.lua'))"
           lua5.1 -e "assert(loadfile('$RUNNER_TEMP/panel-root/usr/share/tgeek-panel/topology-wireless-engine-bridge.lua'))"
