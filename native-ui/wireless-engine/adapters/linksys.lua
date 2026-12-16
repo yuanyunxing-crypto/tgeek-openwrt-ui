@@ -1,7 +1,7 @@
 return function(root)
  local C=dofile(root..'/adapters/common.lua');local M={}
  function M.parse(devices,backhaul,at,address)
-  devices=C.obj(devices);backhaul=C.obj(backhaul);local out=C.base(at,'Linksys JNAP GetDevices3');out.aps={};out.controller_online=false;out.controller_address=address
+  devices=C.obj(devices);backhaul=C.obj(backhaul);local out=C.base(at,'Linksys JNAP GetDevices3');out.aps={};out.controller_online=false;out.controller_address=address;out.diagnostics={}
   local list=C.obj(devices.output).devices
   if devices.result~='OK'or type(list)~='table'then return out end
   out.valid=true;out.partial=devices.truncated==true
@@ -37,10 +37,13 @@ return function(root)
     local m=C.mac(c.macAddress or c.mac);local medium=C.medium(c.connectionType or c.interfaceType or c.medium or c.linkType)
     if c.wireless==true then medium='wireless'elseif c.wireless==false and not medium then medium='wired'end
     if m and not conflicts[m]then medium=medium or types[m]end
+    if m and #out.diagnostics<192 then
+     out.diagnostics[#out.diagnostics+1]={mac=m,ip=C.ip(c.ipAddress or c.ip),connection_medium=medium,interface_medium=types[m],conflict=conflicts[m]==true,parent=C.text(c.parentDeviceID),accepted=medium~=nil and not conflicts[m]}
+    end
     if m and medium and not conflicts[m]then
      local parent=type(c.parentDeviceID)=='string'and node_ids[c.parentDeviceID]and c.parentDeviceID or nil
      out.clients[#out.clients+1]=C.row(m,medium=='wireless',parent,c.ipAddress or c.ip,c.friendlyName or d.friendlyName,out.source,{ssid=c.ssid,bssid=c.bssid,radio=c.radio or c.band})
-    elseif m and conflicts[m]then out.partial=true end
+    elseif m then out.partial=true end
    end
   end end
   out.authoritative=devices.authoritative==true and not out.partial
