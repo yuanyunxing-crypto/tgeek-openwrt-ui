@@ -760,9 +760,9 @@ local interval="""
   old="vendor~='xiaomi'then"
   if cfg_src.count(old)!=1:raise ValueError("Magic config vendor anchor missing")
   cfg_src=cfg_src.replace(old,"vendor~='xiaomi'and vendor~='h3c-magic'then")
-  old=" if kind=='http'then\\n  n.username="
+  old=" if kind=='http'then\n  n.username="
   if cfg_src.count(old)!=1:raise ValueError("Magic config credentials anchor missing")
-  cfg_src=cfg_src.replace(old," if kind=='http'and vendor=='h3c-magic'then\\n  n.mesh_credentials=false\\n elseif kind=='http'then\\n  n.username=")
+  cfg_src=cfg_src.replace(old," if kind=='http'and vendor=='h3c-magic'then\n  n.mesh_credentials=false\n elseif kind=='http'then\n  n.username=")
   cfg_file.write_text(cfg_src)
  # Enforce brand/protocol pairs at the RPC boundary, not only in the editor.
  cfg_src=cfg_file.read_text()
@@ -778,7 +778,7 @@ local interval="""
  rpc_src=rpc_src.replace(old,"rows=kept;os.execute('if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then /etc/init.d/tgeek-wireless-engine restart >/dev/null 2>&1 & fi');status();return")
  old="local saved,err=cfg.write(rows,original);if not saved then reply({error=err});return end"
  if rpc_src.count(old)!=1:raise ValueError("wireless save anchor missing")
- rpc_src=rpc_src.replace(old,old+"\\nos.execute('if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then /etc/init.d/tgeek-wireless-engine restart >/dev/null 2>&1 & fi')")
+ rpc_src=rpc_src.replace(old,old+"\nos.execute('if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then /etc/init.d/tgeek-wireless-engine restart >/dev/null 2>&1 & fi')")
  rpc_file.write_text(rpc_src)
  print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
 if __name__=="__main__":main()
