@@ -78,6 +78,65 @@ case "$DISTRIB_RELEASE" in
  *) echo "不支持的系统：$DISTRIB_RELEASE"; exit 1;;
 esac
 sha256sum -c SHA256SUMS
+for dep in luci-base luci-theme-bootstrap luci-app-package-manager uclient-fetch ca-bundle jsonfilter flock coreutils-stat rpcd-mod-file ip-full coreutils-timeout smartmontools lua luci-lib-jsonc curl python3; do
+ if [ "$PM" = apk ]; then
+  apk info -e "$dep" >/dev/null 2>&1 || { echo "缺少依赖：$dep，请先离线补齐"; exit 1; }
+ else
+  opkg status "$dep" | grep -q '^Status: .* installed"$(mktemp -d /root/tgeek-ui-v1.3.2-backup.XXXXXX)"
+mkdir -p "$BACKUP/etc/config"
+[ ! -d /etc/tgeek-panel ] || cp -a /etc/tgeek-panel "$BACKUP/etc/"
+for f in tgeek-panel tgeek-pve luci; do
+ [ ! -f "/etc/config/$f" ] || cp -p "/etc/config/$f" "$BACKUP/etc/config/"
+done
+echo "备份：$BACKUP"
+if [ "$PM" = apk ]; then
+ mkdir -p /etc/apk/keys
+ cp tgeek-ui-v1.3.2.pem /etc/apk/keys/
+ chmod 644 /etc/apk/keys/tgeek-ui-v1.3.2.pem
+ apk verify "./$THEME" "./$APP"
+ apk add --no-network "./$THEME" "./$APP"
+else
+ opkg install "./$THEME" "./$APP"
+fi
+if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then
+ /etc/init.d/tgeek-wireless-engine restart
+fi
+/usr/libexec/tgeek-wireless-engine-mode status
+)
+```
+
+IPK 离线模式要求路由器已经安装所需依赖；以下脚本在缺依赖时会停止，而不是尝试在线下载。不要使用强制忽略依赖或签名选项。首次在线安装缺依赖时，按原版固件软件源补齐后再执行；第三方 Panel 与 UI 包冲突时先备份并按迁移方案处理，不强制覆盖。安装后在 LuCI「系统 → 系统 → 语言和界面」选择 TGEEK 主题（若已有则保持）。
+
+## PVE 宿主对接
+
+物理机不需要安装 Exporter。PVE 虚拟机用户参考 [PVE 完整配对说明](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.2/TGEEK-UI-PVE-Install.md)，已有正常配对无需重复安装。
+
+## 3. 现场验收（只读采集）
+
+```sh
+apk list --installed | grep -E 'luci-(app-tgeek-ui|theme-tgeek)'
+/usr/libexec/tgeek-wireless-engine-mode status
+/etc/init.d/tgeek-wireless-engine status
+cat /var/run/tgeek-wireless/engine.json
+cat /var/run/tgeek-wireless/evidence.json
+ls -l /etc/tgeek-panel/location-memory.json
+
+```
+
+OpenWrt 24 使用 opkg list-installed 替代 apk list。新安装默认不启用独立无线引擎；需要时在 SSH 执行 /usr/libexec/tgeek-wireless-engine-mode enable。升级保留原开关。检查 wired_mac 是否不再作为无线投影、NAS/摄像头/交换机是否恢复物理路径、烘干机是否仍有多个 AP 候选。不要上传配置文件、账号、密码或 Token。
+
+## 4. 回退
+
+仅切换旧采集：/usr/libexec/tgeek-wireless-engine-mode disable
+
+完整回退优先使用 [V1.3.1 正式版安装文件](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.1/release/v1.3.1)，先下载并校验旧包、备份当前配置、停止无线服务，再使用原生包管理器降级（IPK 使用 --force-downgrade；APK 如不允许直接降级，移除两个 TGEEK UI 包后本地安装已验证旧包，恢复备份及原引擎模式）。不要删除其他包、网络配置或整个公钥目录。也保留原 [V1.2.28 完整回退脚本](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.0/TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh)。
+
+## 5. 定位记忆与现场验收
+
+新增 /etc/tgeek-panel/location-memory.json，按 MAC 保存最后有效位置，不按时间过期，容量最多512条，拓扑仍受原有安全容量限制。位置变化或定期检查点写盘。重新上线优先采用新有效定位，否则恢复历史位置；离线且租约过期的普通终端隐藏，静态绑定例外。保持原有实时在线判断，不增加 Ping 或 AP 登录频率。升级前备份包含该文件的 /etc/tgeek-panel。保留 V1.3.1 的 PVE、交换机、Linksys、ASUS 分类逻辑。专项自动化回归已通过，V1.3.2 实机尚待验证。
+ || { echo "缺少依赖：$dep，请先离线补齐"; exit 1; }
+ fi
+done
 BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.2-backup.XXXXXX)"
 mkdir -p "$BACKUP/etc/config"
 [ ! -d /etc/tgeek-panel ] || cp -a /etc/tgeek-panel "$BACKUP/etc/"
@@ -92,7 +151,7 @@ if [ "$PM" = apk ]; then
  apk verify "./$THEME" "./$APP"
  apk add --no-network "./$THEME" "./$APP"
 else
- opkg --cache /tmp/tgeek-ui-offline install "./$THEME" "./$APP"
+ opkg install "./$THEME" "./$APP"
 fi
 if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then
  /etc/init.d/tgeek-wireless-engine restart
@@ -101,7 +160,7 @@ fi
 )
 ```
 
-IPK 离线安装前断开安装客户端的外网访问或在无外网环境执行；opkg 不执行 update，但缺少依赖时可能尝试使用已配置软件源。不要使用强制忽略依赖或签名选项。首次在线安装缺依赖时，按原版固件软件源补齐后再执行；第三方 Panel 与 UI 包冲突时先备份并按迁移方案处理，不强制覆盖。安装后在 LuCI「系统 → 系统 → 语言和界面」选择 TGEEK 主题（若已有则保持）。
+IPK 离线模式要求路由器已经安装所需依赖；以下脚本在缺依赖时会停止，而不是尝试在线下载。不要使用强制忽略依赖或签名选项。首次在线安装缺依赖时，按原版固件软件源补齐后再执行；第三方 Panel 与 UI 包冲突时先备份并按迁移方案处理，不强制覆盖。安装后在 LuCI「系统 → 系统 → 语言和界面」选择 TGEEK 主题（若已有则保持）。
 
 ## PVE 宿主对接
 
