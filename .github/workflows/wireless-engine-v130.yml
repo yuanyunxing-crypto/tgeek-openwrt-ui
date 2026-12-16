@@ -1,7 +1,7 @@
 name: TGEEK independent wireless engine
 on:
   push:
-    branches: [develop/v1.3.0-wireless-engine-v1.2.28, develop/v1.3.1-asus-medium-topology]
+    branches: [develop/v1.3.0-wireless-engine-v1.2.28, develop/v1.3.1-asus-medium-topology, develop/v1.3.1-r4-evidence]
     paths: [native-ui/**, .github/workflows/wireless-engine-v130.yml]
   workflow_dispatch:
 permissions:
