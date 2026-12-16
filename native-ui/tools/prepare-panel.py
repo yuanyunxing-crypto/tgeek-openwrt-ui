@@ -741,5 +741,13 @@ local interval="""
  for generated in (panel,topology,dashboard,overview_file,a.output/"www/luci-static/resources/tgeek/switches.js"):
   subprocess.run(["node","--check",str(generated)],check=True)
 
+ # V1.3.3-r2: replace the legacy subtree-width allocator after all prior patches.
+ topology_src=topology.read_text()
+ layout_start=topology_src.index(" const pitch=cardWidth",topology_src.index("function layoutNodes("))
+ layout_end=topology_src.index(" place(tree,20,36);",layout_start)+len(" place(tree,20,36);")
+ layout_body=(pathlib.Path(__file__).parent/"topology-layer-layout.js").read_text()
+ topology.write_text(topology_src[:layout_start]+layout_body+topology_src[layout_end:])
+ subprocess.run(["node","--check",str(topology)],check=True)
+
  print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
 if __name__=="__main__":main()
