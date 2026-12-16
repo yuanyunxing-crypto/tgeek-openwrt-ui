@@ -4,7 +4,7 @@
 
 ## 1. 在线安装 / 升级（24 / 25 自动识别）
 
-通过可信 LAN SSH 执行整段。先备份配置，下载到 /tmp，验证摘要及 APK 签名，不更新软件源，不重启网络或整机。已启用引擎时，仅重启 TGEEK 无线采集服务以加载新解析器。
+通过可信 LAN SSH 执行整段。要求原版 LuCI 已安装、依赖已满足、/tmp 与 overlay 有足够空间。先用 df -h 检查；旧独立 Panel 与 UI 不共存。下载到 /tmp，校验后先备份配置，验证摘要及 APK 签名，不更新软件源，不重启网络或整机。已启用引擎时，仅重启 TGEEK 无线采集服务以加载新解析器。
 
 ```sh
 (
@@ -57,7 +57,55 @@ echo "安装完成，文件保留：$WORK"
 
 ## 2. 离线安装
 
-从 [正式发布分支](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.2/release/v1.3.2) 下载对应目录的两份安装包、SHA256SUMS（APK 另需同批公钥），上传至路由器独立 /tmp 目录。执行上述脚本时将 BASE、WORK、fetch 函数及 fetch 调用替换为 cd 到上传目录，保留校验、备份、安装和服务重启步骤。使用本次发布对应公钥，不忽略签名。
+在电脑下载对应系统的完整文件，再使用 SCP/SFTP 上传到 OpenWrt 的独立目录 `/tmp/tgeek-ui-offline`。两个系统的包不要混用。以下为本地安装，不会自动下载缺少的依赖；首次安装必须预先准备与固件版本、架构一致的依赖包。
+
+| 系统 | 下载目录 | 必需文件 |
+|---|---|---|
+| 24.10.x | [IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.2/release/v1.3.2/ipk) | 两个 IPK、SHA256SUMS |
+| 25.12.x | [APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.2/release/v1.3.2/apk) | 两个 APK、SHA256SUMS、tgeek-ui-v1.3.2.pem |
+
+在 OpenWrt root SSH 执行：
+
+```sh
+(
+set -eu
+umask 077
+. /etc/openwrt_release
+cd /tmp/tgeek-ui-offline
+case "$DISTRIB_RELEASE" in
+ 24.10.*) PM=opkg; THEME=luci-theme-tgeek_1.3.2-1_all.ipk; APP=luci-app-tgeek-ui_1.3.2-1_all.ipk;;
+ 25.12.*) PM=apk; THEME=luci-theme-tgeek-1.3.2-r1.apk; APP=luci-app-tgeek-ui-1.3.2-r1.apk;;
+ *) echo "不支持的系统：$DISTRIB_RELEASE"; exit 1;;
+esac
+sha256sum -c SHA256SUMS
+BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.2-backup.XXXXXX)"
+mkdir -p "$BACKUP/etc/config"
+[ ! -d /etc/tgeek-panel ] || cp -a /etc/tgeek-panel "$BACKUP/etc/"
+for f in tgeek-panel tgeek-pve luci; do
+ [ ! -f "/etc/config/$f" ] || cp -p "/etc/config/$f" "$BACKUP/etc/config/"
+done
+echo "备份：$BACKUP"
+if [ "$PM" = apk ]; then
+ mkdir -p /etc/apk/keys
+ cp tgeek-ui-v1.3.2.pem /etc/apk/keys/
+ chmod 644 /etc/apk/keys/tgeek-ui-v1.3.2.pem
+ apk verify "./$THEME" "./$APP"
+ apk add --no-network "./$THEME" "./$APP"
+else
+ opkg --cache /tmp/tgeek-ui-offline install "./$THEME" "./$APP"
+fi
+if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then
+ /etc/init.d/tgeek-wireless-engine restart
+fi
+/usr/libexec/tgeek-wireless-engine-mode status
+)
+```
+
+IPK 离线安装前断开安装客户端的外网访问或在无外网环境执行；opkg 不执行 update，但缺少依赖时可能尝试使用已配置软件源。不要使用强制忽略依赖或签名选项。首次在线安装缺依赖时，按原版固件软件源补齐后再执行；第三方 Panel 与 UI 包冲突时先备份并按迁移方案处理，不强制覆盖。安装后在 LuCI「系统 → 系统 → 语言和界面」选择 TGEEK 主题（若已有则保持）。
+
+## PVE 宿主对接
+
+物理机不需要安装 Exporter。PVE 虚拟机用户参考 [PVE 完整配对说明](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.2/TGEEK-UI-PVE-Install.md)，已有正常配对无需重复安装。
 
 ## 3. 现场验收（只读采集）
 
@@ -68,10 +116,10 @@ apk list --installed | grep -E 'luci-(app-tgeek-ui|theme-tgeek)'
 cat /var/run/tgeek-wireless/engine.json
 cat /var/run/tgeek-wireless/evidence.json
 ls -l /etc/tgeek-panel/location-memory.json
-lua /usr/share/tgeek-wireless-engine/diagnose-asus.lua f8:d5:54:fe:79:f9
+
 ```
 
-OpenWrt 24 使用 opkg list-installed 替代 apk list。诊断会额外登录 AP 读取客户端表，不修改 AP 配置；避免频繁重复执行。检查 wired_mac 是否不再作为无线投影、NAS/摄像头/交换机是否恢复物理路径、烘干机是否仍有多个 AP 候选。不要上传配置文件、账号、密码或 Token。
+OpenWrt 24 使用 opkg list-installed 替代 apk list。新安装默认不启用独立无线引擎；需要时在 SSH 执行 /usr/libexec/tgeek-wireless-engine-mode enable。升级保留原开关。检查 wired_mac 是否不再作为无线投影、NAS/摄像头/交换机是否恢复物理路径、烘干机是否仍有多个 AP 候选。不要上传配置文件、账号、密码或 Token。
 
 ## 4. 回退
 
