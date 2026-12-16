@@ -15,7 +15,15 @@ assert 'a.controller_protocol and a.controller_protocol~=\'linksys\'' in apmerge
 assert '领势 JNAP 登录成功' in apmerge
 assert "bridge.snapshot(engineProjection,s.at)" in normalize
 assert "c.online=='online'and c.association=='current'" in bridge
-assert 'switch' not in bridge.lower() and 'pve' not in bridge.lower() and 'fdb' not in bridge.lower()
+# Association conversion remains independent of physical topology. The r4
+# endpoint handoff may read existing LAN evidence but must never collect or
+# modify infrastructure nodes. Behavioral checks run in the Lua suite.
+snapshot,sep,media=bridge.partition("function M.applyMedia")
+assert sep and 'switch' not in snapshot.lower().split('-- Apply endpoint medium')[0] and 'pve' not in snapshot.lower().split('-- Apply endpoint medium')[0] and 'fdb' not in snapshot.lower().split('-- Apply endpoint medium')[0]
+assert "n.kind=='client'" in media and "not i.pve_vm" in media and "not i.pve_ambiguous" in media
+assert "not i.manual_parent" in media
+assert "io.popen" not in media and "os.execute" not in media
+assert "applyMedia(result,engineProjection)" in normalize
 assert 'enable|disable|status' in mode
 assert 'ACTION="$1"' in mode
 assert 'rm -f "$MARKER"' in mode
