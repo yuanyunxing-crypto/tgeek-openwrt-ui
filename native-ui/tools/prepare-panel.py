@@ -582,6 +582,7 @@ function lanDevices(output, flowState, stale) {''')
  location_replace("     n.info.last_attachment_at=at;n.info.last_attachment_medium=medium","     n.info.last_attachment_at=at;n.info.last_attachment_medium=medium\n     if medium=='wired' then n.info.connection_medium='wired' end")
  location_replace("    if lease or i.static_binding then n.state='history_only'\n    else remove[n.id]=n.parent or 'router' end","    n.state='history_only' -- A lost/expired lease cannot erase a remembered location.")
  location_replace("elseif i.terminal_replaced_by and not lease and not i.static_binding and not i.is_static and not active then","elseif i.terminal_replaced_by and n.link~='remembered' and not lease and not i.static_binding and not i.is_static and not active then")
+ location_replace("function M.remember(out,previous)","M.locationEvidence=observedParent\nfunction M.remember(out,previous)")
  location_access.write_text(location_src)
  # Protect confirmed guest NIC edges in both topology projections.
  physical_view=a.output/"www/luci-static/resources/tgeek/topology.js"
@@ -704,6 +705,23 @@ end
  media_anchor='result=access.guardApPortBoundary(result);result=access.remember(result,previous);result=access.guardApPortBoundary(result);result=access.finalizeClients(result,evidence.contains)'
  if normalize_text.count(media_anchor)!=2:raise ValueError("r4 media integration anchor missing")
  normalize_text=normalize_text.replace(media_anchor,'result=access.guardApPortBoundary(result);if engineProjection then result=dofile("/usr/share/tgeek-panel/topology-wireless-engine-bridge.lua").applyMedia(result,engineProjection) end;result=access.remember(result,previous);result=access.guardApPortBoundary(result);if engineProjection then result=dofile("/usr/share/tgeek-panel/topology-wireless-engine-bridge.lua").applyMedia(result,engineProjection) end;result=access.finalizeClients(result,evidence.contains)')
+ # Persistent endpoint history is used solely by remember(), never by live
+ # PVE, rate sampling, AP uplink inference or interface discovery.
+ previous_anchor="local previous=parse('previous',196608);local interval="
+ if normalize_text.count(previous_anchor)!=1:raise ValueError("location previous anchor missing")
+ location_load="""local previous=parse('previous',196608)
+local location=dofile('/usr/share/tgeek-wireless-engine/location-memory.lua')
+local locationPath='/etc/tgeek-panel/location-memory.json'
+local locationLedger=location.load(locationPath,json)
+local locationOK,locationPrior=pcall(location.previous,previous,locationLedger,result.sampled_at,access)
+if not locationOK then locationPrior=previous end
+local interval="""
+ normalize_text=normalize_text.replace(previous_anchor,location_load)
+ if normalize_text.count("access.remember(result,previous)")!=2:raise ValueError("location remember anchor missing")
+ normalize_text=normalize_text.replace("access.remember(result,previous)","access.remember(result,locationPrior)")
+ old="os.exit(1)else print(body)end"
+ if normalize_text.count(old)!=1:raise ValueError("location persistence anchor missing")
+ normalize_text=normalize_text.replace(old,"os.exit(1)else pcall(location.save,locationPath,json,locationLedger,result,access);print(body)end")
  normalize.write_text(normalize_text)
  for rel,expected in protected_before.items():
   actual=hashlib.sha256((a.output/rel).read_bytes()).hexdigest()
