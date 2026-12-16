@@ -64,5 +64,6 @@ while true do
  local devices,aps=engine:resolve({},now)
  local snapshot=Projection.build(devices,now,engine:diagnostics(),aps)
  atomic_json('/var/run/tgeek-wireless/engine.json',snapshot)
+ atomic_json('/var/run/tgeek-wireless/evidence.json',{sampled_at=now,targets=engine:evidence()})
  os.execute('sleep 2')
 end
