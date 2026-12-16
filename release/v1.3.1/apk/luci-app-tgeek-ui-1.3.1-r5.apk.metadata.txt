@@ -1,0 +1,1435 @@
+#%SCHEMA: 676B6370
+# ADB block, size: 12712, compat: 0, ver: 0
+info:
+  name: luci-app-tgeek-ui
+  version: 1.3.1-r5
+  hashes: 8b10432f5131fd029d30e500163d6001e3d37a4e
+  description: TGEEK native UI
+  arch: noarch
+  license: Apache-2.0
+  installed-size: 1150319
+  depends: # 16 items
+    - ca-bundle
+    - coreutils-stat
+    - coreutils-timeout
+    - curl
+    - flock
+    - ip-full
+    - jsonfilter
+    - lua
+    - luci-app-package-manager
+    - '!luci-app-tgeek-panel'
+    - luci-base
+    - luci-lib-jsonc
+    - python3
+    - rpcd-mod-file
+    - smartmontools
+    - uclient-fetch
+paths: # 32 items
+  - acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: etc
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: etc/init.d
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 1 items
+      - name: tgeek-wireless-engine
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 355
+        mtime: 1797390364
+        hash: 53499d3d982b21d9379ab9ee83a85bf73eebf5a8653886ea71186f0948312aa4
+  - name: etc/tgeek-panel
+    acl:
+      mode: 0700
+      user: root
+      group: root
+    files: # 3 items
+      - name: access-points.json
+        acl:
+          mode: 0600
+          user: root
+          group: root
+        size: 3
+        mtime: 1797390369
+        hash: 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570
+      - name: switches.json
+        acl:
+          mode: 0600
+          user: root
+          group: root
+        size: 3
+        mtime: 1797390369
+        hash: 37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570
+      - name: topology.json
+        acl:
+          mode: 0600
+          user: root
+          group: root
+        size: 26
+        mtime: 1797390369
+        hash: a1901b272df22d78b56bb7355b681de233473fbe8a089db7988ccffa279cbb98
+  - name: lib
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: lib/apk
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: lib/apk/packages
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 3 items
+      - name: luci-app-tgeek-ui.conffiles
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 98
+        mtime: 1797390440
+        hash: 86a8c7b63b433cfb780c3c1d458573d6121a1f5603d8689863b18ab0d1bbdd9f
+      - name: luci-app-tgeek-ui.conffiles_static
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 293
+        mtime: 1797390440
+        hash: 62d021b317dc8885b079d63738d1e1d00714aca6e3845c2fa4ae14c0c77130ba
+      - name: luci-app-tgeek-ui.list
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 5545
+        mtime: 1797390440
+        hash: 6f1a35b3a87dfcca72457e619ad5c08618dc70742ed9e39dc1f33f63854f0c29
+  - name: lib/upgrade
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: lib/upgrade/keep.d
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 1 items
+      - name: tgeek-panel
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 18
+        mtime: 1797390369
+        hash: 4f2e354335e371a78867140a90deb3d3b8f55092e65eaf5aa5d822a48ade62f9
+  - name: usr
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: usr/libexec
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 36 items
+      - name: tgeek-internet-check.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 7901
+        mtime: 1797390369
+        hash: 08a8b5e91c352de81ced55396b2d9e97b0c28def1e798c9aa8a8d26f1435fe65
+      - name: tgeek-mosdns-releases.py
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 5352
+        mtime: 1797390364
+        hash: 37a72efd5554f5df0466f375e496532ce98a6adb4ed60f3d2a49339681569700
+      - name: tgeek-nikki-feed
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2401
+        mtime: 1797390364
+        hash: 8becc80b5de3659b9799116595ec7743486c4a54dd6170feb27f0ebad612df31
+      - name: tgeek-overview-mosdns
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 563
+        mtime: 1797390369
+        hash: 9e505460675668af479c0d2108425c005bec896aa70be0ee2f4e7a8a74c98952
+      - name: tgeek-overview-normalize.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 2755
+        mtime: 1797390369
+        hash: f23ebdfec8c28810aa9da352074e43a5dd5172656b65109aa3f09079fec1c11d
+      - name: tgeek-overview-oaf6
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2584
+        mtime: 1797390369
+        hash: 233daefa035467f6063a04a4a9dba1f59ad584a2155d941218f5a0c65e73488f
+      - name: tgeek-overview-proxy
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 1610
+        mtime: 1797390369
+        hash: 0acd064f9194ac1ff6953250cff9e7f68c1481d5afef09fd2ae1498355594218
+      - name: tgeek-overview-status
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 787
+        mtime: 1797390369
+        hash: bda5eb192983b4030678f21fb7ea27d0d28d6d70d311ecafd6453f3ad37afbe8
+      - name: tgeek-panel-cpu
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 4587
+        mtime: 1797390369
+        hash: 4feaf155324d364dcb5557b5f201001dccf961a29e3c539831ca30e9773bc9f3
+      - name: tgeek-panel-cpu-live
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 732
+        mtime: 1797390369
+        hash: bb43ef0f131caf93ab157d84d3919650eb67c49dc277ee2351722f3d112e334d
+      - name: tgeek-panel-device-sample
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 6119
+        mtime: 1797390369
+        hash: e55270742109eba7afd10ab985349cc13252544fc28590830d74d811de6ee764
+      - name: tgeek-panel-disks
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 3282
+        mtime: 1797390369
+        hash: 87533c6321a60cad7965c0d032c4c1ca0931f200109b0ca85ba6c00d79ba21bd
+      - name: tgeek-panel-hardware
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 4648
+        mtime: 1797390369
+        hash: 8c4aa75f85ef2b2301eff2e43a78747cc19974cde20a6f62882bd9a95ef6896c
+      - name: tgeek-panel-internet
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 1842
+        mtime: 1797390369
+        hash: 8ac621460c4b52e0269d1597564fd8c24260884fcb597bf78d2423a40d5375c3
+      - name: tgeek-panel-pve
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 1499
+        mtime: 1797390369
+        hash: afa5ac9848cc13be4b9a27ecbca9bb8b37eb127fe90ce3b5db129c74275b0c61
+      - name: tgeek-panel-rates
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 3707
+        mtime: 1797390369
+        hash: 5007032cf57d1e916b118585a78e0268c89b3a02b103ba9d64e5f13ef1053f4b
+      - name: tgeek-panel-rates-sample
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 6807
+        mtime: 1797390369
+        hash: 2069d7f13abe431f6fcf963fdef1337952264744c77c4aafca736c74f200fc48
+      - name: tgeek-panel-rates-update
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 6577
+        mtime: 1797390369
+        hash: d93e6b60047d0a1d61c4aca3b0ba85a8fef68e5aff38012d8c939f9248a03493
+      - name: tgeek-panel-sensors
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 12547
+        mtime: 1797390369
+        hash: b8a27b83373c42a0ceea816548cc57409068892405ab3c130f0be6654ad32bb9
+      - name: tgeek-panel-snapshot
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2154
+        mtime: 1797390369
+        hash: 4e1d52c54cfbafd49a603dbac669ae3f8a0f9df035f23cbd828f690cbb7c40f0
+      - name: tgeek-panel-topology
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2803
+        mtime: 1797390369
+        hash: 27021b59ee2c4fe08e91c8a70384fd3649178ba5abdacff3907c04156edaf40b
+      - name: tgeek-panel-trafficd
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 861
+        mtime: 1797390369
+        hash: 698e67bb5761a9d4d3baf6dc47b0d8b025b93ebad9fbd095588d1b98bf23bccc
+      - name: tgeek-pve-environment
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1220
+        mtime: 1797390364
+        hash: 66e070b283ce367f8176018d4ed31fb0af709f988cf123044117998eb4daa4e3
+      - name: tgeek-switch-rates.py
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 18197
+        mtime: 1797390364
+        hash: 1aa896548aed6583b3b529f8af2434f1d1415d98615a38f2e945f8aa29742672
+      - name: tgeek-topology-collect
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 5512
+        mtime: 1797390369
+        hash: f674e4b0d84509f1998a48d7da1b8b86320c16814bbbac25824c7dcfd1654abf
+      - name: tgeek-topology-normalize.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 12072
+        mtime: 1797390369
+        hash: 0e23081cfeb6f9f87db9475547a5359a9a79c68fac910bb5a901ee816bda0c09
+      - name: tgeek-topology-optional.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 7674
+        mtime: 1797390369
+        hash: 6a4e87bfa2d29317a681300f2c52b93375d20706c9ca41dd949b095e734a0875
+      - name: tgeek-topology-pve.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 2803
+        mtime: 1797390369
+        hash: 770122ad1d9f964950154f6dff45e977af000684391150d245bffeacb92e89eb
+      - name: tgeek-topology-snmp
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 1690
+        mtime: 1797390369
+        hash: 2e5c66ee7458eba3b3ecde3c04ec507f17b7e75bfc633e56cbe0e7fe1fc8bf99
+      - name: tgeek-topology-switches.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1964
+        mtime: 1797390369
+        hash: ead347caac2f6df92d9d18eaa22326b9ee18f0b0de7e98b31058d3a344d5ac55
+      - name: tgeek-topology-wireless.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 15070
+        mtime: 1797390369
+        hash: 81e4b850209eb83b4f7580f5bd12f6d574e09b2e58d6baa6297502a0d55e5356
+      - name: tgeek-ui-apps
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 15345
+        mtime: 1797390364
+        hash: 584b6661b36a21a36060a9ca7407d9902c4d713805e1a7c7982632ee81f288e0
+      - name: tgeek-ui-firewall.py
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 1391
+        mtime: 1797390364
+        hash: 161dbc215e021c4d4f540545f856fe7a33a2e90155cd685c97def516812e2e1b
+      - name: tgeek-ui-unpack.py
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 3775
+        mtime: 1797390364
+        hash: 0e7bb69fbc2da0478c7ea7e1bde329e0502a192412b79049335b68281081a387
+      - name: tgeek-wireless-engine-daemon.lua
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 3409
+        mtime: 1797390364
+        hash: 942ccb32e9b8c6a2ff4e2ed3fd640ffa4a96efddfc9192aa1c0774c5c7e073fe
+      - name: tgeek-wireless-engine-mode
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 1308
+        mtime: 1797390364
+        hash: 27d7d1be7e7e706654b9fd33862944031ac8ec68d147d3842e61b38f017cfb42
+  - name: usr/libexec/rpcd
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 7 items
+      - name: tgeek-pve-pair
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 9178
+        mtime: 1797390364
+        hash: c723b81dd695cd5c43e8580a4d5095c7a076e8c8dfc88428b3c2d956e1e5a40b
+      - name: tgeek-ui-brand
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2125
+        mtime: 1797390364
+        hash: 08575ec3b75674953ad58e4154a1eb46f3c6bce775b3c3ac0b8dd1420d4157ba
+      - name: tgeek-ui-custom
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 25566
+        mtime: 1797390364
+        hash: dfe6b188f669983d318a15db15cff4368978c664ed579276a25e7b310c255bd7
+      - name: tgeek.devices
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 6574
+        mtime: 1797390369
+        hash: 85933e97aec86dc2161f2b4ee9d7d9979210c861df88b865053cc83970d5227b
+      - name: tgeek.switches
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2721
+        mtime: 1797390369
+        hash: 1e2ea2c0c20b540fc566262a9d03fbf394aabfe2fa41208a6a5a482e4e13f729
+      - name: tgeek.topology-ui
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2206
+        mtime: 1797390369
+        hash: b6d2752cf48e95c58f18f7cf374daf2834c18b64c55d807f9f132b2f3dac38f9
+      - name: tgeek.wireless
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2945
+        mtime: 1797390369
+        hash: 410ece72f6e2b55b25d8b3bca7683b40fa3b5b21939d08f8387db26c4b11d1b5
+  - name: usr/libexec/rpcd/__pycache__
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 1 items
+      - name: tgeek-ui-customcpython-312.pyc
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 53495
+        mtime: 1797390369
+        hash: c006340225cfb6a98c459cce63d46113f502bbf3afd5d9aa1649e3c08b44cc80
+  - name: usr/share
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: usr/share/luci
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: usr/share/luci/menu.d
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 1 items
+      - name: luci-app-tgeek-ui.json
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1861
+        mtime: 1797390364
+        hash: b5edd414fa07d0e15d9eab567061adb09cc5d17c97e67de8324063efcdd313cc
+  - name: usr/share/rpcd
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: usr/share/rpcd/acl.d
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 5 items
+      - name: luci-app-tgeek-ui.json
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 946
+        mtime: 1797390364
+        hash: 48cd564e373d350d86c81b8c42832a8a14d6c3c671cce52386bbc38300eb7755
+      - name: tgeek-overview.json
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 514
+        mtime: 1797390369
+        hash: 36f9e71d5c235119299da9e7311b2af651f504f6e3f852d0a930303d3922f17f
+      - name: tgeek-panel.json
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 2158
+        mtime: 1797390369
+        hash: d5ff72a383d20df8164e22092cfb7a9c0b0f3b73437392b150bdc1a98f5d0886
+      - name: tgeek-pve-pair.json
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 325
+        mtime: 1797390364
+        hash: 7925fcb25fea9a4d9231d6345c1641e9033280f5c2a24278204e4bfe1d39fcb1
+      - name: tgeek-ui-brand.json
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 310
+        mtime: 1797390364
+        hash: df288f498b3fcdb6a380e012baf72bcb75b1694e0e6fcca88cb8b59d20cb17fb
+  - name: usr/share/tgeek-panel
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 18 items
+      - name: configure-pve.sh
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2408
+        mtime: 1797390369
+        hash: 66e1e428eff610c99ec41925c25bb537b05a150099095171c2da24fb53f611fe
+      - name: switch-config.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 5220
+        mtime: 1797390369
+        hash: 620d93102d9112793a81c9917ec0fdc788204f8ec23b924ab71e64f21a07618a
+      - name: topology-access.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 37775
+        mtime: 1797390369
+        hash: da1fc22a716022fc1068d89fd81b623263036c926aa21b2018ad7424b8e15946
+      - name: topology-ap.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 25416
+        mtime: 1797390369
+        hash: 51ccabaf1fb53511f83c019cf220b068f7cc2681a8ac92821104f83b3c6d5854
+      - name: topology-downstream.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 4391
+        mtime: 1797390369
+        hash: 705991af3f8b16bc5d4fa8bbcb60bc4c7d222dd749c42ce127054064c420a604
+      - name: topology-evidence.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 16180
+        mtime: 1797390369
+        hash: c0d578f4325d0e5e2654377ed63b4bddb9196076f7f71ed104bb2fc211980630
+      - name: topology-internet.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 7259
+        mtime: 1797390369
+        hash: 54f58d81b7497924677e5a4243a6e56a6afe441c06fd8527b2bfaae42081d884
+      - name: topology-model.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 14520
+        mtime: 1797390369
+        hash: 0182d3798ce83994be39cabdbf1926fc8f3dc47bbda85740ff47fd063a405612
+      - name: topology-networks.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 6089
+        mtime: 1797390369
+        hash: 2189d569db91563e1c54e87c3c2f13d5eb9df01c9431f4c3620beedd69854864
+      - name: topology-operator.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 4158
+        mtime: 1797390369
+        hash: 7276c3d765ced51fdbd649e04a7a9fd4cf5bac3fa23806fbbde71cbd222a9493
+      - name: topology-pve.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 12967
+        mtime: 1797390369
+        hash: ea0c8c57e4fd1d0872ad91d17120c3feb9c5443cd4448d4b4e410c06f94c359b
+      - name: topology-snmp.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 30192
+        mtime: 1797390369
+        hash: 78a5248675df7c357d77b4692038e7ba516890311410884837353991e6202814
+      - name: topology-wireless-engine-bridge.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 4261
+        mtime: 1797390364
+        hash: 558d05fd868d9758a89a3b6c1af7876119b0d2b5a7e2183c501bbde3a07e1f98
+      - name: topology-wireless.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 17197
+        mtime: 1797390369
+        hash: 697e34c19d24b133f97c8ce9fd0690ea0fff1ef32ea6e829fd2658ee63cdd404
+      - name: verify.sh
+        acl:
+          mode: 0755
+          user: root
+          group: root
+        size: 2602
+        mtime: 1797390369
+        hash: 2b2de11610c2d765f6d645a2236667116514cfc1bbb68f581be3458721b4f08d
+      - name: version
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 11
+        mtime: 1797390369
+        hash: 58803b22c7eda5a9a14cdb78a47a9cf1e493905ed7751990e80c792fae21512b
+      - name: wireless-config.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 5871
+        mtime: 1797390369
+        hash: b7783764efd5e9197e264f501cc15b93452f500d3d321ddb329a80cbdc5dfc76
+      - name: wireless-engine-protected.sha256
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 642
+        mtime: 1797390369
+        hash: 5dbd46fc25eb21a51e895d9e1e51857e2190baf8e3b90597c1fa13b4f95d1c2a
+  - name: usr/share/tgeek-panel/isp
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 9 items
+      - name: LICENSE
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1066
+        mtime: 1797390369
+        hash: 8f4d03a581484143945a9fac471c3b669d5aada68361fd1f25886c3ddbdd786a
+      - name: README.md
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 697
+        mtime: 1797390369
+        hash: 5ab33ca15df15b6232097805702354c4b4d228b063684266cb838d3866f00c5d
+      - name: chinanet.txt
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 44115
+        mtime: 1797390369
+        hash: 7ca228304116ef032f455654de96b90f7f4f1f8fd3b353f2ad2159af5998ae6b
+      - name: chinanet6.txt
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 7426
+        mtime: 1797390369
+        hash: 6ce897e5b9fae57e5ec207284a46ade8d3c6d0adfc837511b998daa6e5825fcb
+      - name: cmcc.txt
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 16782
+        mtime: 1797390369
+        hash: 49573bf4c5acfc98e7acac91a010a85dfbfef4dfa80ff145016bcf45c04826a9
+      - name: cmcc6.txt
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 2831
+        mtime: 1797390369
+        hash: f15f8e94f35c18d402b7cadd28667a2442533baa433a8032f4441b44844d765c
+      - name: metadata.json
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1066
+        mtime: 1797390369
+        hash: bad98adb04a063f5e063841457bc4b2fefb45c5aa3f136f819cd6b7f03543174
+      - name: unicom.txt
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 27860
+        mtime: 1797390369
+        hash: fe877aeb077683aac9644ffb7742dbeecb918a822ceb37c4b61a1d3f0c8eb86d
+      - name: unicom6.txt
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 12857
+        mtime: 1797390369
+        hash: 0daa6c56974bfbb21c2f6ba5d501db7feaedf05a0d322d291ef3ceb9fab624c0
+  - name: usr/share/tgeek-ui
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 2 items
+      - name: assets.tsv
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 33380
+        mtime: 1797390364
+        hash: 74ff913eda0b308f4d75fc14a91f617af5452a02d99dd6695bf247ac27a123c3
+      - name: catalog.tsv
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1065
+        mtime: 1797390364
+        hash: f77d18fa882b00e7b44bf27fd99aeb8e64507a4ed0ae029fed58cfd3ccd236c7
+  - name: usr/share/tgeek-wireless-engine
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 12 items
+      - name: cache.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 3159
+        mtime: 1797390364
+        hash: 908794aa0839328c0bcdf1f5731786ee0706287680e5945b2347e6d7ad371516
+      - name: collector.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 2116
+        mtime: 1797390364
+        hash: e4930fced617023eb2e0631d290e5a009fb3408f3627053b9e1dfb8b4b6095d8
+      - name: config.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 3528
+        mtime: 1797390364
+        hash: 3bf7522d5c73a16dbf7f4290edcda30a8c2d4d583df08853b42ef176a105fd30
+      - name: daemon.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 3409
+        mtime: 1797390364
+        hash: 942ccb32e9b8c6a2ff4e2ed3fd640ffa4a96efddfc9192aa1c0774c5c7e073fe
+      - name: diagnose-asus.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1906
+        mtime: 1797390364
+        hash: 84ac843c0989f31db1abbc5acf4de49bad4a7b18677319f7e71af52b442b3d55
+      - name: normalizer.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 3611
+        mtime: 1797390364
+        hash: ac17ea90fc0ac68a54d303fa2101b115b8fa27eb08d825629884933955e98f7d
+      - name: projection.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 2685
+        mtime: 1797390364
+        hash: 8c867bc91c1d78943c8b176939318207cdb5f260272a25749898bade77a033fe
+      - name: recovery.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1943
+        mtime: 1797390364
+        hash: e1e541883b85114519a43d54d4257f1a6d5879c3ab068c6c326997628e775c8a
+      - name: scheduler.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 756
+        mtime: 1797390364
+        hash: 60292129551f6e0c804ac6f7b9f49f5aa681691466e49106ac2470041ae4ae07
+      - name: state-machine.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 5161
+        mtime: 1797390364
+        hash: c29edee25a13f191d6b5d0ed76f749786be5238625b2a7bb3aea8fabfc275563
+      - name: topology-bridge.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 4261
+        mtime: 1797390364
+        hash: 558d05fd868d9758a89a3b6c1af7876119b0d2b5a7e2183c501bbde3a07e1f98
+      - name: transport.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 7257
+        mtime: 1797390364
+        hash: 0747bb7fd666701fb509e452ff9451bf4c58472c1bf4cfd9fb5b5b8ad44172a7
+  - name: usr/share/tgeek-wireless-engine/adapters
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 9 items
+      - name: asus.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 3835
+        mtime: 1797390364
+        hash: 716409ea9b3e29d07b3a730e76c2eb879346369cbe16616574746c02f2aa09d3
+      - name: common.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1511
+        mtime: 1797390364
+        hash: 7d7867ee0f6154f09e18018a3fd9fa034e6cae94670b8371575867f962a9813f
+      - name: h3c.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 2062
+        mtime: 1797390364
+        hash: 0f47e0935cd1eb52ad91b400a89b1029a8e92a7eb426332598d7e82bdc091893
+      - name: init.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1156
+        mtime: 1797390364
+        hash: ccb39bb9328846e5a97615e139eebc2a24af21695d231fac709762ccdfbaf1d6
+      - name: legacy-bridge.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 361
+        mtime: 1797390364
+        hash: 5826917cce12eb1a2a498fe495c23e40adc67dd229efbfdf29eb09616504a35a
+      - name: linksys.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 6216
+        mtime: 1797390364
+        hash: 0be678c4307476caad0c9330e411b5bffebd24cd0207eb27a2f2db74867330cb
+      - name: omada.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1085
+        mtime: 1797390364
+        hash: 1b9922359d6f8b7a9abefeb02b394fb06d123b6610009726b53c56ffe3270519
+      - name: ruijie.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1076
+        mtime: 1797390364
+        hash: 413d18337e06ecff3ed4dd5630d8ceeb8b61bfdf5a9decd97b3216d40986a6be
+      - name: xiaomi.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 2029
+        mtime: 1797390364
+        hash: c0116b0a498e988e17688ba3124e6b7a9bf4ae3611ccea247dc84ecebaa52ea2
+  - name: usr/share/tgeek-wireless-engine/providers
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 9 items
+      - name: asus.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1442
+        mtime: 1797390364
+        hash: fbe39da2906457bbeca39f4a0b0ec8158f5fc4da6924d681123921f1bb42dc8f
+      - name: auto.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1015
+        mtime: 1797390364
+        hash: 40cf37945b2d4960d51d673fde5cf73226bd6ac2e0fb8a2d9799e5fdc8f7415e
+      - name: h3c.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 668
+        mtime: 1797390364
+        hash: 3f10b62cf76de8c2fc5d593fb20ec5d54dae674db9ebaba3cd86e350188d3111
+      - name: init.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 266
+        mtime: 1797390364
+        hash: ccbd92b84f5dd5ccc64b9bf804ce31d79a64ece6bdfdc8c230df5ce8fe57e880
+      - name: linksys.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1433
+        mtime: 1797390364
+        hash: 9f347e65de99851f7fe7f0354f23686c5676b304241aaa2748b5fb44c9503260
+      - name: omada.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1713
+        mtime: 1797390364
+        hash: 012daddcc1254276b3036671d551aad1757f7940fbed61c008d174ea941c9967
+      - name: registry.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 221
+        mtime: 1797390364
+        hash: 747b2e5fac7b289bbb0371a72fd93611609893e67a09a7267895eefd019eec0b
+      - name: ruijie.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 361
+        mtime: 1797390364
+        hash: b10539db1f2d5ed379ef3d3be442911acf55aa9f428bc8703c6c537e92adf494
+      - name: xiaomi.lua
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1782
+        mtime: 1797390364
+        hash: 2ef24d57c7eb645adc4dadb909572dcfdb987660efe26da3cee212d14de16c76
+  - name: www
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: www/luci-static
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: www/luci-static/resources
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: www/luci-static/resources/tgeek
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 6 items
+      - name: mosdns-summary.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 5971
+        mtime: 1797390369
+        hash: 88a21a2ef7675ebf0330e7cc6a276490b9cda88add9241bb1fd9cbc9b54237b9
+      - name: overview.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 46232
+        mtime: 1797390369
+        hash: ed5cc183eb83c9f6c5d50b470ea37d43ac5f8b5c618c50efc4877eadc92447eb
+      - name: panel.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 138322
+        mtime: 1797390369
+        hash: 69baa2f91e9a629343102aad08956f189d3a19be05c9e8c98ad55d8798d711ee
+      - name: switches.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 8043
+        mtime: 1797390369
+        hash: d51537be5a16a4d5c3c8adc3fd62cb6943a56b39d25ef1261e1b20cdb11c2cd0
+      - name: topology.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 116821
+        mtime: 1797390369
+        hash: 70cd8048a3ed4306320a1e9741f06c917e17b3eb618b7d148535213ec063bcde
+      - name: wireless.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 9146
+        mtime: 1797390369
+        hash: 206581beb70befc83486096747ce2da8c6480b79d3a522629336e081890050cc
+  - name: www/luci-static/resources/tgeek-ui
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 3 items
+      - name: app-launcher.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 1867
+        mtime: 1797390364
+        hash: 23b20f868acfb8a026cc90d0613c7e7515743b261ea350883e13757c4877d017
+      - name: custom-apps.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 16466
+        mtime: 1797390364
+        hash: 3e290d02ca3186e43769c34c7f8cea002eea433f2244c41be316ca308c86837f
+      - name: pve-settings.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 5857
+        mtime: 1797390364
+        hash: 5a6bcca2fa60461c3aa92634264ffe8343952b654a9e0a41109e0e71540f27c5
+  - name: www/luci-static/resources/view
+    acl:
+      mode: 0755
+      user: root
+      group: root
+  - name: www/luci-static/resources/view/tgeek
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 1 items
+      - name: dashboard.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 37659
+        mtime: 1797390369
+        hash: f26ceec8aafd850ccc1edcfe834669abd3291e189a44aaa07105c8b3d0940a20
+  - name: www/luci-static/resources/view/tgeek-ui
+    acl:
+      mode: 0755
+      user: root
+      group: root
+    files: # 7 items
+      - name: apps.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 16863
+        mtime: 1797390364
+        hash: 9343018327923262f0bdaa706136f285b768d8c868908bb67888664c4c5f7606
+      - name: branding.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 4288
+        mtime: 1797390364
+        hash: c5751b2d699a0dd9e6021d246afd8c507471b0b119585c407de0e9b9b8c3329f
+      - name: devices.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 6015
+        mtime: 1797390364
+        hash: ca02caa8db1569b248a012b43f2f6503fb957913fa89045f1ea35cd27a9c8662
+      - name: hardware.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 17013
+        mtime: 1797390364
+        hash: db4213bf19aebc66ae580ef91516519fe27a68810d4b04ce2ae876dca930f400
+      - name: launcher.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 4620
+        mtime: 1797390364
+        hash: e9b29c4c6dfaf0e5ec8ac6ae0750ea368a85af8c87d451ff80650b692702857c
+      - name: ports.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 7774
+        mtime: 1797390364
+        hash: 4e5291bb4a5ff9f86e903d488ab8de9238b6db6373b6899459dd470963598b84
+      - name: topology.js
+        acl:
+          mode: 0644
+          user: root
+          group: root
+        size: 2221
+        mtime: 1797390364
+        hash: 870dacb9e94ed4f5086649676c43113d8ced323ba7868289706fda05b2e6011f
+scripts:
+  post-install: |
+    #!/bin/sh
+    [ -z "$IPKG_INSTROOT" ] || exit 0
+    rm -f /tmp/luci-indexcache.*
+    rm -rf /tmp/luci-modulecache/
+    /etc/init.d/rpcd reload 2>/dev/null || :
+    exit 0
+  pre-deinstall: |
+    #!/bin/sh
+    [ -z "$IPKG_INSTROOT" ] || exit 0
+    rm -f /tmp/luci-indexcache.*
+    rm -rf /tmp/luci-modulecache/
+    /etc/init.d/rpcd reload 2>/dev/null || :
+    exit 0
+  post-upgrade: |
+    #!/bin/sh
+    [ -z "$IPKG_INSTROOT" ] || exit 0
+    rm -f /tmp/luci-indexcache.*
+    rm -rf /tmp/luci-modulecache/
+    /etc/init.d/rpcd reload 2>/dev/null || :
+    exit 0
+# sig v00 h04 d3c50cf1a8bd7ff1f42d9afdfc34577230440220193aa14dbe3e293da2d0326f484197efea2435f27026dd96adfc2a88a78619c90220..: UNTRUSTED signature
+# data block, size: 363
+# data block, size: 11
+# data block, size: 11
+# data block, size: 34
+# data block, size: 106
+# data block, size: 301
+# data block, size: 5553
+# data block, size: 26
+# data block, size: 7909
+# data block, size: 5360
+# data block, size: 2409
+# data block, size: 571
+# data block, size: 2763
+# data block, size: 2592
+# data block, size: 1618
+# data block, size: 795
+# data block, size: 4595
+# data block, size: 740
+# data block, size: 6127
+# data block, size: 3290
+# data block, size: 4656
+# data block, size: 1850
+# data block, size: 1507
+# data block, size: 3715
+# data block, size: 6815
+# data block, size: 6585
+# data block, size: 12555
+# data block, size: 2162
+# data block, size: 2811
+# data block, size: 869
+# data block, size: 1228
+# data block, size: 18205
+# data block, size: 5520
+# data block, size: 12080
+# data block, size: 7682
+# data block, size: 2811
+# data block, size: 1698
+# data block, size: 1972
+# data block, size: 15078
+# data block, size: 15353
+# data block, size: 1399
+# data block, size: 3783
+# data block, size: 3417
+# data block, size: 1316
+# data block, size: 9186
+# data block, size: 2133
+# data block, size: 25574
+# data block, size: 6582
+# data block, size: 2729
+# data block, size: 2214
+# data block, size: 2953
+# data block, size: 53503
+# data block, size: 1869
+# data block, size: 954
+# data block, size: 522
+# data block, size: 2166
+# data block, size: 333
+# data block, size: 318
+# data block, size: 2416
+# data block, size: 5228
+# data block, size: 37783
+# data block, size: 25424
+# data block, size: 4399
+# data block, size: 16188
+# data block, size: 7267
+# data block, size: 14528
+# data block, size: 6097
+# data block, size: 4166
+# data block, size: 12975
+# data block, size: 30200
+# data block, size: 4269
+# data block, size: 17205
+# data block, size: 2610
+# data block, size: 19
+# data block, size: 5879
+# data block, size: 650
+# data block, size: 1074
+# data block, size: 705
+# data block, size: 44123
+# data block, size: 7434
+# data block, size: 16790
+# data block, size: 2839
+# data block, size: 1074
+# data block, size: 27868
+# data block, size: 12865
+# data block, size: 33388
+# data block, size: 1073
+# data block, size: 3167
+# data block, size: 2124
+# data block, size: 3536
+# data block, size: 3417
+# data block, size: 1914
+# data block, size: 3619
+# data block, size: 2693
+# data block, size: 1951
+# data block, size: 764
+# data block, size: 5169
+# data block, size: 4269
+# data block, size: 7265
+# data block, size: 3843
+# data block, size: 1519
+# data block, size: 2070
+# data block, size: 1164
+# data block, size: 369
+# data block, size: 6224
+# data block, size: 1093
+# data block, size: 1084
+# data block, size: 2037
+# data block, size: 1450
+# data block, size: 1023
+# data block, size: 676
+# data block, size: 274
+# data block, size: 1441
+# data block, size: 1721
+# data block, size: 229
+# data block, size: 369
+# data block, size: 1790
+# data block, size: 5979
+# data block, size: 46240
+# data block, size: 138330
+# data block, size: 8051
+# data block, size: 116829
+# data block, size: 9154
+# data block, size: 1875
+# data block, size: 16474
+# data block, size: 5865
+# data block, size: 37667
+# data block, size: 16871
+# data block, size: 4296
+# data block, size: 6023
+# data block, size: 17021
+# data block, size: 4628
+# data block, size: 7782
+# data block, size: 2229
