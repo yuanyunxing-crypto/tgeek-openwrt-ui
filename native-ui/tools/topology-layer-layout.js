@@ -57,6 +57,29 @@
    if(!best)break;
    best.g[best.side]=best.col;
   }
+  // A final wireless layer may use spare canvas on the opposite edge.
+  // Translate the whole tree together, retaining all established alignments.
+  const wifiRow=groups===groupsByDepth[groupsByDepth.length-1]&&groups.length>1&&
+   groups.every(g=>!g.fixed.length&&positioned.get(g.parent)?.kind==='wifi');
+  if(wifiRow){
+   const first=groups[0],last=groups[groups.length-1];
+   let freeRight=slots-1-last.right,freeLeft=first.left;
+   for(const n of positioned.values()){
+    freeRight=Math.min(freeRight,Math.floor((center(slots-1)-n.x)/pitch));
+    freeLeft=Math.min(freeLeft,Math.floor((n.x-center(0))/pitch));
+   }
+   const need=g=>Math.max(0,Math.min(3,Math.ceil(g.kids.length/2))-(g.right-g.left+1));
+   const shift=Math.min(freeRight,need(first))-Math.min(freeLeft,need(last));
+   if(shift){
+    const dx=shift*pitch;
+    for(const n of positioned.values()){
+     n.x+=dx;
+     if(n.edge)n.edge=n.edge.replace(/([MH] )([0-9.]+)/g,(_,op,x)=>op+(Number(x)+dx));
+    }
+    for(const g of groups){g.left+=shift;g.right+=shift;g.anchor+=shift;}
+    if(shift>0)first.left-=shift;else last.right-=shift;
+   }
+  }
   // Separate overlapping horizontal runs. Route the inner bend first so
   // outer bends pass below neighboring stems and above their own children.
   const tracks=groups.map(g=>{
@@ -90,10 +113,25 @@
    const ordered=g.cols===g.kids.length&&g.kids.some(n=>n.kind==='virtual'||n.kind==='tunnel')?g.kids:[...g.fixed,...g.leaves];
    const lane=g.anchor>(start+g.right)/2
     ?center(g.right)+cardWidth/2+7:center(start)-cardWidth/2-7;
-   const rows=Math.ceil(ordered.length/g.cols);maxRows=Math.max(maxRows,rows);
+   let row=-1,rowColumns=columns,col=columns.length;
    for(let i=0;i<ordered.length;i++){
-    const item=ordered[i],row=Math.floor(i/g.cols),col=i%g.cols;
-    const x=center(columns[col]),top=y+row*rowGap;
+    if(col===rowColumns.length){
+     row++;col=0;maxRows=Math.max(maxRows,row+1);
+     if(wifiRow&&row){
+      // A sibling keeps its original columns until its last possible row.
+      // Split a released gap between surviving groups at its midpoint.
+      const active=b=>b.kids.length>row*(b.right-b.left+1);
+      const prev=groups.slice(0,groupIndex).reverse().find(active);
+      const next=groups.slice(groupIndex+1).find(active);
+      const lo=prev?Math.floor((prev.right+start)/2)+1:0;
+      const hi=next?Math.floor((g.right+next.left)/2):slots-1;
+      const remainingKids=ordered.length-i,capacity=Math.min(hi-lo+1,Math.max(g.cols,4));
+      const limit=Math.ceil(remainingKids/Math.ceil(remainingKids/capacity));
+      rowColumns=Array.from({length:hi-lo+1},(_,k)=>lo+k)
+       .sort((a,b)=>Math.abs(a-g.anchor)-Math.abs(b-g.anchor)).slice(0,limit);
+     }
+    }
+    const item=ordered[i],x=center(rowColumns[col++]),top=y+row*rowGap;
     const n={...item,x,y:top+cardTop,zone:'main'};
     if(p){
      const from=p.y+cardHeight-cardTop,join=top-21;
