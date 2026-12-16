@@ -10,7 +10,7 @@
   for(const n of layer){seen.add(n.id);for(const c of children.get(n.id)||[])if(!seen.has(c.id))next.push(c);}
   levels.push(layer);layer=next;
  }
- const isTerminal=n=>n.kind==='client'&&!(children.get(n.id)||[]).length&&n.info.manual_icon!=='switch';
+ const isTerminal=n=>n.kind==='client'&&!(children.get(n.id)||[]).length&&n.info?.manual_icon!=='switch';
  const groupLayer=nodes=>{
   const groups=new Map();
   for(const n of nodes){const key=n.parent||'';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(n);}
@@ -29,36 +29,50 @@
  let y=36+levelStep,lastBottom=36+cardHeight;
  for(const groups of groupsByDepth){
   groups.sort((a,b)=>(positioned.get(a.parent)?.x||rootX)-(positioned.get(b.parent)?.x||rootX));
-  for(const g of groups)g.cols=g.min;
-  let spare=slots-groups.reduce((sum,g)=>sum+g.cols,0);
-  // Allocate only to branches that actually have descendants at this depth.
-  // Empty neighboring ports do not reserve any downstream slots.
-  while(spare>0){
-   const candidates=groups.filter(g=>g.cols<g.kids.length);
-   if(!candidates.length)break;
-   candidates.sort((a,b)=>(b.kids.length/b.cols)-(a.kids.length/a.cols));
-   candidates[0].cols++;spare--;
-  }
-  let cursor=0,remaining=groups.reduce((sum,g)=>sum+g.cols,0),maxRows=1;
+  // Reserve each parent's minimum footprint before growing any client row.
+  let cursor=0,remaining=groups.reduce((sum,g)=>sum+g.min,0),maxRows=1;
   for(const g of groups){
-   remaining-=g.cols;
-   const p=positioned.get(g.parent),desired=Math.round(((p?.x||rootX)-origin)/pitch-g.cols/2);
-   const start=Math.max(cursor,Math.min(slots-g.cols-remaining,desired));
-   cursor=start+g.cols;
+   remaining-=g.min;
+   g.anchor=((positioned.get(g.parent)?.x||rootX)-origin)/pitch-.5;
+   const ideal=Math.round(g.anchor-(g.min-1)/2);
+   g.left=Math.max(cursor,Math.min(slots-g.min-remaining,ideal));
+   cursor=g.left+g.min;
+   g.right=cursor-1;
+  }
+  // Claim the closest free adjacent slot. Never displace a sibling's anchor.
+  for(;;){
+   let best=null;
+   groups.forEach((g,i)=>{
+    if(g.right-g.left+1>=g.kids.length)return;
+    const offer=(side,col)=>{
+     const distance=Math.abs(col-g.anchor);
+     if(!best||distance<best.distance)best={g,side,col,distance};
+    };
+    if(g.left>(groups[i-1]?.right??-1)+1)offer('left',g.left-1);
+    if(g.right+1<(groups[i+1]?.left??slots))offer('right',g.right+1);
+   });
+   if(!best)break;
+   best.g[best.side]=best.col;
+  }
+  for(const g of groups){
+   const p=positioned.get(g.parent),start=g.left;
+   g.cols=g.right-start+1;
+   const columns=Array.from({length:g.cols},(_,i)=>start+i);
+   if(!g.fixed.length)columns.sort((a,b)=>Math.abs(a-g.anchor)-Math.abs(b-g.anchor));
    const ordered=[...g.fixed,...g.leaves];
-   const lane=center(start)-cardWidth/2-7;
+   const lane=g.anchor>(start+g.right)/2
+    ?center(g.right)+cardWidth/2+7:center(start)-cardWidth/2-7;
    const rows=Math.ceil(ordered.length/g.cols);maxRows=Math.max(maxRows,rows);
    for(let i=0;i<ordered.length;i++){
     const item=ordered[i],row=Math.floor(i/g.cols),col=i%g.cols;
-    const count=Math.min(g.cols,ordered.length-row*g.cols);
-    const x=center(start+col+(g.cols-count)/2),top=y+row*rowGap;
+    const x=center(columns[col]),top=y+row*rowGap;
     const n={...item,x,y:top+cardTop,zone:'main'};
     if(p){
      const from=p.y+cardHeight-cardTop,join=top-10;
-     const branchY=Math.min(y-12,from+12);
+     const branchY=y-22;
      // Wrapped clients use a side lane, never a vertical line through a card.
-     const bus=row?lane:p.x;
-     n.edge='M '+p.x+' '+from+' V '+branchY+' H '+bus+' V '+join+' H '+x+' V '+top;
+     const bus=row?lane:x;
+     n.edge='M '+p.x+' '+from+' V '+branchY+' H '+bus+(row?' V '+join+' H '+x:'')+' V '+top;
     }
     positioned.set(n.id,n);
    }
