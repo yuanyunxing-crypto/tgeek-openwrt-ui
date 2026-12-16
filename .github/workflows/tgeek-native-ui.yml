@@ -1,7 +1,7 @@
 name: TGEEK Native UI CI
 on:
   push:
-    branches: [develop/v1.3.3-mesh-topology]
+    branches: [develop/v1.3.3-r4-ap-wrap]
     paths: [native-ui/**, .github/workflows/tgeek-native-ui.yml]
   workflow_dispatch:
 permissions:
@@ -11,11 +11,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   packages:
-    if: github.ref == 'refs/heads/develop/v1.3.3-mesh-topology'
+    if: github.ref == 'refs/heads/develop/v1.3.3-r4-ap-wrap'
     runs-on: ubuntu-24.04
     env:
       TGEEK_UI_VERSION: "1.3.3"
-      TGEEK_UI_RELEASE: "3"
+      TGEEK_UI_RELEASE: "4"
       TGEEK_UI_CHANNEL: preview
     timeout-minutes: 15
     steps:
@@ -121,6 +121,8 @@ jobs:
         run: node native-ui/tests/flow-scroll.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/overview.js" "$TGEEK_PANEL_ROOT/www/luci-static/resources/view/tgeek/dashboard.js"
       - name: Test compact responsive device layout
         run: node native-ui/tests/compact-layout-1.2.24.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/topology.js" "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
+      - name: Verify AP wrapping and cable clearance
+        run: node native-ui/tests/ap-wrap.js
       - name: Test desktop topology default zoom
         run: node native-ui/tests/topology-zoom.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/topology.js"
       - name: Test bounded device warm reads
@@ -147,7 +149,7 @@ jobs:
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
       - name: Include V1.3.3 preview install guide (IPK)
         run: |
-          cp TGEEK-UI-1.3.3-r3-Preview-Install.md native-ui/dist/24.10/
+          cp TGEEK-UI-1.3.3-r4-Preview-Install.md native-ui/dist/24.10/
           cp TGEEK-UI-1.3.3-Preview-Notes.md native-ui/dist/24.10/
       - uses: actions/upload-artifact@v4
         with:
@@ -183,7 +185,7 @@ jobs:
           sha256sum -c SHA256SUMS
       - name: Include V1.3.3 preview install guide (APK)
         run: |
-          cp TGEEK-UI-1.3.3-r3-Preview-Install.md native-ui/dist/25.12/
+          cp TGEEK-UI-1.3.3-r4-Preview-Install.md native-ui/dist/25.12/
           cp TGEEK-UI-1.3.3-Preview-Notes.md native-ui/dist/25.12/
       - uses: actions/upload-artifact@v4
         with:
@@ -196,8 +198,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG=v1.3.3-r3-preview
-          BRANCH=release/v1.3.3-r3-preview
+          TAG=v1.3.3-r4-preview
+          BRANCH=release/v1.3.3-r4-preview
           if git ls-remote --exit-code --refs origin "refs/tags/$TAG" >/dev/null; then
             echo "Preview tag already exists; refusing to overwrite published build"
             exit 1
@@ -210,10 +212,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f "release/$TAG"
-          git commit -m "release: TGEEK UI V1.3.3 preview packages"
+          git commit -m "release: TGEEK UI V1.3.3 r4 preview packages"
           git push origin "HEAD:refs/heads/$BRANCH"
           SHA="$(git rev-parse HEAD)"
-          gh release create "$TAG" --target "$SHA" --prerelease --latest=false --title "TGEEK UI V1.3.3 r3 Preview" --notes-file TGEEK-UI-1.3.3-r3-Preview-Install.md \
+          gh release create "$TAG" --target "$SHA" --prerelease --latest=false --title "TGEEK UI V1.3.3 r4 Preview" --notes-file TGEEK-UI-1.3.3-r4-Preview-Install.md \
             native-ui/dist/24.10/*.ipk native-ui/dist/25.12/*.apk \
             native-ui/dist/25.12/tgeek-ui-v1.3.3.pem \
-            "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.3.3-r3-Preview-Install.md
+            "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.3.3-r4-Preview-Install.md
