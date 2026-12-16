@@ -38,7 +38,39 @@ local j,k=step(i,160,c('group:subnet','subnet',{},'lease_only'),'switch:1','reme
 assert(k.info.last_attachment_kind=='inferred')
 step(g,220,c('switch:1','inference',{passive_switch_inferred=true,display_switch='switch:1'}),'switch:1:port:4','remembered')
 local expiry=snapshot(10001,c('group:subnet','subnet',{lease_until=10000},'lease_only'))
-M.remember(expiry,j);M.finalizeClients(expiry,function()return false end);assert(not find(expiry),'expired lease must disappear')
+M.remember(expiry,j);M.finalizeClients(expiry,function()return false end);assert(find(expiry) and find(expiry).parent=='switch:1' and find(expiry).state=='history_only','expired lease must retain location, never online')
 local missing=snapshot(220,nil);missing.capabilities.dhcp=false
 M.remember(missing,j);M.finalizeClients(missing,function()return false end);assert(find(missing) and find(missing).parent=='switch:1')
 print('attachment memory regression passed')
+
+-- V1.3.2: no aging out, no movement without a new valid path.
+local veryLate=4000000
+local longIdle,li=step(g,veryLate,c('group:subnet','subnet',{lease_until=1,engine_medium='wired',engine_medium_at=veryLate,connection_medium='wired'},'lease_only'),'switch:1:port:4','remembered')
+assert(li.info.last_attachment_at==100 and li.state=='history_only')
+local _,reconnected=step(longIdle,veryLate+60,c('switch:1:port:5','learned',{switch_port='switch:1:port:5',switch_fdb_at=veryLate+60,connection_medium='wired'}),'switch:1:port:5','learned')
+assert(reconnected.state=='recent')
+local sameSwitch=snapshot(100,c('switch:1','inference',{passive_switch_inferred=true,display_switch='switch:1',connection_medium='wired'}))
+local _,retained=step(sameSwitch,160,c('if:eth0','subnet',{engine_medium='wired',engine_medium_at=160,connection_medium='wired'},'recent'),'switch:1','remembered')
+assert(retained.state=='recent' and retained.info.last_attachment_medium=='wired')
+-- Persist across restart; no current activity must not become an online claim.
+if arg[2] then
+ local L=dofile(arg[2])
+ local ledger,changed=L.merge(L.empty(),f,M)
+ assert(changed and ledger.records[mac].client.parent=='switch:1:port:4')
+ local previous=L.previous(nil,ledger,veryLate,M)
+ local empty=snapshot(veryLate,nil)
+ M.remember(empty,previous);M.finalizeClients(empty,function()return false end)
+ assert(find(empty) and find(empty).parent=='switch:1:port:4' and find(empty).state=='history_only')
+ local new=snapshot(veryLate+60,c('switch:1:port:5','learned',{switch_port='switch:1:port:5',switch_fdb_at=veryLate+60,connection_medium='wired'}))
+ local moved,changed=L.merge(ledger,new,M)
+ assert(changed and moved.records[mac].client.parent=='switch:1:port:5')
+ local noPath=snapshot(veryLate+120,c('group:subnet','subnet',{},'lease_only'))
+ local unchanged,changed=L.merge(moved,noPath,M)
+ assert(not changed and unchanged.records[mac].client.parent=='switch:1:port:5')
+ local wireless=L.merge(L.empty(),a,M)
+ local wired=snapshot(160,c('if:eth0','reachability',{engine_medium='wired',engine_medium_at=160,connection_medium='wired'}))
+ local cleared=L.merge(wireless,wired,M)
+ assert(cleared.records[mac].invalidated==true)
+ assert(not find(L.previous(nil,cleared,220,M)))
+ print('persistent location ledger regression passed')
+end
