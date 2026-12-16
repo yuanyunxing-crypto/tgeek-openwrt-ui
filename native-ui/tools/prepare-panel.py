@@ -557,6 +557,22 @@ function lanDevices(output, flowState, stale) {''')
  if src.count(anchor_css)!=1:raise ValueError("compact CSS anchor")
  css=".tg-lan-extra{display:none}"+(pathlib.Path(__file__).parent/"compact-devices-1.2.24.css").read_text()
  f.write_text(src.replace(anchor_css,anchor_css+json.dumps(css)+"+"))
+ # Protect confirmed guest NIC edges in both topology projections.
+ physical_view=a.output/"www/luci-static/resources/tgeek/topology.js"
+ physical_src=physical_view.read_text()
+ old="  if(!observed||n.parent!==ownerRoot)continue;"
+ new="  if(!observed)continue;"
+ if physical_src.count(old)!=1:raise ValueError("PVE observed edge anchor missing")
+ physical_src=physical_src.replace(old,new)
+ old="  (arr(n.logical).length&&guest&&n.info.pve_local||!n.info.docker_carrier&&(arr(n.logical).length||n.info.role&&!n.info.carrier_role)));"
+ new="  !n.info.docker_carrier&&!['docker_network','docker_service','tunnel'].includes(n.kind)&&!/^docker|^veth/.test(n.device||'')&&(arr(n.logical).length&&guest&&n.info.pve_local||arr(n.logical).length||n.info.role&&!n.info.carrier_role));"
+ if physical_src.count(old)!=1:raise ValueError("PVE carrier isolation anchor missing")
+ physical_src=physical_src.replace(old,new)
+ old=" if(logicalView)for(const [id,edge]of confirmedApPorts){"
+ new=" for(const [id,edge]of confirmedApPorts){"
+ if physical_src.count(old)!=1:raise ValueError("AP projection anchor missing")
+ physical_src=physical_src.replace(old,new)
+ physical_view.write_text(physical_src)
  # V1.3.1-r3: retain all explicit AP MAC aliases for physical uplink lookup.
  ap_file=a.output/"usr/share/tgeek-panel/topology-ap.lua"
  ap_src=ap_file.read_text()
