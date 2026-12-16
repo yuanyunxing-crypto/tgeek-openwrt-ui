@@ -2,7 +2,7 @@
   {
     "path": "www/luci-static/resources/tgeek/topology.js",
     "old": "const columns=Math.max(1,Math.min(Math.ceil(source.length/2),Math.floor((limit-gutter)/pitch)));",
-    "new": "const columns=Math.max(1,Math.min(source.length,Math.floor(limit/pitch)));"
+    "new": "const columns=Math.max(1,Math.min(source.length,Math.floor((limit-gutter)/pitch)));"
   },
   {
     "path": "www/luci-static/resources/tgeek/topology.js",
