@@ -121,12 +121,12 @@ function M.load(path,json)
  if count>LIMIT then return M.empty() end
  return d
 end
-function M.save(path,json,ledger,snapshot,access)
+function M.save(path,json,ledger,snapshot,access,dirty)
  local next,changed=M.merge(ledger,snapshot,access)
  -- Only path/medium changes or a six-hour checkpoint touch persistent storage.
  -- The existing collector lock serializes writers and the shell umask is 077.
  local now=snapshot.sampled_at
- if not changed and now-(tonumber(ledger.saved_at)or 0)<21600 then return true end
+ if not dirty and not changed and now-(tonumber(ledger.saved_at)or 0)<21600 then return true end
  next.saved_at=now
  local ok,raw=pcall(json.stringify,next)
  if not ok or type(raw)~='string' or #raw>MAX_BYTES then return false end
