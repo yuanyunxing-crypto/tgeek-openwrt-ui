@@ -10,7 +10,10 @@
   for(const n of layer){seen.add(n.id);for(const c of children.get(n.id)||[])if(!seen.has(c.id))next.push(c);}
   levels.push(layer);layer=next;
  }
- const isTerminal=n=>n.kind==='client'&&!(children.get(n.id)||[]).length&&n.info?.manual_icon!=='switch';
+ // Only leaf endpoints can wrap. Keep network parents on the infrastructure row.
+ const endpointKinds=new Set(['client','container','virtual','tunnel']);
+ const isTerminal=n=>endpointKinds.has(n.kind)&&(n.kind==='client'||(!n.info?.pve_path&&
+  !(typeof collapsedNodes!=='undefined'&&collapsedNodes?.has(n.id))))&&!(children.get(n.id)||[]).length&&n.info?.manual_icon!=='switch';
  const groupLayer=nodes=>{
   const groups=new Map();
   for(const n of nodes){const key=n.parent||'';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(n);}
@@ -59,7 +62,7 @@
    g.cols=g.right-start+1;
    const columns=Array.from({length:g.cols},(_,i)=>start+i);
    if(!g.fixed.length)columns.sort((a,b)=>Math.abs(a-g.anchor)-Math.abs(b-g.anchor));
-   const ordered=[...g.fixed,...g.leaves];
+   const ordered=g.cols===g.kids.length&&g.kids.some(n=>n.kind==='virtual'||n.kind==='tunnel')?g.kids:[...g.fixed,...g.leaves];
    const lane=g.anchor>(start+g.right)/2
     ?center(g.right)+cardWidth/2+7:center(start)-cardWidth/2-7;
    const rows=Math.ceil(ordered.length/g.cols);maxRows=Math.max(maxRows,rows);
