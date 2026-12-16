@@ -1,18 +1,22 @@
 name: TGEEK Native UI CI
 on:
   push:
-    branches: [main, develop/tgeek-ui-v1.0, develop/v1.2.24-device-compat, develop/v1.2.25-terminal, develop/v1.2.26-device-header, develop/v1.2.27-pve-host-cpu, develop/v1.3.0-wireless-engine-v1.2.28]
+    branches: [develop/v1.3.1-asus-medium-topology]
     paths: [native-ui/**, .github/workflows/tgeek-native-ui.yml]
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: tgeek-v131-preview
+  cancel-in-progress: false
 jobs:
   packages:
+    if: github.ref == 'refs/heads/develop/v1.3.1-asus-medium-topology'
     runs-on: ubuntu-24.04
     env:
-      TGEEK_UI_VERSION: ${{ github.ref == 'refs/heads/develop/v1.3.0-wireless-engine-v1.2.28' && '1.3.0' || '1.2.27' }}
-      TGEEK_UI_RELEASE: ${{ github.ref == 'refs/heads/develop/v1.3.0-wireless-engine-v1.2.28' && '2' || '1' }}
-      TGEEK_UI_CHANNEL: ${{ github.ref == 'refs/heads/develop/v1.3.0-wireless-engine-v1.2.28' && 'stable' || 'preview' }}
+      TGEEK_UI_VERSION: "1.3.1"
+      TGEEK_UI_RELEASE: "1"
+      TGEEK_UI_CHANNEL: preview
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +100,6 @@ jobs:
           find "$RUNNER_TEMP/panel-root" -name '*.js' -exec node --check {} \;
           echo "TGEEK_PANEL_ROOT=$RUNNER_TEMP/panel-root" >> "$GITHUB_ENV"
       - name: Verify V1.3.0 wireless engine integration
-        if: github.ref == 'refs/heads/develop/v1.3.0-wireless-engine-v1.2.28'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y lua5.1
@@ -139,10 +142,9 @@ jobs:
           node --check "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/wireless.js"
       - name: Build OpenWrt 24 IPK
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
-      - name: Include V1.3.0 formal install guide (IPK)
-        if: github.ref == 'refs/heads/develop/v1.3.0-wireless-engine-v1.2.28'
+      - name: Include V1.3.1 preview install guide (IPK)
         run: |
-          cp TGEEK-UI-1.3.0-Install.md native-ui/dist/24.10/
+          cp TGEEK-UI-1.3.1-Preview-Install.md native-ui/dist/24.10/
           cp TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh native-ui/dist/24.10/
       - uses: actions/upload-artifact@v4
         with:
@@ -165,21 +167,20 @@ jobs:
           mkdir -p "$RUNNER_TEMP/keys" native-ui/dist/25.12
           umask 077
           openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/tgeek-release-private.pem"
-          openssl pkey -in "$RUNNER_TEMP/tgeek-release-private.pem" -pubout -out "$RUNNER_TEMP/keys/tgeek-ui-release.pem"
+          openssl pkey -in "$RUNNER_TEMP/tgeek-release-private.pem" -pubout -out "$RUNNER_TEMP/keys/tgeek-ui-v1.3.1-preview.pem"
           umask 022
           sudo env TGEEK_PANEL_ROOT="$TGEEK_PANEL_ROOT" TGEEK_UI_VERSION="$TGEEK_UI_VERSION" TGEEK_UI_RELEASE="$TGEEK_UI_RELEASE" TGEEK_UI_CHANNEL="$TGEEK_UI_CHANNEL" python3 native-ui/tools/build-native.py apk --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --key "$RUNNER_TEMP/tgeek-release-private.pem" --keys "$RUNNER_TEMP/keys" --output native-ui/dist/25.12
           sudo chown -R "$(id -u):$(id -g)" native-ui/dist/25.12
-          cp "$RUNNER_TEMP/keys/tgeek-ui-release.pem" native-ui/dist/25.12/
+          cp "$RUNNER_TEMP/keys/tgeek-ui-v1.3.1-preview.pem" native-ui/dist/25.12/
           cd native-ui/dist/25.12
-          sha256sum tgeek-ui-release.pem >> SHA256SUMS
+          sha256sum tgeek-ui-v1.3.1-preview.pem >> SHA256SUMS
           cd "$GITHUB_WORKSPACE"
           rm -f "$RUNNER_TEMP/tgeek-release-private.pem"
           cd native-ui/dist/25.12
           sha256sum -c SHA256SUMS
-      - name: Include V1.3.0 formal install guide (APK)
-        if: github.ref == 'refs/heads/develop/v1.3.0-wireless-engine-v1.2.28'
+      - name: Include V1.3.1 preview install guide (APK)
         run: |
-          cp TGEEK-UI-1.3.0-Install.md native-ui/dist/25.12/
+          cp TGEEK-UI-1.3.1-Preview-Install.md native-ui/dist/25.12/
           cp TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh native-ui/dist/25.12/
       - uses: actions/upload-artifact@v4
         with:
@@ -187,227 +188,29 @@ jobs:
           path: native-ui/dist/25.12/
           if-no-files-found: error
 
-      - name: Publish formal V1.3.0 packages, source and GitHub Release
-        if: github.ref == 'refs/heads/develop/v1.3.0-wireless-engine-v1.2.28'
+      - name: Publish isolated V1.3.1 preview branch and prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib
-          ipk=Path("native-ui/dist/24.10")
-          apk=Path("native-ui/dist/25.12")
-          def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
-          files=[
-            ("OpenWrt 24", "luci-theme-tgeek_1.3.0-2_all.ipk", ipk/"luci-theme-tgeek_1.3.0-2_all.ipk"),
-            ("OpenWrt 24", "luci-app-tgeek-ui_1.3.0-2_all.ipk", ipk/"luci-app-tgeek-ui_1.3.0-2_all.ipk"),
-            ("OpenWrt 25", "luci-theme-tgeek-1.3.0-r2.apk", apk/"luci-theme-tgeek-1.3.0-r2.apk"),
-            ("OpenWrt 25", "luci-app-tgeek-ui-1.3.0-r2.apk", apk/"luci-app-tgeek-ui-1.3.0-r2.apk"),
-            ("OpenWrt 25", "tgeek-ui-release.pem（APK 公钥）", apk/"tgeek-ui-release.pem"),
-          ]
-          section="| 平台 | 文件 | SHA256 |\n|---|---|---|\n"
-          section+="".join(f"| {platform} | `{name}` | `{sha(path)}` |\n" for platform,name,path in files)
-          doc=Path("TGEEK-UI-1.3.0-Install.md")
-          text=doc.read_text()
-          marker="<!-- V1.3.0_RELEASE_CHECKSUMS -->"
-          if text.count(marker)!=1: raise SystemExit("Formal release checksum marker missing or duplicated")
-          doc.write_text(text.replace(marker,section.rstrip()))
-          PY
-
-          cp TGEEK-UI-1.3.0-Install.md native-ui/dist/24.10/
-          cp TGEEK-UI-1.3.0-Install.md native-ui/dist/25.12/
-          cp TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh native-ui/dist/24.10/
-          cp TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh native-ui/dist/25.12/
-          cp native-ui/dist/24.10/SHA256SUMS native-ui/dist/SHA256SUMS-IPK
-          cp native-ui/dist/25.12/SHA256SUMS native-ui/dist/SHA256SUMS-APK
-          cp native-ui/dist/25.12/tgeek-ui-release.pem native-ui/dist/
-
-          git fetch origin "refs/heads/release/v1.3.0:refs/remotes/origin/release/v1.3.0"
-          git worktree add "$RUNNER_TEMP/tgeek-release" "origin/release/v1.3.0"
-          mkdir -p "$RUNNER_TEMP/tgeek-release/native-ui" "$RUNNER_TEMP/tgeek-release/.github/workflows"
-          rsync -a --delete --exclude='/dist/' native-ui/ "$RUNNER_TEMP/tgeek-release/native-ui/"
-          mkdir -p "$RUNNER_TEMP/tgeek-release/release/v1.3.0/ipk" "$RUNNER_TEMP/tgeek-release/release/v1.3.0/apk"
-          find "$RUNNER_TEMP/tgeek-release/release/v1.3.0/ipk" -maxdepth 1 -type f \( -name '*1.3.0-1_all.ipk' -o -name 'SHA256SUMS*' -o -name '*.metadata.txt' -o -name '*DEV-Install*' \) -delete
-          find "$RUNNER_TEMP/tgeek-release/release/v1.3.0/apk" -maxdepth 1 -type f \( -name '*1.3.0-r1.apk' -o -name 'tgeek-ui-preview.pem' -o -name 'SHA256SUMS*' -o -name '*.metadata.txt' -o -name '*DEV-Install*' \) -delete
-          cp -a native-ui/dist/24.10/. "$RUNNER_TEMP/tgeek-release/release/v1.3.0/ipk/"
-          cp -a native-ui/dist/25.12/. "$RUNNER_TEMP/tgeek-release/release/v1.3.0/apk/"
-          cp native-ui/dist/24.10/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.3.0/ipk/SHA256SUMS-IPK"
-          cp native-ui/dist/25.12/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.3.0/apk/SHA256SUMS-APK"
-          cp README.md TGEEK-UI-1.3.0-Install.md TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh "$RUNNER_TEMP/tgeek-release/"
-          cp .github/workflows/tgeek-native-ui.yml "$RUNNER_TEMP/tgeek-release/.github/workflows/tgeek-native-ui.yml"
-          rm -f "$RUNNER_TEMP/tgeek-release/TGEEK-UI-1.3.0-DEV-Install.md"
-          git -C "$RUNNER_TEMP/tgeek-release" add -A
-          git -C "$RUNNER_TEMP/tgeek-release" config user.name "github-actions[bot]"
-          git -C "$RUNNER_TEMP/tgeek-release" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git -C "$RUNNER_TEMP/tgeek-release" diff --cached --quiet; then
-            git -C "$RUNNER_TEMP/tgeek-release" commit -m "release: publish TGEEK UI V1.3.0 stable IPK and APK"
+          TAG=v1.3.1-preview
+          BRANCH=release/v1.3.1-preview
+          if git ls-remote --exit-code --refs origin "refs/tags/$TAG" >/dev/null; then
+            echo "Preview tag already exists; refusing to overwrite published build"
+            exit 1
           fi
-
-          RELEASE_SHA="$(git -C "$RUNNER_TEMP/tgeek-release" rev-parse HEAD)"
-          git -C "$RUNNER_TEMP/tgeek-release" push origin "HEAD:refs/heads/release/v1.3.0"
-          git tag -f v1.3.0 "$RELEASE_SHA"
-          git push --force origin refs/tags/v1.3.0
-
-          gh release view v1.3.0 >/dev/null
-          gh release upload v1.3.0 \
-            native-ui/dist/24.10/*.ipk \
-            native-ui/dist/25.12/*.apk \
-            native-ui/dist/tgeek-ui-release.pem \
-            native-ui/dist/SHA256SUMS-IPK \
-            native-ui/dist/SHA256SUMS-APK \
-            TGEEK-UI-1.3.0-Install.md \
-            TGEEK-UI-V1.3.0-Rollback-to-V1.2.28.sh \
-            --clobber
-
-          for old_asset in \
-            "luci-app-tgeek-ui-1.3.0-r1.apk" \
-            "luci-app-tgeek-ui_1.3.0-1_all.ipk" \
-            "luci-theme-tgeek-1.3.0-r1.apk" \
-            "luci-theme-tgeek_1.3.0-1_all.ipk" \
-            "TGEEK-UI-1.3.0-DEV-Install.md" \
-            "tgeek-ui-preview.pem"; do
-            if gh release view v1.3.0 --json assets -q '.assets[].name' | grep -Fxq "$old_asset"; then
-              gh release delete-asset v1.3.0 "$old_asset" --yes
-            fi
-          done
-          RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.3.0" --jq '.id')"
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
-            -F name="TGEEK UI V1.3.0" \
-            -F prerelease=false \
-            -F draft=false \
-            -f body="$(cat TGEEK-UI-1.3.0-Install.md)"
-
-      - name: Remove obsolete V1.2.20-predecessor releases, tags and branches
-        if: github.ref == 'refs/heads/develop/v1.3.0-wireless-engine-v1.2.28'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import re
-          import subprocess
-
-          refs = subprocess.check_output(
-              ["git", "ls-remote", "--refs", "origin"], text=True
-          ).splitlines()
-
-          old_tags = []
-          old_branches = []
-
-          for line in refs:
-              fields = line.split()
-              if len(fields) != 2:
-                  continue
-              ref = fields[1]
-
-              tag_match = re.fullmatch(r"refs/tags/v1\.2\.(\d+)", ref)
-              if tag_match and int(tag_match.group(1)) < 20:
-                  old_tags.append((ref, ref.removeprefix("refs/tags/")))
-                  continue
-
-              branch = ref.removeprefix("refs/heads/")
-              branch_match = re.fullmatch(r"release/v1\.2\.(\d+)", branch)
-              if branch_match and int(branch_match.group(1)) < 20:
-                  old_branches.append(branch)
-              elif branch == "develop/tgeek-ui-v1.0":
-                  old_branches.append(branch)
-
-          for ref, tag in sorted(old_tags, key=lambda item: item[1]):
-              release = subprocess.run(
-                  ["gh", "release", "view", tag],
-                  stdout=subprocess.DEVNULL,
-                  stderr=subprocess.DEVNULL,
-              )
-              if release.returncode == 0:
-                  subprocess.run(["gh", "release", "delete", tag, "--yes"], check=True)
-                  print(f"Deleted GitHub Release: {tag}")
-
-              exists = subprocess.run(
-                  ["git", "ls-remote", "--exit-code", "--refs", "origin", ref],
-                  stdout=subprocess.DEVNULL,
-                  stderr=subprocess.DEVNULL,
-              )
-              if exists.returncode == 0:
-                  subprocess.run(["git", "push", "origin", f":{ref}"], check=True)
-                  print(f"Deleted Git tag: {tag}")
-
-          for branch in sorted(set(old_branches)):
-              subprocess.run(["git", "push", "origin", "--delete", branch], check=True)
-              print(f"Deleted Git branch: {branch}")
-
-          print(
-              f"Legacy cleanup complete: {len(old_tags)} tags checked, "
-              f"{len(old_branches)} old branches removed. "
-              "V1.2.20 and newer refs are outside the deletion range."
-          )
-          PY
-
-      - name: Refresh published checksums and build link
-        if: github.ref == 'refs/heads/develop/v1.2.27-pve-host-cpu'
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib, re
-          root=Path.cwd()
-          doc=root/"TGEEK-UI-1.2.27-Install.md"
-          text=doc.read_text()
-          ipk=root/"native-ui/dist/24.10"
-          apk=root/"native-ui/dist/25.12"
-          values={
-            "THEME_SHA":[
-              hashlib.sha256((ipk/"luci-theme-tgeek_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
-              hashlib.sha256((apk/"luci-theme-tgeek-1.2.27-r1.apk").read_bytes()).hexdigest(),
-            ],
-            "APP_SHA":[
-              hashlib.sha256((ipk/"luci-app-tgeek-ui_1.2.27-1_all.ipk").read_bytes()).hexdigest(),
-              hashlib.sha256((apk/"luci-app-tgeek-ui-1.2.27-r1.apk").read_bytes()).hexdigest(),
-            ],
-          }
-          for key,pair in values.items():
-            pattern=r"(?m)^([ \t]*"+key+r"=)[0-9a-f]{64}$"
-            matches=list(re.finditer(pattern,text))
-            if len(matches)!=4: raise SystemExit(f"Expected four {key} entries, found {len(matches)}")
-            for i in range(3,-1,-1):
-              m=matches[i]
-              text=text[:m.start()]+m.group(1)+pair[i%2]+text[m.end():]
-          key_hash=hashlib.sha256((apk/"tgeek-ui-preview.pem").read_bytes()).hexdigest()
-          pattern=r"(?m)^([ \t]*printf '%s\n' ')[0-9a-f]{64}(  tgeek-ui-preview\.pem' \| sha256sum -c -)$"
-          text,count=re.subn(pattern,lambda m:m.group(1)+key_hash+m.group(2),text)
-          if count!=2: raise SystemExit(f"Expected two APK key checks, found {count}")
-          if "PENDING_" in text: raise SystemExit("Unresolved checksum placeholder")
-          doc.write_text(text)
-          readme=root/"README.md"
-          readme.write_text(readme.read_text().replace(
-            "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/runs/49501665999",
-            "https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/actions/workflows/tgeek-native-ui.yml?query=branch%3Adevelop%2Fv1.2.27-pve-host-cpu"))
-          PY
-      - name: Commit verified install checksums
-        if: github.ref == 'refs/heads/develop/v1.2.27-pve-host-cpu'
-        run: |
+          mkdir -p "release/$TAG/ipk" "release/$TAG/apk"
+          cp -a native-ui/dist/24.10/. "release/$TAG/ipk/"
+          cp -a native-ui/dist/25.12/. "release/$TAG/apk/"
+          cp native-ui/dist/24.10/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-IPK"
+          cp native-ui/dist/25.12/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-APK"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add TGEEK-UI-1.2.27-Install.md README.md
-          if ! git diff --cached --quiet; then
-            git commit -m "docs: refresh verified TGEEK UI 1.2.27 package checksums"
-            git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
-          fi
-      - name: Publish verified packages to release branch
-        if: github.ref == 'refs/heads/develop/v1.2.27-pve-host-cpu'
-        run: |
-          set -euo pipefail
-          git fetch origin "refs/heads/$GITHUB_REF_NAME:refs/remotes/origin/$GITHUB_REF_NAME"
-          git fetch origin "refs/heads/release/v1.2.27:refs/remotes/origin/release/v1.2.27"
-          git worktree add "$RUNNER_TEMP/tgeek-release" "origin/release/v1.2.27"
-          git -C "$RUNNER_TEMP/tgeek-release" merge --ff-only "origin/$GITHUB_REF_NAME"
-          mkdir -p "$RUNNER_TEMP/tgeek-release/release/v1.2.27/ipk" "$RUNNER_TEMP/tgeek-release/release/v1.2.27/apk"
-          cp -a native-ui/dist/24.10/. "$RUNNER_TEMP/tgeek-release/release/v1.2.27/ipk/"
-          cp -a native-ui/dist/25.12/. "$RUNNER_TEMP/tgeek-release/release/v1.2.27/apk/"
-          cp native-ui/dist/24.10/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.27/ipk/SHA256SUMS-IPK"
-          cp native-ui/dist/25.12/SHA256SUMS "$RUNNER_TEMP/tgeek-release/release/v1.2.27/apk/SHA256SUMS-APK"
-          cp README.md CHANGELOG.md TGEEK-UI-1.2.27-Install.md "$RUNNER_TEMP/tgeek-release/"
-          git -C "$RUNNER_TEMP/tgeek-release" add release/v1.2.27 README.md CHANGELOG.md TGEEK-UI-1.2.27-Install.md native-ui/UI-FIX-1.2.27.md
-          git -C "$RUNNER_TEMP/tgeek-release" config user.name "github-actions[bot]"
-          git -C "$RUNNER_TEMP/tgeek-release" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C "$RUNNER_TEMP/tgeek-release" commit -m "release: publish TGEEK UI 1.2.27 IPK and APK"
-          git -C "$RUNNER_TEMP/tgeek-release" push origin "HEAD:refs/heads/release/v1.2.27"
+          git add -f "release/$TAG"
+          git commit -m "release: TGEEK UI V1.3.1 preview test packages"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          SHA="$(git rev-parse HEAD)"
+          gh release create "$TAG" --target "$SHA" --prerelease --latest=false --title "TGEEK UI V1.3.1 Preview" --notes-file TGEEK-UI-1.3.1-Preview-Install.md \
+            native-ui/dist/24.10/*.ipk native-ui/dist/25.12/*.apk \
+            native-ui/dist/25.12/tgeek-ui-v1.3.1-preview.pem \
+            "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.3.1-Preview-Install.md
