@@ -557,6 +557,26 @@ function lanDevices(output, flowState, stale) {''')
  if src.count(anchor_css)!=1:raise ValueError("compact CSS anchor")
  css=".tg-lan-extra{display:none}"+(pathlib.Path(__file__).parent/"compact-devices-1.2.24.css").read_text()
  f.write_text(src.replace(anchor_css,anchor_css+json.dumps(css)+"+"))
+ # V1.3.1-r3: retain all explicit AP MAC aliases for physical uplink lookup.
+ ap_file=a.output/"usr/share/tgeek-panel/topology-ap.lua"
+ ap_src=ap_file.read_text()
+ old="n.info.ap_source=s.source;n.info.experimental=true;n.info.sampled_at=s.at"
+ new=old+";n.info.ap_mac_aliases=obj(a.macs)"
+ if ap_src.count(old)!=1:raise ValueError("AP alias anchor missing")
+ ap_file.write_text(ap_src.replace(old,new))
+ snmp_file=a.output/"usr/share/tgeek-panel/topology-snmp.lua"
+ snmp_src=snmp_file.read_text()
+ old="addAlias(info.ap_management_mac);addAlias(info.chassis_id)"
+ new=old+";addAlias(info.mac);for _,m in ipairs(info.ap_mac_aliases or {})do addAlias(m)end"
+ if snmp_src.count(old)!=1:raise ValueError("SNMP AP alias anchor missing")
+ snmp_src=snmp_src.replace(old,new)
+ # A partial unrelated subsystem must not veto explicit fresh SNMP evidence.
+ start=snmp_src.index("function M.linkApNodes")
+ tail=snmp_src[start:]
+ old=" if out.partial==true then return out end\n"
+ if tail.count(old)!=1:raise ValueError("SNMP partial guard anchor missing")
+ tail=tail.replace(old,"",1)
+ snmp_file.write_text(snmp_src[:start]+tail)
  # V1.3.0 independent wireless engine: install beside the verified Panel,
  # but do not enable it or replace the legacy collector by default.
  protected_rel=[
