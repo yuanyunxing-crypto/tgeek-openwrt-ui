@@ -65,4 +65,31 @@ for(const side of [0,2]){
  for(let i=0;i<3;i++)assert.equal(out.get(i+'-0').x,out.get('p'+i).x);
  for(let k=0;k<17;k++)assert.equal(out.get('1-'+k).x,out.get('p1').x);
 }
-console.log('38 topology fixtures passed');
+// Reproduce adjacent bridge and host networks, including the occupied LAN side.
+for(const kind of ['container','virtual','tunnel']){
+ for(const slots of [7,10,16]){
+  const map=new Map(), children=new Map();
+  function add(id,kind,parent){
+   const n={id,kind,parent,info:{}};
+   map.set(id,n);
+   if(!children.has(parent))children.set(parent,[]);
+   children.get(parent).push(n);
+  }
+  add('router','router');
+  for(const id of ['lan','wan','docker','nikki','br'])add(id,id==='docker'?'docker_service':'interface','router');
+  add('sw','switch','lan');add('internet','upstream','wan');
+  for(const id of ['answer-net','bridge','host','none'])add(id,'docker_network','docker');
+  for(let i=0;i<5;i++)add('wired'+i,i<2?'wifi':'client','sw');
+  if(slots===10)add('busy',kind,'answer-net');
+  add('login',kind,'bridge');add('answer',kind,'bridge');add('emby',kind,'host');
+  const out=layout(map,children,slots*160+40,136,72,36);
+  for(const [id,parent] of [['login','bridge'],['emby','host']]){
+   assert.equal(out.get(id).x,out.get(parent).x);
+   assert.equal(out.get(id).parent,parent);
+  }
+  assert(out.get('answer').x<out.get('host').x);
+  if(slots===10)assert(out.get('answer').y>out.get('login').y);
+  if(slots===16)assert(out.get('answer').x<out.get('bridge').x);
+ }
+}
+console.log('47 topology fixtures passed');
