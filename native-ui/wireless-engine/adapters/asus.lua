@@ -54,11 +54,21 @@ return function(root)
        else out.aps[#out.aps+1]={id=ap,mac=ap,online=true,discovered=true,source=out.source}end
       end
       out.clients[#out.clients+1]=C.row(m,wireless,ap,c.ip,c.name or c.nickName,out.source,
-       {radio=wireless and band or nil,ssid=wireless and c.ssid or nil,bssid=wireless and c.bssid or nil})
+       {radio=wireless and band or nil,ssid=wireless and c.ssid or nil,bssid=wireless and c.bssid or nil,evidence_kind=not wireless and type(band)=='string' and band:lower():gsub('[%s_%-]','')=='wiredmac' and 'mesh_forwarding_inventory' or nil})
      end
     end
    end
   end
+  -- AiMesh controller Ethernet inventory includes downstream radio stations.
+  -- Only suppress the weak wired_mac inventory when a current radio row
+  -- for the same MAC exists in this very response. Other conflicts survive.
+  local station={}
+  for _,r in ipairs(out.clients)do if r.wireless==true and r.parent and r.radio then station[r.mac]=true end end
+  local filtered={}
+  for _,r in ipairs(out.clients)do
+   if not (r.evidence_kind=='mesh_forwarding_inventory' and station[r.mac])then filtered[#filtered+1]=r end
+  end
+  out.clients=filtered
   out.authoritative=clients.authoritative==true and not out.partial
   return out
  end
