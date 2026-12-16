@@ -253,3 +253,27 @@ local medium_projection=Projection.build(medium_devices,701,{}, {})
 local projected_macs={}
 for _,r in ipairs(medium_projection.clients)do projected_macs[r.mac]=true end
 assert(not projected_macs[mixed_wired] and projected_macs[mixed_radio] and projected_macs[mixed_radio5])
+
+-- All vendors share the same conflict and migration contract.
+for _,vendor in ipairs({'asus','linksys','xiaomi','omada','h3c','ruijie','future-vendor'})do
+ local test=E.new(root,{{id='one',vendor=vendor,interval=30}},{[vendor]=function(t,now)
+  if now==100 then return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-a'}}}end
+  if now==130 then return {valid=true,at=now,clients={{mac=mac,wireless=true,parent='ap-a'},{mac=mac,wireless=false,parent='ap-a'}}}end
+  return {valid=true,at=now,clients={{mac=mac,wireless=false}}}
+ end})
+ assert(test:collect('one',100))
+ assert(test:export(100).version==2 and #test:export(100).rows==1)
+ assert(test:collect('one',130))
+ local a=test:resolve({},130)[mac]
+ assert(a.medium=='unknown' and a.ap==nil)
+ assert(#test:export(130).rows==0)
+ assert(test:collect('one',160))
+ assert(test:resolve({},160)[mac].medium=='wired')
+ assert(#test:export(160).rows==0)
+ local old={version=1,saved_at=100,rows={{target='one',mac=mac,ap='ap-a',at=100,medium='wireless'}}}
+ assert(not test:restore(old,160))
+ local cache=dofile(root..'/cache.lua')
+ assert(not cache.accept(test.slots.one,{status='partial',at=100,rows={}}))
+ assert(test:resolve({},160)[mac].medium=='wired')
+end
+print('All-vendor medium conflict, monotonic cache and history migration fixtures passed')
