@@ -786,5 +786,24 @@ local interval="""
  if rpc_src.count(old)!=1:raise ValueError("wireless save anchor missing")
  rpc_src=rpc_src.replace(old,old+"\nos.execute('if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then /etc/init.d/tgeek-wireless-engine restart >/dev/null 2>&1 & fi')")
  rpc_file.write_text(rpc_src)
+ # Reuse the native WAN projection for each local PVE uplink.
+ src=topology.read_text()
+ start=src.index("  const wan=interfaces.filter(n=>n.info.pve_local")
+ end=src.index("\n }\n // The physical topology",start)
+ src=src[:start]+src[end:]
+ anchor="   if(!guest&&n.info.role==='uplink')add("
+ if src.count(anchor)!=1:raise ValueError("WAN projection anchor changed")
+ src=src.replace(anchor,r"""   const guestWan=guest&&n.info.pve_local&&(n.info.role==='uplink'||arr(n.logical).some(name=>/^wan\d*$/.test(name)));
+   if(guestWan){
+    n.parent=ownerRoot;
+    n.link='membership';
+    if(n.info.role!=='uplink'){
+     n.info.role='uplink';
+     n.info.role_evidence='OpenWrt 已配置的 WAN 接口名；当前上联状态看接口与路由';
+    }
+   }
+   if(guestWan||(!guest&&n.info.role==='uplink'))add(""")
+ src=src.replace("(n.kind==='upstream'||n.info.role==='uplink'&&n.parent==='view:wan-group')","n.kind==='upstream'")
+ topology.write_text(src)
  print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
 if __name__=="__main__":main()
