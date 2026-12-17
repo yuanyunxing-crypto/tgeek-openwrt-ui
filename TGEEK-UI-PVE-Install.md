@@ -1,5 +1,5 @@
-# TGEEK UI V1.3.2 · PVE 宿主对接与硬件监控
-复用已验证的 Exporter 1.4.2，不改变宿主网络、虚拟机或原始采集接口。适用于 PVE 中运行的 OpenWrt 24.10 / 25.12；物理机无需部署。先完成 [TGEEK UI 正式版安装](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.2/TGEEK-UI-1.3.2-Install.md)。
+# TGEEK UI V1.3.3 · PVE 宿主对接与硬件监控
+复用已验证的 Exporter 1.4.2，不改变宿主网络、虚拟机或原始采集接口。适用于 PVE 中运行的 OpenWrt 24.10 / 25.12；物理机无需部署。先完成 [TGEEK UI 正式版安装](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.3/TGEEK-UI-1.3.3-Install.md)。
 ## 已安装 Exporter
 PVE root SSH 执行：
 ```sh
@@ -10,11 +10,11 @@ bash -c 'f=/etc/default/tgeek-pve-exporter; systemctl is-active --quiet tgeek-pv
 在 PVE root SSH 执行以下命令（不要在 OpenWrt 虚拟机中执行）：
 
 ```sh
-curl -fL --retry 2 -o /tmp/tgeek-pve-setup-pair.sh https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.3.2/pve/setup-pair.sh
+curl -fL --retry 2 -o /tmp/tgeek-pve-setup-pair.sh https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.3.3/pve/setup-pair.sh
 bash /tmp/tgeek-pve-setup-pair.sh
 ```
 
-也可以先在电脑下载 [setup-pair.sh](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.2/pve/setup-pair.sh)，上传到 PVE /tmp 后执行；首次部署脚本仍需要访问 GitHub 下载并校验 Exporter。输入 OpenWrt 实际来源 IPv4，确认自动检测的 PVE 地址，自动生成 Token、安装固定摘要校验过的 Exporter、输出配对码。已有服务不覆盖。
+也可以先在电脑下载 [setup-pair.sh](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.3/pve/setup-pair.sh)，上传到 PVE /tmp 后执行；首次部署脚本仍需要访问 GitHub 下载并校验 Exporter。输入 OpenWrt 实际来源 IPv4，确认自动检测的 PVE 地址，自动生成 Token、安装固定摘要校验过的 Exporter、输出配对码。已有服务不覆盖。
 ## UI 配对
 系统 → TGEEK UI 设置 → PVE 宿主配对，粘贴配对码，点击验证并配对。只有宿主返回正确数据才保存原 UCI 配置。解除配对只禁用 OpenWrt 采集。
 仅在可信内网和 HTTPS 管理界面操作；Exporter 本身沿用 HTTP Bearer Token，不公开 WAN。原始脚本备份和恢复能力保留。物理机无需配对。原版状态页和采集规则保留。若安装过独立 Panel 需先按 UI 迁移文档备份配置。

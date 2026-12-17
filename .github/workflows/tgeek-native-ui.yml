@@ -1,22 +1,22 @@
 name: TGEEK Native UI CI
 on:
   push:
-    branches: [develop/v1.3.3-r8-wan]
+    branches: [develop/v1.3.3-stable]
     paths: [native-ui/**, .github/workflows/tgeek-native-ui.yml]
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: tgeek-v133-preview
+  group: tgeek-v133-stable
   cancel-in-progress: false
 jobs:
   packages:
-    if: github.ref == 'refs/heads/develop/v1.3.3-r8-wan'
+    if: github.ref == 'refs/heads/develop/v1.3.3-stable'
     runs-on: ubuntu-24.04
     env:
       TGEEK_UI_VERSION: "1.3.3"
-      TGEEK_UI_RELEASE: "8"
-      TGEEK_UI_CHANNEL: preview
+      TGEEK_UI_RELEASE: "9"
+      TGEEK_UI_CHANNEL: stable
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -149,10 +149,10 @@ jobs:
           node --check "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/wireless.js"
       - name: Build OpenWrt 24 IPK
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
-      - name: Include V1.3.3 preview install guide (IPK)
+      - name: Include V1.3.3 stable install guide (IPK)
         run: |
-          cp TGEEK-UI-1.3.3-r8-Preview-Install.md native-ui/dist/24.10/
-          cp TGEEK-UI-1.3.3-Preview-Notes.md native-ui/dist/24.10/
+          cp TGEEK-UI-1.3.3-Install.md native-ui/dist/24.10/
+          cp TGEEK-UI-1.3.3-Notes.md native-ui/dist/24.10/
       - uses: actions/upload-artifact@v4
         with:
           name: TGEEK-UI-${{ env.TGEEK_UI_VERSION }}-OpenWrt-24-IPK
@@ -185,25 +185,25 @@ jobs:
           rm -f "$RUNNER_TEMP/tgeek-release-private.pem"
           cd native-ui/dist/25.12
           sha256sum -c SHA256SUMS
-      - name: Include V1.3.3 preview install guide (APK)
+      - name: Include V1.3.3 stable install guide (APK)
         run: |
-          cp TGEEK-UI-1.3.3-r8-Preview-Install.md native-ui/dist/25.12/
-          cp TGEEK-UI-1.3.3-Preview-Notes.md native-ui/dist/25.12/
+          cp TGEEK-UI-1.3.3-Install.md native-ui/dist/25.12/
+          cp TGEEK-UI-1.3.3-Notes.md native-ui/dist/25.12/
       - uses: actions/upload-artifact@v4
         with:
           name: TGEEK-UI-${{ env.TGEEK_UI_VERSION }}-OpenWrt-25-APK
           path: native-ui/dist/25.12/
           if-no-files-found: error
 
-      - name: Publish V1.3.3 preview branch and release
+      - name: Publish V1.3.3 stable branch and release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG=v1.3.3-r8-preview
-          BRANCH=release/v1.3.3-r8-preview
+          TAG=v1.3.3
+          BRANCH=release/v1.3.3
           if git ls-remote --exit-code --refs origin "refs/tags/$TAG" >/dev/null; then
-            echo "Preview tag already exists; refusing to overwrite published build"
+            echo "Stable tag already exists; refusing to overwrite published build"
             exit 1
           fi
           mkdir -p "release/$TAG/ipk" "release/$TAG/apk"
@@ -214,10 +214,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f "release/$TAG"
-          git commit -m "release: TGEEK UI V1.3.3 r8 preview packages"
+          git commit -m "release: TGEEK UI V1.3.3 stable packages"
           git push origin "HEAD:refs/heads/$BRANCH"
           SHA="$(git rev-parse HEAD)"
-          gh release create "$TAG" --target "$SHA" --prerelease --latest=false --title "TGEEK UI V1.3.3 r8 Preview" --notes-file TGEEK-UI-1.3.3-r8-Preview-Install.md \
+          gh release create "$TAG" --target "$SHA" --latest --title "TGEEK UI V1.3.3 Stable" --notes-file TGEEK-UI-1.3.3-Install.md \
             native-ui/dist/24.10/*.ipk native-ui/dist/25.12/*.apk \
             native-ui/dist/25.12/tgeek-ui-v1.3.3.pem \
-            "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.3.3-r8-Preview-Install.md
+            "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.3.3-Install.md
