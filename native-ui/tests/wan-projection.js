@@ -15,5 +15,13 @@ for(const guest of [false,true])for(const count of [1,2]){
   assert.deepEqual(card.info.pve_mappings,w.info.pve_mappings);
   assert.deepEqual(nodes.find(n=>n.kind==='upstream'&&n.parent===w.id).info.internet_links,w.info.internet_links);
  }
- assert(!projectNodes(rows,false).some(n=>n.kind==='upstream'));
+ const physical=projectNodes(rows,false);
+ assert(!physical.some(n=>n.kind==='upstream'));
+ for(const w of rows.filter(r=>r.device))assert.equal(physical.find(n=>n.id===w.id).parent,w.parent);
+ const port={id:'if:eth9',kind:'port',device:'eth9',parent:'router',label:'eth9',info:{physical:true,port_roles:['uplink']}};
+ const ports=projectNodes([...rows,port],false);
+ assert.equal(ports.filter(n=>n.kind==='upstream'&&n.parent===port.id).length,1);
+ const collapsed=layoutNodes(rows,'',false,new Map(),1200,true,true,false,new Set(['w1']));
+ assert(!collapsed.nodes.some(n=>n.kind==='upstream'&&n.parent==='w1'));
+ assert.equal(collapsed.nodes.filter(n=>n.kind==='upstream').length,count-1);
 }
