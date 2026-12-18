@@ -54,16 +54,16 @@ def archive(root=None,entries=None):
    for name,data,mode in entries:
     info=tarfile.TarInfo("./"+name);info.uid=info.gid=0;info.uname=info.gname="root";info.mode=mode;info.size=len(data);tf.addfile(info,io.BytesIO(data))
  return buf.getvalue()
-MOSDNS_FILES={
- "usr/libexec/tgeek-mosdns-releases.py":"root/usr/libexec/tgeek-mosdns-releases.py",
+APP_FILES={
+ "usr/libexec/tgeek-app-updates.py":"root/usr/libexec/tgeek-app-updates.py",
  "usr/libexec/tgeek-ui-apps":"root/usr/libexec/tgeek-ui-apps",
  "www/luci-static/resources/view/tgeek-ui/apps.js":"htdocs/luci-static/resources/view/tgeek-ui/apps.js",
 }
-def verify_mosdns_files(read):
+def verify_app_files(read):
  src=ROOT/"packages/luci-app-tgeek-ui"
- for path,source in MOSDNS_FILES.items():
-  if read(path)!=(src/source).read_bytes():raise RuntimeError("MosDNS payload mismatch: "+path)
- print("Verified actual MosDNS package files against source")
+ for path,source in APP_FILES.items():
+  if read(path)!=(src/source).read_bytes():raise RuntimeError("App center payload mismatch: "+path)
+ print("Verified actual app center package files against source")
 def verify_switch_files(read,dest):
  for path in ("usr/libexec/tgeek-switch-rates.py","usr/libexec/tgeek-panel-rates","usr/libexec/tgeek-panel-rates-update","www/luci-static/resources/tgeek/panel.js","usr/share/rpcd/acl.d/tgeek-panel.json"):
   if read(path)!=(dest/path).read_bytes():raise RuntimeError("Switch rate payload mismatch: "+path)
@@ -83,12 +83,12 @@ WIRELESS_ENGINE_FILES=(
  "usr/libexec/tgeek-topology-normalize.lua",
 )
 def verify_wireless_engine_files(read,dest):
- if VERSION not in ("1.3.0","1.3.1","1.3.2","1.3.3"):return
- extra=("usr/share/tgeek-wireless-engine/adapters/asus.lua","usr/share/tgeek-wireless-engine/diagnose-asus.lua") if VERSION in ("1.3.1","1.3.2","1.3.3") else ()
- if VERSION in ("1.3.2","1.3.3"):extra+=("usr/share/tgeek-wireless-engine/location-memory.lua","usr/share/tgeek-panel/topology-access.lua")
+ if VERSION not in ("1.3.0","1.3.1","1.3.2","1.3.3","1.3.4"):return
+ extra=("usr/share/tgeek-wireless-engine/adapters/asus.lua","usr/share/tgeek-wireless-engine/diagnose-asus.lua") if VERSION in ("1.3.1","1.3.2","1.3.3","1.3.4") else ()
+ if VERSION in ("1.3.2","1.3.3","1.3.4"):extra+=("usr/share/tgeek-wireless-engine/location-memory.lua","usr/share/tgeek-panel/topology-access.lua")
  for path in WIRELESS_ENGINE_FILES + extra:
   if read(path)!=(dest/path).read_bytes():raise RuntimeError("Wireless engine payload mismatch: "+path)
- if VERSION=="1.3.3":
+ if VERSION in ("1.3.3","1.3.4"):
   if read("usr/share/tgeek-wireless-engine/providers/h3c-magic.lua")!=(dest/"usr/share/tgeek-wireless-engine/providers/h3c-magic.lua").read_bytes():raise RuntimeError("H3C Magic provider mismatch")
  init=read("etc/init.d/tgeek-wireless-engine").decode()
  mode=read("usr/libexec/tgeek-wireless-engine-mode").decode()
@@ -107,7 +107,7 @@ def ipk(name,dest,out):
   assert {m.name.lstrip("./") for m in tf}=={"debian-binary","control.tar.gz","data.tar.gz"}
   if name=="luci-app-tgeek-ui":
    with tarfile.open(fileobj=io.BytesIO(tf.extractfile("./data.tar.gz").read()),mode="r:gz") as data:
-    verify_mosdns_files(lambda p:data.extractfile("./"+p).read())
+    verify_app_files(lambda p:data.extractfile("./"+p).read())
     verify_switch_files(lambda p:data.extractfile("./"+p).read(),dest)
     verify_wireless_engine_files(lambda p:data.extractfile("./"+p).read(),dest)
     assert data.getmember("./usr/libexec/tgeek-ui-apps").mode & 0o111
@@ -129,7 +129,7 @@ def apk_pkg(name,dest,out,apk,key,keys,tmp):
  if name=="luci-app-tgeek-ui":
   with tempfile.TemporaryDirectory(dir=tmp) as extracted:
    run(apk,"--keys-dir",keys,"extract","--destination",extracted,file)
-   verify_mosdns_files(lambda p:(Path(extracted)/p).read_bytes())
+   verify_app_files(lambda p:(Path(extracted)/p).read_bytes())
    verify_switch_files(lambda p:(Path(extracted)/p).read_bytes(),dest)
    verify_wireless_engine_files(lambda p:(Path(extracted)/p).read_bytes(),dest)
    assert (Path(extracted)/"usr/libexec/tgeek-ui-apps").stat().st_mode & 0o111

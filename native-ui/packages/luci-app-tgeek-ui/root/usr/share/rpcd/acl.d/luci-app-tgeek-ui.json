@@ -11,9 +11,6 @@
         ],
         "/usr/libexec/tgeek-ui-apps job": [
           "exec"
-        ],
-        "/usr/libexec/tgeek-ui-apps mosdns-releases": [
-          "exec"
         ]
       },
       "ubus": {

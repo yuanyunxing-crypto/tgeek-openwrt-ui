@@ -10,7 +10,8 @@ CAT=/usr/share/tgeek-ui/catalog.tsv
 ASSETS=/usr/share/tgeek-ui/assets.tsv
 BASE=/tmp/tgeek-apps
 NATIVE=/usr/libexec/package-manager-call
-MOSDNS_RELEASE=stable
+operation=install
+proof=none
 
 fail() { printf 'error|%s\n' "$*" >&2; exit 1; }
 device() {
@@ -85,6 +86,7 @@ status() {
   classify "$line"
   printf 'app|%s|%s|%s|%s|%s\n' "$id" "$mode" "$state" "$versions" "$label"
  done < "$CAT"
+ if [ -f "$BASE/updates.json" ] && [ "$(stat -c '%u:%a' "$BASE")" = 0:700 ] && [ ! -L "$BASE" ]; then plan show ok; fi
 }
 ensure_base() {
  if [ ! -e "$BASE" ]; then mkdir -m 700 "$BASE" || fail "Cannot create temporary directory"; fi
@@ -166,11 +168,70 @@ available() {
  fi
 }
 set_state() { printf '%s\n' "$1" >"$job/state.new" && mv "$job/state.new" "$job/state"; }
+eligible_job() {
+ if [ "$operation" = update ]; then [ "$count" -gt 0 ] && [ "$present" = "$count" ]; else [ "$state" = ready ]; fi
+}
+plan() {
+ printf '%s\n' "$installed" | python3 /usr/libexec/tgeek-app-updates.py "$1" "$pm" "$release" "$arch" "$target" "$kernel" "$2" "${id:-}" "$proof"
+}
+safe_install() {
+ if [ "$1" = dns-engine ]; then
+  (
+   set -e
+if [ -f /root/tgeek-dns-production/latest.json ]; then
+ command -v tgeek-dns >/dev/null 2>&1 || { echo "存在生产事务，先现场恢复"; exit 1; }
+ STATUS="$(tgeek-dns production-status)" || { echo "无法确认生产事务状态，停止安装"; exit 1; }
+ case "$(printf '%s\n' "$STATUS" | jsonfilter -e '@.state')" in
+  inactive|rolled_back|prepared) :;;
+  *) echo "先停止生产接管并确认原 DNS 恢复"; exit 1;;
+ esac
+fi
+  ) || return 1
+ fi
+ backup=$(mktemp -d /root/tgeek-app-backup.XXXXXX) || return 1
+ sysupgrade -b "$backup/system-config.tar.gz" && [ -s "$backup/system-config.tar.gz" ] || return 1
+ echo "配置备份 $backup"
+}
+upgrade_one() {
+ id=$1
+ op=install
+ plan apply ok >"$job/plan" && [ -s "$job/plan" ] || { echo "检查结果失效，请重新检查"; return 1; }
+ overlay_space || return 1
+ set --
+ if grep -q '|' "$job/plan"; then
+  IFS='|' read -r ai ab ar aa at ak kind fname url sha <"$job/plan" || return 1
+  fetch_asset "$fname" "$url" "$sha" "$job" || return 1
+  set -- "$job/$fname"
+  if [ "$pm" = apk ]; then set -- --no-network --allow-untrusted "$@"; fi
+ else
+  op=upgrade
+  while IFS= read -r spec; do
+   if [ "$pm" = apk ]; then set -- "$@" "$spec"; else set -- "$@" "${spec%%=*}"; fi
+  done <"$job/plan"
+ fi
+ [ "$#" -gt 0 ] || return 1
+ if [ "$pm" = apk ]; then apk add --simulate "$@" >"$job/preflight" 2>&1 || { cat "$job/preflight"; return 1; }
+ else opkg --noaction "$op" "$@" >"$job/preflight" 2>&1 || { cat "$job/preflight"; return 1; }; fi
+ cat "$job/preflight"
+ if grep -Ei '(downgrad|removing|purging|upgrading (kernel|kmod-))' "$job/preflight"; then return 1; fi
+ safe_install "$id" || return 1
+ load_installed
+ plan apply ok >"$job/recheck" && cmp -s "$job/plan" "$job/recheck" || return 1
+ if [ "$pm" = apk ]; then apk add "$@" || return 1
+ else opkg "$op" "$@" || return 1; fi
+ load_installed
+ plan verify ok || return 1
+ echo "更新完成，请核对服务状态"
+}
 worker() {
  locale=$1; shift
  echo "OpenWrt $release / $arch / $kernel; $pm"
  echo "Temporary job: $job"
  space || return 1
+ case "$operation" in
+  check) rm -f "$BASE/updates.json"; source_state=ok; native update || source_state=failed; load_installed; plan check "$source_state"; return $? ;;
+  update) upgrade_one "$1"; return $? ;;
+ esac
  : >"$job/install.args" || return 1
  : >"$job/official.args" || return 1
  : >"$job/i18n.args" || return 1
@@ -194,9 +255,7 @@ worker() {
    continue
   fi
   dir="$job/$id"; mkdir "$dir" || return 1
-  if [ "$id" = mosdns ]; then
-   python3 /usr/libexec/tgeek-mosdns-releases.py asset "$branch" "$MOSDNS_RELEASE" >"$dir/assets.tsv" || return 1
-  else matching "$id" >"$dir/assets.tsv"; fi
+  matching "$id" >"$dir/assets.tsv" || return 1
   [ -s "$dir/assets.tsv" ] || return 1
   while IFS='|' read -r ai ab ar aa at ak kind fname url sha; do
    fetch_asset "$fname" "$url" "$sha" "$dir" || return 1
@@ -259,6 +318,7 @@ worker() {
   set --
   while IFS= read -r arg; do set -- "$@" "$arg"; done <"$job/thirdparty.args"
   if [ "$#" -gt 0 ]; then
+   case " $selection_ids " in *" dns-engine "*) safe_install dns-engine || return 1; [ "$pm" != apk ] || set -- --no-network "$@";; esac
    # Scoped exception requested by administrator: only pinned local assets,
    # never a persistent change to repositories or signature configuration.
    if [ "$pm" = apk ]; then
@@ -283,16 +343,18 @@ start() {
  [ "$(id -u)" = 0 ] || fail "Administrator required"
  [ "$#" -ge 2 ] && [ "$#" -le 18 ] || fail "Invalid selection"
  locale=$1; shift
- case "${1:-}" in
-  mosdns-release=*) MOSDNS_RELEASE=${1#mosdns-release=}; shift
-   printf '%s\n' "$MOSDNS_RELEASE" | grep -Eq '^(stable|v[0-9]+(\.[0-9]+){2}(-[A-Za-z0-9]+)*)$' || fail "Invalid MosDNS release";;
+ case "$locale" in
+  check) [ "$#" = 1 ] && [ "$1" = all ] || fail "Invalid check"; operation=check; shift; locale=no-i18n ;;
+  update) [ "$#" = 2 ] && printf '%s' "$2" | grep -Eq '^[a-f0-9]{64}$' || fail "Invalid update"
+   operation=update; proof=$2; set -- "$1"; locale=no-i18n ;;
  esac
- [ "$#" -ge 1 ] || fail "Invalid selection"
+ case " $* " in *" dns-engine "*) [ "$#" = 1 ] || fail "Select DNS Engine alone";; esac
+ [ "$operation" = check ] || [ "$#" -ge 1 ] || fail "Invalid selection"
  case "$locale" in zh-cn|no-i18n) ;; *) fail "Invalid language option";; esac
  device; load_installed
  # Automatically include the explicitly approved prerequisite if it is missing.
- case " $* " in
-  *" device-routing "*)
+ case "$operation $* " in
+  install*" device-routing "*)
    if [ -z "$(version luci-app-nikki)" ]; then
     case " $* " in *" nikki "*) ;; *) set -- nikki "$@";; esac
    fi
@@ -304,7 +366,7 @@ start() {
   case "$selected" in ''|*[!a-z0-9-]*) fail "Invalid app id";; esac
   case "$seen" in *" $selected "*) fail "Duplicate app";; esac
   line=$(getrow "$selected"); [ -n "$line" ] || fail "Unknown application"
-  classify "$line"; [ "$state" = ready ] || fail "$id: $state"
+  classify "$line"; eligible_job || fail "$id: $state"
   seen="$seen$selected "
  done
  ensure_base
@@ -312,7 +374,7 @@ start() {
  flock -n 9 || fail "Another TGEEK installation task is running"
  # Recheck after obtaining lock; a prior job may have just installed a package.
  load_installed
- for selected in "$@"; do classify "$(getrow "$selected")"; [ "$state" = ready ] || fail "$id: $state"; done
+ for selected in "$@"; do classify "$(getrow "$selected")"; eligible_job || fail "$id: $state"; done
  job=$(mktemp -d "$BASE/job.XXXXXX") || fail "Cannot create task"
  set_state running || fail "Cannot save task"
  printf '%s\n' "$(basename "$job")" >"$BASE/latest.new" && mv "$BASE/latest.new" "$BASE/latest" || fail "Cannot save task"
@@ -326,8 +388,6 @@ start() {
 }
 [ "$#" -gt 0 ] || fail "Invalid operation"
 case "$1" in
- mosdns-releases) [ "$#" -eq 1 ] || fail "Invalid arguments"; [ -r /usr/libexec/tgeek-mosdns-releases.py ] || fail "MosDNS release helper missing; verify installed TGEEK UI package"; python3 /usr/libexec/tgeek-mosdns-releases.py list ;;
- mosdns-local-list) [ "$#" -eq 1 ] || fail "Invalid arguments"; python3 /usr/libexec/tgeek-mosdns-releases.py local-list ;;
  status) [ "$#" -eq 1 ] || fail "Invalid arguments"; status ;;
  job) [ "$#" -eq 1 ] || fail "Invalid arguments"; job_status ;;
  start) shift; start "$@" ;;
