@@ -61,6 +61,7 @@ function M.new(workdir)
   local code=tonumber(status:match('(%d%d%d)%s*$')or '')
   local data=ok and code and code>=200 and code<300 and read(output,max)or nil
   os.remove(config);os.remove(output);os.remove(input)
+  if target.vendor=='h3c-magic' and (code==401 or code==403 or (code and code>=300 and code<400)) then return nil,'authorization required' end
   if not data then return nil,'HTTP request failed or response exceeded limit'end
   if raw then return data end
   local json=require 'luci.jsonc';local parsed_ok,value=pcall(json.parse,data)

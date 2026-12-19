@@ -102,3 +102,33 @@ local partial=cycle(function(k,m) if m==n1 then error('timeout') end return read
 assert(#partial.clients==2 and not partial.authoritative and #partial.disconnects==0)
 assert(not cycle(function()return {retCode=1}end,'bad',112).valid)
 print('NX54 multi-agent decoded response cycle passed')
+
+local function mock(target,method,path,headers,body,max)
+ assert(target==c and max==131072)
+ local kind=assert(path:match('^/h3c/local/(%w+)$'))
+ if kind=='getEasyMeshInfo' then
+  assert(method=='GET' and body==nil)
+  return read(kind)
+ end
+ assert(method=='POST' and headers[2]=='Content-Type: application/json')
+ local mac=assert(body:match('^{"mac":"([0-9A-F:]+)"}$')):lower()
+ assert(mac==n1 or mac==n2)
+ return read(kind,mac)
+end
+local live=provider(c,120,{http=mock})
+assert(live.diagnostics.requests==5 and live.diagnostics.failed==0)
+assert(#live.clients==0 and #live.mesh.clients==4 and live.diagnostics.mesh_nodes==2)
+assert(live.mesh.clients[1].node_mac==n1 and live.mesh.clients[4].node_mac==n2)
+for _,reason in ipairs({'invalid JSON response','authorization required'}) do
+ local denied=provider(c,121,{http=function(t,m,p,h,b,z)
+  if b then return nil,reason end
+  return mock(t,m,p,h,b,z)
+ end})
+ assert(denied.diagnostics.requests==2 and not denied.mesh.valid and #denied.disconnects==0)
+end
+local slow=provider(c,122,{http=function(t,m,p,h,b,z)
+ if b and b:find(n1:upper(),1,true) then error('timeout') end
+ return mock(t,m,p,h,b,z)
+end})
+assert(slow.diagnostics.failed==2 and #slow.mesh.clients==2 and slow.mesh.clients[1].node_mac==n2)
+print('NX54 HTTP request binding, session rejection and timeout isolation passed')
