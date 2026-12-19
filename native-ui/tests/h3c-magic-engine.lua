@@ -25,3 +25,21 @@ local x,y=page.clients[1],page.clients[2]
 assert(x.channel==36 and x.band=='5G' and x.link_mbps==864 and x.rssi_raw==35 and not x.address and not x.parent and not x.name)
 assert(y.channel==11 and y.band=='2.4G' and y.link_mbps==172 and y.address=='192.168.1.35')
 assert(not parse({},101).valid and #parse({},101).disconnects==0)
+
+local merge=dofile(root..'/adapters/h3c-mesh.lua')(root)
+local n1,n2='02:00:00:00:aa:01','02:00:00:00:aa:02'
+local function detail(node,mac,cycle)
+ return {kind='detail',cycle=cycle or 'current',node_mac=node,devices={{mac=mac,wireless=true},{mac=n1,wireless=true},{mac='02:00:00:00:00:44',wireless=false}}}
+end
+local station={kind='stations',cycle='current',local_node_verified=true,node_mac=n1,rows={a}}
+local pages={detail(n1,a[4]),detail(n2,b[4]),station,detail(n2,a[4],'old')}
+local snapshot=merge(pages,'current',101)
+assert(#snapshot.clients==2 and snapshot.clients[1].node_mac==n1 and snapshot.clients[1].link_mbps==864)
+assert(snapshot.clients[2].node_mac==n2 and not snapshot.clients[2].band)
+pages[#pages+1]=detail(n2,a[4])
+local clash=merge(pages,'current',101)
+assert(clash.conflicts[x.mac] and #clash.clients==1 and #clash.disconnects==0 and not clash.authoritative)
+station.local_node_verified=false
+assert(not merge({station},'current',101).valid)
+assert(not merge({detail('NX54_0001',a[4])},'current',101).valid)
+print('NX54 Mesh identity, cycle, medium and conflicts passed')
