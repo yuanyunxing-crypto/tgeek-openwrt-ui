@@ -59,6 +59,20 @@ return baseclass.extend({
    const hr=row('使用 HTTPS',https),ur=row('登录账号',user),pr=row('登录密码',password),cr=row('只读团体名',community),kr=row('SSH 私钥文件',key);
    const controllerRow=row('Omada ID',controller),siteRow=row('Site ID',site);
    const meshCredentialsRow=row('Mesh 子节点认证',E('span',{},[meshCredentials,'复用主 Mesh 账号，只对控制器返回的私有管理 IP 发只读查询']));
+   function magicLoginURL(ip,port){
+    const a=ip.split('.');
+    if(a.length!==4||!a.every(v=>/^(0|[1-9]\d{0,2})$/.test(v)&&Number(v)<=255))return '';
+    const [x,y]=a.map(Number);
+    if(!(x===10||x===172&&y>=16&&y<=31||x===192&&y===168))return '';
+    if(!/^[1-9]\d{0,4}$/.test(port)||Number(port)>65535)return '';
+    return 'https://'+ip+(port==='443'?'':':'+port)+'/router_password_mobile.asp';
+   }
+   const magicLogin=E('button',{type:'button',class:'cbi-button',hidden:true,click:()=>{
+    if(vendor.value!=='h3c-magic'||deviceType.value!=='home')return;
+    const url=magicLoginURL(address.value.trim(),https.checked?port.value:'443');
+    if(!url){feedback.textContent='请检查局域网 IPv4 地址和 HTTPS 管理端口。';return;}
+    window.open(url,'_blank','noopener,noreferrer');
+   }},'打开 H3C 原厂登录页');
    const controls=[hr,ur,pr,cr,kr,controllerRow,siteRow,meshCredentialsRow];
    const mode=()=>{
     for(const r of controls)r.style.display='none';
@@ -66,7 +80,8 @@ return baseclass.extend({
     ur.children[0].textContent=omada?'Client ID':'登录账号';pr.children[0].textContent=omada?'Client Secret':'登录密码';
     for(const r of isSwitch?[]:magic?[hr]:omada?[ur,pr,controllerRow,siteRow]:kind.value==='http'?[hr,ur,pr,...(['auto','linksys'].includes(vendor.value)?[meshCredentialsRow]:[])]:kind.value==='snmp'?[cr]:[ur,kr])r.style.display='flex';
     submit.disabled=isSwitch||!vendor.value;
-    note.textContent=isSwitch?'管理型交换机请在拓扑的交换机配置中添加；无线接入设置不会保存交换机。':magic?'H3C Magic NX54 家用 Mesh 预览：仅探测管理网页，不保存账号密码，不读取未经验证的终端或回程数据。需启用独立无线引擎。':omada?'使用仅有目标站点查看权限的 Omada Client，HTTPS 证书需受信任。':kind.value==='ssh'?'使用已配置的只读 SSH 密钥与主机密钥，仅查询无线客户端。':kind.value==='snmp'?'只读 H3C 无线关联 MAC，不修改设备配置。':'读取主 Mesh 当前客户端表。';
+    magicLogin.hidden=!magic||isSwitch;
+    note.textContent=isSwitch?'管理型交换机请在拓扑的交换机配置中添加；无线接入设置不会保存交换机。':magic?'请在同一局域网打开原厂 HTTPS 页面验证管理密码，未勾选 HTTPS 时登录入口使用 443。TGEEK 仅探测网页，不获取登录结果或密码，暂不采集终端。':omada?'使用仅有目标站点查看权限的 Omada Client，HTTPS 证书需受信任。':kind.value==='ssh'?'使用已配置的只读 SSH 密钥与主机密钥，仅查询无线客户端。':kind.value==='snmp'?'只读 H3C 无线关联 MAC，不修改设备配置。':'读取主 Mesh 当前客户端表。';
    };
    brand.addEventListener('change',()=>{selectBrand();defaultPort();mode();});
    deviceType.addEventListener('change',()=>{selectProtocol();defaultPort();mode();});
@@ -121,7 +136,7 @@ return baseclass.extend({
     });
     list.replaceChildren(...(items.length?items:[E('p',{},'暂无已保存连接')]));
    }
-   form.replaceChildren(row('品牌',brand),row('设备类型',deviceType),row('读取方式',kind),row('管理地址',address),row('管理端口',port),...controls,note,
+   form.replaceChildren(row('品牌',brand),row('设备类型',deviceType),row('读取方式',kind),row('管理地址',address),row('管理端口',port),...controls,note,magicLogin,
     E('div',{},[submit,E('button',{type:'button',class:'cbi-button',click:()=>{if(!busy){editing=null;password.value='';community.value='';key.value='';form.hidden=true;}}},'取消编辑')]));
    form.hidden=true;
    const diagnostics=Array.isArray(snapshot?.wireless?.targets)?snapshot.wireless.targets:[];
