@@ -12,6 +12,9 @@ function M.new(root,targets,adapters)
   if type(adapter)=='function'then ok,raw=pcall(adapter,s.target,now,transport)end
   local snap=N.snapshot(s.target,ok and raw or nil,now);local accepted=C.accept(s,snap)
   S.finish(s,accepted,now,s.policy)
+  if s.target.vendor=='h3c-magic' and ok and type(raw)=='table' and (raw.diagnostics or {}).stopped=='login-required' then
+   s.next_at=now+s.policy.interval
+  end
   -- At most one early retry per partial-response episode, never per client.
   if accepted and snap.status=='partial' then
    if not s.partial_retry_used and s.policy.interval>10 then
@@ -33,3 +36,4 @@ function M.new(root,targets,adapters)
  return engine
 end
 return M
+

@@ -69,6 +69,24 @@ function M.new(workdir)
   return value
  end
  local T={}
+ function T.lease_ips(now)
+  local f=io.open('/tmp/dhcp.leases','r')
+  if not f then return {} end
+  local ips,owners={},{}
+  for i=1,4096 do
+   local line=f:read('*l')
+   if not line then break end
+   local expires,mac,ip=line:match('^(%d+)%s+([%x:]+)%s+([%d.]+)%s')
+   if expires and (expires=='0' or tonumber(expires)>now) and private4(ip) then
+    mac=mac:lower()
+    if ips[mac]==nil then ips[mac]=ip elseif ips[mac]~=ip then ips[mac]=false end
+    if owners[ip]==nil then owners[ip]=mac elseif owners[ip]~=mac then owners[ip]=false end
+   end
+  end
+  f:close()
+  for mac,ip in pairs(ips) do if not ip or owners[ip]~=mac then ips[mac]=nil end end
+  return ips
+ end
  function T.http(target,method,path,headers,body,max)return request(target,method,path,headers,body,max,false)end
  function T.http_raw(target,method,path,headers,body,max)return request(target,method,path,headers,body,max,true)end
  function T.digest(algorithm,value)
@@ -103,3 +121,4 @@ function M.new(workdir)
  return T
 end
 return M
+

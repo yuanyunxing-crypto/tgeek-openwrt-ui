@@ -24,7 +24,7 @@ return baseclass.extend({
     asus:{label:'华硕 ASUS',types:[['home','家用路由 / AiMesh',[['http','本机 API','asus']]]]},
     linksys:{label:'领势 Linksys',types:[['home','家用 Mesh AP',[['http','本机 API','linksys']]]]},
     xiaomi:{label:'小米 MiWiFi',types:[['home','家用路由 / Mesh',[['http','本机 API','xiaomi']]]]},
-    h3c:{label:'H3C 新华三',types:[['home','家用 Magic / NX54 Mesh AP',[['http','Web 探测（预览）','h3c-magic']]],['enterprise','商用 AC / AP',[['snmp','只读 SNMP','h3c'],['ssh','只读 SSH','h3c']]],['switch','管理型交换机（使用交换机配置）',[]]]},
+    h3c:{label:'H3C 新华三',types:[['home','家用 Magic / NX54 Mesh AP',[['http','EasyMesh 只读采集','h3c-magic']]],['enterprise','商用 AC / AP',[['snmp','只读 SNMP','h3c'],['ssh','只读 SSH','h3c']]],['switch','管理型交换机（使用交换机配置）',[]]]},
     ruijie:{label:'锐捷 Ruijie',types:[['enterprise','商用 AC / AP',[['ssh','只读 SSH','ruijie']]],['switch','管理型交换机（使用交换机配置）',[]]]},
     omada:{label:'TP-Link Omada',types:[['enterprise','Omada 控制器 / AP',[['omada','Open API','omada']]],['switch','管理型交换机（使用交换机配置）',[]]]}
    };
@@ -81,7 +81,7 @@ return baseclass.extend({
     for(const r of isSwitch?[]:magic?[hr]:omada?[ur,pr,controllerRow,siteRow]:kind.value==='http'?[hr,ur,pr,...(['auto','linksys'].includes(vendor.value)?[meshCredentialsRow]:[])]:kind.value==='snmp'?[cr]:[ur,kr])r.style.display='flex';
     submit.disabled=isSwitch||!vendor.value;
     magicLogin.hidden=!magic||isSwitch;
-    note.textContent=isSwitch?'管理型交换机请在拓扑的交换机配置中添加；无线接入设置不会保存交换机。':magic?'请在同一局域网打开原厂 HTTPS 页面验证管理密码，未勾选 HTTPS 时登录入口使用 443。TGEEK 仅探测网页，不获取登录结果或密码，暂不采集终端。':omada?'使用仅有目标站点查看权限的 Omada Client，HTTPS 证书需受信任。':kind.value==='ssh'?'使用已配置的只读 SSH 密钥与主机密钥，仅查询无线客户端。':kind.value==='snmp'?'只读 H3C 无线关联 MAC，不修改设备配置。':'读取主 Mesh 当前客户端表。';
+    note.textContent=isSwitch?'管理型交换机请在拓扑的交换机配置中添加；无线接入设置不会保存交换机。':magic?'填写 Mesh 主节点地址。OpenWrt 获得访问权限后，自动读取子节点和无线终端。浏览器登录不会同步会话给 OpenWrt。原厂登录按钮仅使用 HTTPS，未勾选时使用 443。':omada?'使用仅有目标站点查看权限的 Omada Client，HTTPS 证书需受信任。':kind.value==='ssh'?'使用已配置的只读 SSH 密钥与主机密钥，仅查询无线客户端。':kind.value==='snmp'?'只读 H3C 无线关联 MAC，不修改设备配置。':'读取主 Mesh 当前客户端表。';
    };
    brand.addEventListener('change',()=>{selectBrand();defaultPort();mode();});
    deviceType.addEventListener('change',()=>{selectProtocol();defaultPort();mode();});
@@ -130,7 +130,7 @@ return baseclass.extend({
       mutate(discard,()=>remove(t.id),updated=>!updated.some(row=>row.id===t.id),'已移除接入设置。')},'移除');
      edit.disabled=discard.disabled=!t.id;
      return E('div',{style:'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0'},[
-      E('span',{},(text(t.address)||'地址缺失')+' · '+(t.invalid?'旧配置需要修正':(t.vendor==='h3c-magic'?'H3C Magic · 家用 Mesh · Web 探测预览':(catalog[t.vendor]?.label||text(t.vendor)||'自动识别')+' · '+(labels[t.kind]||'方式未知'))+' · 端口 '+t.port+(t.kind==='omada'?' · 站点 '+text(t.site_id):'')+(t.enabled===false?' · 已停用':''))),
+      E('span',{},(text(t.address)||'地址缺失')+' · '+(t.invalid?'旧配置需要修正':(t.vendor==='h3c-magic'?'H3C Magic · 家用 Mesh · EasyMesh 只读采集':(catalog[t.vendor]?.label||text(t.vendor)||'自动识别')+' · '+(labels[t.kind]||'方式未知'))+' · 端口 '+t.port+(t.kind==='omada'?' · 站点 '+text(t.site_id):'')+(t.enabled===false?' · 已停用':''))),
       edit,discard
      ]);
     });
@@ -149,3 +149,4 @@ return baseclass.extend({
   finally{opening=false;}
  }
 });
+

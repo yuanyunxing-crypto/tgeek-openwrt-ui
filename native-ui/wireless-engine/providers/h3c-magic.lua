@@ -28,7 +28,7 @@ return function(root)
     if not ok or type(r)~='table' or r.retCode~=0 or type(r.data)~='table' then
      d.failed=d.failed+1
      if not mac or (ok and (type(r)=='table' or err=='invalid JSON response' or err=='authorization required')) then
-      d.stopped='request-rejected'
+      d.stopped=ok and err=='authorization required' and 'login-required' or 'request-rejected'
      end
      return
     end
@@ -38,7 +38,42 @@ return function(root)
    out.mesh=cycle(read,tostring(now),now)
    d.mesh_clients=#out.mesh.clients
    d.mesh_nodes=0
-   for _ in pairs(out.mesh.nodes) do d.mesh_nodes=d.mesh_nodes+1 end
+   local keys={}
+   for mac in pairs(out.mesh.nodes) do keys[#keys+1]=mac end
+   table.sort(keys)
+   d.mesh_nodes=#keys
+   if d.stopped=='login-required' or d.stopped=='request-rejected' then return out end
+   out.aps={}
+   out.partial=true
+   local included={}
+   for _,mac in ipairs(keys) do
+    local node=out.mesh.nodes[mac]
+    if #out.aps<16 and node.ip~=target.address and node.sta_flag~=0 then
+     local ap={id=mac,mac=mac,name=node.name,addresses={node.ip},discovered=true,
+      online=node.sta_flag==1,controller_protocol='h3c-magic',source='H3C EasyMesh'}
+     out.aps[#out.aps+1]=ap
+     included[mac]=ap
+    end
+   end
+   for _,row in ipairs(out.mesh.clients) do
+    local ap=included[row.node_mac]
+    if ap then
+     ap.online=true
+     local client={}
+     for k,v in pairs(row) do client[k]=v end
+     client.parent=ap.id
+     out.clients[#out.clients+1]=client
+    end
+   end
+   if type(io.lease_ips)=='function' and #out.clients>0 then
+    local ok,ips=pcall(io.lease_ips,now)
+    if ok and type(ips)=='table' then
+     for _,client in ipairs(out.clients) do
+      if not client.address then client.address=C.ip(ips[client.mac]) end
+     end
+    end
+   end
+   out.valid=#out.aps>0
    return out
   end
   if type(io.http_raw)~='function' then return out end
@@ -48,3 +83,4 @@ return function(root)
   return out
  end
 end
+
