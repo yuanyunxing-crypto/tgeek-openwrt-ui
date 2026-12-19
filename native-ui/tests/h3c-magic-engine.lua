@@ -77,3 +77,28 @@ req.response.retCode=0
 req.payload=nil
 assert(not merge({req},'current',106).valid)
 print('NX54 request binding and response checks passed')
+
+local cycle=dofile(root..'/adapters/h3c-cycle.lua')(root)
+local function agent(mac)
+ return {DevName='ap',DevMac=mac,StaFlag=1,UplinkType=0,UplinkRssi=0}
+end
+local function read(kind,mac)
+ if kind=='getEasyMeshInfo' then return {retCode=0,data={EasyMeshEnable=1,EasyMeshOpenNet=0,
+  topo={one=agent(n1),two={agent(n2)},three={}}}} end
+ if kind=='getAgentInfo' then return {retCode=0,data={DevMac=mac,DevName='child',DevIP=mac==n1 and '192.168.1.2' or '192.168.1.3',
+  PdtName='H3C NX54',RelVer='NX54V100R013',Power2g='classic',Power5g='classic'}} end
+ assert(kind=='getAgentUserList')
+ local start=mac==n1 and 20 or 30
+ local function sta(i) return {StaMac='02:00:00:00:00:'..i,StaIP=i==20 and '' or '192.168.1.'..i,AccessMode=1} end
+ return {retCode=0,data={list={sta(start),sta(start+1)},ShowSettings=1}}
+end
+local snap=cycle(read,'round',110)
+assert(#snap.clients==4 and snap.clients[1].node_mac==n1 and snap.clients[4].node_mac==n2)
+assert(not snap.clients[1].address and snap.clients[4].address=='192.168.1.31')
+assert(snap.nodes[n1].mesh_group=='one' and snap.nodes[n1].role=='child')
+assert(snap.nodes[n2].mesh_group=='two' and snap.nodes[n2].ip=='192.168.1.3')
+assert(snap.nodes[n2].uplink_type_raw==0 and not snap.nodes[n2].parent and snap.nodes[n2].firmware=='NX54V100R013')
+local partial=cycle(function(k,m) if m==n1 then error('timeout') end return read(k,m) end,'next',111)
+assert(#partial.clients==2 and not partial.authoritative and #partial.disconnects==0)
+assert(not cycle(function()return {retCode=1}end,'bad',112).valid)
+print('NX54 multi-agent decoded response cycle passed')

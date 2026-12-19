@@ -34,15 +34,52 @@ return function(root)
    return C.mac(page.node_mac)
   end
   local nodes,seen={},{}
+  local discovered={}
+  local function discover(row,group)
+   if type(row)~='table' then return end
+   local mac=C.mac(row.DevMac)
+   if not mac then return end
+   nodes[mac]=true
+   discovered[mac]={mac=mac,name=C.text(row.DevName,96),mesh_group=group,
+    sta_flag=tonumber(row.StaFlag),uplink_type_raw=tonumber(row.UplinkType),
+    uplink_rssi_raw=tonumber(row.UplinkRssi)}
+  end
   if type(pages)~='table' or #pages>128 or not C.text(cycle,64) or cycle=='' then return out end
   for _,page in ipairs(pages) do
    if type(page)=='table' and page.cycle==cycle then
     local node=identity(page)
-    if node then
+    local reply=C.obj(page.response)
+    local data=C.obj(reply.data)
+    if page.kind=='getEasyMeshInfo' and reply.retCode==0 and data.EasyMeshEnable==1 and type(data.topo)=='table' then
+     out.mesh_topology_present=true
+     discover(data.topo.one,'one')
+     for _,group in ipairs({'two','three'}) do
+      local rows=C.obj(data.topo[group])
+      if #rows<=128 then for _,row in ipairs(rows) do discover(row,group) end end
+     end
+    elseif page.kind=='getAgentInfo' then
+     local mac=C.mac(data.DevMac)
+     local requested=C.obj(page.payload).mac or page.node_mac
+     if reply.retCode==0 and mac and (not requested or mac==C.mac(requested)) then
+      nodes[mac]=true
+      register(mac,{display_mac=data.DevMac,node_ip=data.DevIP,name=data.DevName,firmware=data.RelVer})
+      local item=out.nodes[mac]
+      if item and item.ip==data.DevIP then
+       item.model=C.text(data.PdtName,64)
+       item.power_2g=C.text(data.Power2g,32)
+       item.power_5g=C.text(data.Power5g,32)
+      end
+     end
+    elseif node then
      nodes[node]=true
      if page.kind=='child_settings' then register(node,page) end
     end
    end
+  end
+  for mac,row in pairs(discovered) do
+   local dst=out.nodes[mac] or {}
+   for k,v in pairs(row) do if dst[k]==nil then dst[k]=v end end
+   out.nodes[mac]=dst
   end
   for node in pairs(out.node_conflicts) do out.nodes[node]=nil end
   local function add(node,mac,radio)
@@ -61,13 +98,7 @@ return function(root)
   for _,page in ipairs(pages) do
    if type(page)=='table' and page.cycle==cycle then
     local node=identity(page)
-    if page.kind=='getEasyMeshInfo' then
-     local reply=C.obj(page.response)
-     local data=C.obj(reply.data)
-     if reply.retCode==0 and data.EasyMeshEnable==1 and type(data.topo)=='table' then
-      out.mesh_topology_present=true
-     end
-    elseif node and page.kind=='getAgentUserList' then
+    if node and page.kind=='getAgentUserList' then
      local reply=C.obj(page.response)
      local list=C.obj(reply.data).list
      if reply.retCode==0 and type(list)=='table' and #list<=1024 then
