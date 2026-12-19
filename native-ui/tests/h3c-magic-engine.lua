@@ -59,3 +59,21 @@ assert(not merge({second},'current',103).nodes[n2])
 local dup=merge({first,child(n2,first.node_ip),detail(n1,a[4])},'current',104)
 assert(not next(dup.nodes) and #dup.clients==0 and #dup.disconnects==0)
 print('NX54 controller and child identity checks passed')
+
+local req={kind='getAgentUserList',cycle='current',node_mac=n2,payload={mac=n1:upper()},
+ response={retCode=0,data={list={
+ {StaMac=a[4],StaName=a[4],StaIP='',AccessMode=1},
+ {StaMac=b[4],StaName='tablet',StaIP='192.168.1.18',AccessMode=1},
+ {StaMac='02:00:00:00:00:55',AccessMode=99}}}}}
+local topo={kind='getEasyMeshInfo',cycle='current',response={retCode=0,data={EasyMeshEnable=1,EasyMeshOpenNet=0,topo={}}}}
+local captured=merge({first,child(n2,'192.168.1.3'),topo,req},'current',105)
+assert(captured.mesh_topology_present and #captured.clients==2)
+assert(captured.clients[1].node_mac==n1 and not captured.clients[1].address and not captured.clients[1].name)
+assert(captured.clients[2].node_mac==n1 and captured.clients[2].address=='192.168.1.18')
+assert(merge({req,detail(n2,a[4])},'current',105).conflicts[x.mac])
+req.response.retCode=1
+assert(not merge({req},'current',106).valid)
+req.response.retCode=0
+req.payload=nil
+assert(not merge({req},'current',106).valid)
+print('NX54 request binding and response checks passed')
