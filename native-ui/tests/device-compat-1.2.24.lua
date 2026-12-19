@@ -14,7 +14,7 @@ local n=assert(wireless.normalize({address='192.168.5.3',kind='http',vendor='h3c
 assert(n.password==nil and n.username==nil and n.mesh_credentials==false)
 assert(not wireless.normalize({address='8.8.8.8',kind='http',vendor='h3c-magic'}))
 local f=assert(io.open(root..'/www/luci-static/resources/tgeek/wireless.js'));local body=f:read('*a');f:close()
-assert(body:find("['http','Web 探测（预览）','h3c-magic']",1,true))
+assert(body:find("['http','EasyMesh 只读采集','h3c-magic']",1,true))
 assert(body:find("row('品牌',brand)",1,true))
 assert(body:find("row('设备类型',deviceType)",1,true))
 assert(body:find("row('读取方式',kind)",1,true))
