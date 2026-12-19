@@ -43,3 +43,19 @@ station.local_node_verified=false
 assert(not merge({station},'current',101).valid)
 assert(not merge({detail('NX54_0001',a[4])},'current',101).valid)
 print('NX54 Mesh identity, cycle, medium and conflicts passed')
+
+-- Three devices: settings pages are served by the controller for two children.
+local function child(mac,ip)
+ return {kind='child_settings',cycle='current',node_mac=mac,display_mac=mac,
+  controller_ip='192.168.1.1',node_ip=ip,name='NX54_0009',firmware='NX54V100R013'}
+end
+local first,second=child(n1,'192.168.1.2'),child(n2,'192.168.1.3')
+local three=merge({first,second,detail(n1,a[4]),detail(n2,b[4])},'current',102)
+assert(three.nodes[n1].ip=='192.168.1.2' and three.nodes[n2].ip=='192.168.1.3')
+assert(three.nodes[n1].role=='child' and three.nodes[n1].firmware=='NX54V100R013')
+assert(#three.clients==2 and not three.clients[1].parent)
+second.display_mac=n1
+assert(not merge({second},'current',103).nodes[n2])
+local dup=merge({first,child(n2,first.node_ip),detail(n1,a[4])},'current',104)
+assert(not next(dup.nodes) and #dup.clients==0 and #dup.disconnects==0)
+print('NX54 controller and child identity checks passed')
