@@ -42,7 +42,7 @@ echo "当前主题：$(uci get luci.main.mediaurlbase)"
 
 ## 1. 在线安装 / 升级（24 / 25 自动识别）
 
-直连失败可直接跳转到[代理加速安装](#代理加速安装)。
+默认从 GitHub Release 直连下载，使用下方固定的 SHA256 校验安装包和 APK 公钥，无需访问 raw.githubusercontent.com。直连失败可直接跳转到[代理加速安装](#代理加速安装)。
 
 建议先在测试设备安装。通过可信 LAN 登录 OpenWrt root SSH，确认已安装原版 LuCI、应用依赖，检查 `df -h /tmp /overlay /root`。旧独立 TGEEK Panel 与 UI 冲突，请先完成迁移。以下命令下载至 /tmp、校验摘要、备份配置并安装。APK 使用本次发布的新公钥。只重启已启用的无线采集服务，无需重启路由器。
 
@@ -57,20 +57,31 @@ case "$DISTRIB_RELEASE" in
  25.12.*) PM=apk; FORMAT=apk; THEME=luci-theme-tgeek-1.3.4-r4.apk; APP=luci-app-tgeek-ui-1.3.4-r4.apk;;
  *) echo "不支持的系统：$DISTRIB_RELEASE"; exit 1;;
 esac
-BASE="https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.3.4-r4/release/v1.3.4-r4/$FORMAT"
+BASE="https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.4-r4"
 WORK="$(mktemp -d /tmp/tgeek-ui-v1.3.4.XXXXXX)"
 cd "$WORK"
 fetch() {
  if command -v curl >/dev/null 2>&1; then
-  curl -fLsS --connect-timeout 15 --max-time 180 -o "$1" "$BASE/$1"
+  curl -fLsS --retry 2 --proto "=https" --proto-redir "=https" --connect-timeout 15 --max-time 180 -o "$1" "$BASE/$1"
  else
   wget -T 180 -O "$1" "$BASE/$1"
  fi
 }
 fetch "$THEME"
 fetch "$APP"
-fetch SHA256SUMS
-if [ "$PM" = apk ]; then fetch tgeek-ui-v1.3.4.pem; fi
+if [ "$PM" = apk ]; then
+ fetch tgeek-ui-v1.3.4.pem
+ cat > SHA256SUMS <<'APK_SUMS'
+5479edc77681e5ddef22ce3ad46fdc6863800ceef413d2572f46ea96ac62ebb2  luci-app-tgeek-ui-1.3.4-r4.apk
+58ab36ca89c7ecb99e7c08229d6c8c8cc4e4e07881960a7f87aea6a89d6a061f  luci-theme-tgeek-1.3.4-r4.apk
+97aaddb27f5ebc7b7a9e7444589a569174245a4c6c12a45473871cc86cc0f363  tgeek-ui-v1.3.4.pem
+APK_SUMS
+else
+ cat > SHA256SUMS <<'IPK_SUMS'
+b16d653303e346feadde6288c3b82ae1158673ee3ba207562b6426c3a79f627b  luci-app-tgeek-ui_1.3.4-4_all.ipk
+840f033b16a2e9f48e73672ea7c3ed5cac0d65dcb5a57ae8a3cf5162cdfab205  luci-theme-tgeek_1.3.4-4_all.ipk
+IPK_SUMS
+fi
 sha256sum -c SHA256SUMS
 if [ -f /etc/apk/keys/tgeek-ui-v1.3.4.pem ] && [ "$PM" = apk ]; then
  cp -p /etc/apk/keys/tgeek-ui-v1.3.4.pem "$WORK/previous-key.pem"
