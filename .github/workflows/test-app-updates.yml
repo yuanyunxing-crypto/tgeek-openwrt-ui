@@ -1,0 +1,39 @@
+name: Check OpenWrt update compatibility
+on:
+  push:
+    branches: [develop/v1.3.4-r5-app-updates]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check both package managers
+        run: |
+          python3 native-ui/tests/app-updates.py
+          node --check < native-ui/packages/luci-app-tgeek-ui/htdocs/luci-static/resources/view/tgeek-ui/apps.js
+          sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-ui-apps
+      - name: Obtain official OpenWrt APK tool
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fakeroot zstd
+          url=https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -fL --retry 3 "$url" -o "$RUNNER_TEMP/sdk.tar.zst"
+          echo "1864152619092e781fa36a401960c8e9ae42d6a364c44ee5f0b197ca5f3c0fcc  $RUNNER_TEMP/sdk.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$RUNNER_TEMP/sdk.tar.zst" -C "$RUNNER_TEMP/sdk" --strip-components=1
+          test -x "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk"
+          "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --version
+
+      - name: Test apk manifest and comparison
+        run: |
+          apk="$RUNNER_TEMP/sdk/staging_dir/host/bin/apk"
+          root=$(mktemp -d)
+          mkdir -p "$root/lib/apk/db" "$root/etc/apk"
+          touch "$root/etc/apk/repositories"
+          printf 'P:luci-app-sqm\nV:1.0.4-r1\nA:x86_64\nS:100\nI:100\nT:Test\nL:MIT\n\n' > "$root/lib/apk/db/installed"
+          "$apk" --root "$root" --no-network list --manifest | tee manifest
+          grep -E '^luci-app-sqm +1.0.4-r1' manifest
+          test "$("$apk" version -t 1.0.4-r1 1.0.0-r9)" = '>'

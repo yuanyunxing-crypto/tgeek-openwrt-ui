@@ -1,9 +1,12 @@
 from pathlib import Path
-import runpy,tempfile,sys,io,json,time,contextlib
+import subprocess,runpy,tempfile,sys,io,json,time,contextlib
 from unittest.mock import patch
 root=Path(__file__).resolve().parents[1]/'packages/luci-app-tgeek-ui/root'
 g=runpy.run_path(str(root/'usr/libexec/tgeek-app-updates.py'))['main'].__globals__
 g['ROOT']=root/'usr/share/tgeek-ui'
+with patch.dict(g,run=lambda *args:{('apk','list','--manifest'):'sqm 1.0-r3',('opkg','list'):'sqm - 1.0-r3 - test'}[args]):
+ for manager in ('apk','opkg'):assert g['readfeed'](manager)=={'sqm':['1.0-r3']}
+g['download']=lambda url:'{}'
 g['newer']=lambda pm,a,b: int(a.split('r')[-1])>int(b.split('r')[-1])
 for pm,rel in [('apk','25.12.6'),('opkg','24.10.8')]:
  with tempfile.TemporaryDirectory() as d:
@@ -24,7 +27,7 @@ for pm,rel in [('apk','25.12.6'),('opkg','24.10.8')]:
   call('verify','dns-engine',token,'4')
   with patch.object(time,'time',return_value=time.time()+1900):assert not call('show')
   call('check',v='5')
-  assert 'dns-engine' not in call('show')
+  assert 'update|dns-engine|' not in call('show')
 print('Application upgrade tests passed')
 
 for pm,rel,suffix in [('apk','25.12.6','-1.0.4-r1.apk'),('opkg','24.10.8','_1.0.4-r1_all.ipk')]:
@@ -36,9 +39,9 @@ for pm,rel,suffix in [('apk','25.12.6','-1.0.4-r1.apk'),('opkg','24.10.8','_1.0.
  g['newer']=lambda pm,a,b:a>b
  with tempfile.TemporaryDirectory() as folder:
   g['CACHE']=Path(folder)/'plans'
-  def invoke(op,v='',token='',target='x86_64'):
+  def invoke(op,v='',token='',target='x86_64',scope='all'):
    buf=io.StringIO()
-   with patch.object(sys,'argv',['test',op,pm,rel,'x86_64',target,'6','ok','mosdns-rules',token]),patch.object(sys,'stdin',io.StringIO((pkg+' '+v+'\n' if v else '')+'luci-app-sqm 1.0-r2\n')),contextlib.redirect_stdout(buf):
+   with patch.object(sys,'argv',['test',op,pm,rel,'x86_64',target,'6','ok',scope if op=='check' else 'mosdns-rules',token]),patch.object(sys,'stdin',io.StringIO((pkg+' '+v+'\n' if v else '')+'luci-app-sqm 1.0-r2\n')),contextlib.redirect_stdout(buf):
     g['main']()
    return buf.getvalue()
   assert '/releases/download/v1.0.4/'+name in invoke('rules')
@@ -50,11 +53,18 @@ for pm,rel,suffix in [('apk','25.12.6','-1.0.4-r1.apk'),('opkg','24.10.8','_1.0.
   invoke('verify','1.0.4-r1',item['token'])
   for v in ['1.0.4-r1','1.0.5-r1']:
    invoke('check',v)
-   assert 'mosdns-rules' not in invoke('show',v)
+   assert 'update|mosdns-rules|' not in invoke('show',v)
+  with patch.dict(g,readfeed=lambda pm:(_ for _ in ()).throw(subprocess.CalledProcessError(1,pm))):
+   invoke('check','1.0.0-r9')
+   out=invoke('show','1.0.0-r9')
+   assert 'update|mosdns-rules|' in out and 'report|sqm|检查失败' in out
+  invoke('check','1.0.0-r9',scope='sqm')
+  out=invoke('show','1.0.0-r9')
+  assert 'update|mosdns-rules|' in out and 'update|sqm|' in out
   for case in ['digest','preview','target']:
    meta['prerelease']=case=='preview'
    meta['assets'][0]['digest']='sha256:'+('b' if case=='digest' else 'a')*64
    invoke('check','1.0.3-r1',target='arm' if case=='target' else 'x86_64')
    out=invoke('show','1.0.3-r1')
-   assert 'mosdns-rules' not in out and 'sqm' in out
+   assert 'update|mosdns-rules|' not in out and 'update|sqm|' in out and '检查失败' in out
 print('Rules install, stable updates and rejection tests passed')

@@ -38,6 +38,7 @@ function parse(data){
  String(data).split('\n').forEach(line=>{
   const p=line.split('|');
   if(p[0]==='device')result.device=p.slice(1);
+  if(p[0]==='report'){const a=result.apps.find(x=>x.id===p[1]);if(a)a.report=p[2]}
   if(p[0]==='update'){const a=result.apps.find(x=>x.id===p[1]);if(a)a.update={token:p[2],details:p[3]}}
   if(p[0]==='app')result.apps.push({id:p[1],mode:p[2],state:p[3],version:p[4],label:names[p[1]]||p[5]});
  });
@@ -53,6 +54,7 @@ return view.extend({
   function actions(a){
    const target=openApp(a),href=sourceDocs[a.id],items=[];
    if(target&&a.state==='installed')items.push(E('a',{class:'btn tgeek-app-open',href:L.url(...target.path.split('/'))},tr('打开','Open')));
+   if(writable)items.push(E('button',{type:'button',class:'btn',click:()=>submit(['check',a.id])},tr('检查更新','Check updates')));
    if(writable&&a.update)items.push(E('button',{type:'button',class:'btn cbi-button-action',click:()=>confirmUpdate(a)},tr('更新','Update')),E('div',{style:'font-size:12px;overflow-wrap:anywhere'},a.update.details));
    if(href)items.push(E('a',{class:'tgeek-app-guide',href,target:'_blank',rel:'noopener noreferrer'},tr('教程','Guide')));
    return items.length?items:[E('span',{},'—')];
@@ -64,11 +66,14 @@ return view.extend({
   const lang=E('input',{type:'checkbox','checked':true});
   const count=E('span',{},'');
   const install=E('button',{type:'button','class':'btn cbi-button-action'},tr('安装所选 / 下载暂存','Install / stage selected'));
+  const proxy=E('input',{type:'checkbox'});
+  const startArgs=()=>proxy.checked?['start','proxy']:['start'];
+  const versions=a=>[E('div',{},a.version||'—'),E('div',{style:a.report?.startsWith('检查失败')?'color:#d44':'opacity:.85'},a.report||'尚未检查')];
   const refresh=E('button',{type:'button','class':'btn'},tr('刷新状态','Refresh status'));
   function submit(args){
    if(busy||!writable)return;
    busy=true;sync();statusNode.textContent='正在提交…';
-   call(['start',...args]).then(v=>{if(!String(v).startsWith('started|'))throw Error(String(v));return refreshJob()}).catch(e=>{busy=false;sync();statusNode.textContent=e.message});
+   call([...startArgs(),...args]).then(v=>{if(!String(v).startsWith('started|'))throw Error(String(v));return refreshJob()}).catch(e=>{busy=false;sync();statusNode.textContent=e.message});
   }
   function confirmUpdate(a){
    if(busy||!writable)return;
@@ -80,13 +85,15 @@ return view.extend({
    const enabled=controls.filter(c=>eligible(c.app)&&!['dns-engine','mosdns-rules'].includes(c.app.id)&&c.app.mode!=='stage'&&c.app.mode!=='script');
    controls.forEach(c=>{c.box.disabled=busy||!eligible(c.app);c.box.checked=checked.has(c.app.id)&&eligible(c.app);if(!eligible(c.app))checked.delete(c.app.id)});
    all.disabled=busy||!enabled.length;all.checked=enabled.length>0&&enabled.every(c=>checked.has(c.app.id));all.indeterminate=!all.checked&&checked.size>0;
+   proxy.disabled=busy||!writable;
+   controls.forEach(c=>c.action.querySelectorAll('button').forEach(b=>b.disabled=busy||!writable));
    check.disabled=busy||!writable;
    install.disabled=busy||!writable||checked.size===0;lang.disabled=busy||!writable;
    count.textContent=tr('已选 ','Selected: ')+checked.size;if(custom)custom.sync();
   }
   function updateApps(){
    return Promise.all([call(['status']).then(parse),menuTree().catch(()=>({}))]).then(([d,m])=>{data.links=links(m);data.apps=d.apps;
-    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.textContent=a.version||'—';c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):a.mode==='feed'?tr('官方订阅','Upstream feed'):tr('直接安装','Direct install');c.action.replaceChildren(...actions(a))}});
+    controls.forEach(c=>{const a=d.apps.find(x=>x.id===c.app.id);if(a){c.app=a;c.state.textContent=states[a.state]||a.state;c.version.replaceChildren(...versions(a));c.mode.textContent=a.mode==='stage'?tr('仅暂存','Stage only'):a.mode==='official'?tr('官方源','Official feed'):a.mode==='feed'?tr('官方订阅','Upstream feed'):tr('直接安装','Direct install');c.action.replaceChildren(...actions(a))}});
     sync()
    }).catch(e=>{statusNode.textContent=e.message});
   }
@@ -120,7 +127,7 @@ return view.extend({
      E('button',{type:'button','class':'btn','click':ui.hideModal},tr('取消','Cancel')),' ',
      E('button',{type:'button','class':'btn cbi-button-action','click':()=>{
       ui.hideModal();busy=true;sync();statusNode.textContent=tr('提交任务…','Submitting…');
-      call(['start',lang.checked?'zh-cn':'no-i18n'].concat(selection.map(a=>a.id))).then(v=>{
+      call([...startArgs(),lang.checked?'zh-cn':'no-i18n'].concat(selection.map(a=>a.id))).then(v=>{
        if(!String(v).startsWith('started|'))throw new Error(String(v));
        checked.clear();return refreshJob()
       }).catch(e=>{busy=false;sync();statusNode.textContent=e.message;refreshJob()})
@@ -133,18 +140,19 @@ return view.extend({
     const app=data.apps.find(a=>a.id===id);if(!app)return null;
     const box=E('input',{type:'checkbox','aria-label':app.label});
     const state=E('span',{},states[app.state]||app.state);
-    const version=E('span',{},app.version||'—');
+    const version=E('div',{},versions(app));
     const mode=E('span',{},app.mode==='stage'?tr('仅暂存','Stage only'):app.mode==='official'?tr('官方源','Official feed'):app.mode==='feed'?tr('官方订阅','Upstream feed'):tr('直接安装','Direct install'));
     const action=actions(app);
     const actionCell=E('div',{'class':'td'},action);const control={app,box,state,version,mode,action:actionCell};controls.push(control);
     box.addEventListener('change',()=>{if(box.checked){checked.add(id);if(id==='device-routing'&&app.state==='requires')checked.add('nikki')}else{checked.delete(id);if(id==='nikki'&&controls.some(c=>c.app.id==='device-routing'&&c.app.state==='requires'))checked.delete('device-routing')}sync()});
-    control.row=E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td','data-label':tr('方式','Method')},mode),E('div',{'class':'td','data-label':tr('状态','Status')},state),E('div',{'class':'td','data-label':tr('已安装版本','Installed version'),'style':'overflow-wrap:anywhere'},version),actionCell]);return control.row;
+    control.row=E('div',{'class':'tr'},[E('div',{'class':'td','style':'width:36px'},box),E('div',{'class':'td'},app.label),E('div',{'class':'td','data-label':tr('方式','Method')},mode),E('div',{'class':'td','data-label':tr('状态','Status')},state),E('div',{'class':'td','data-label':tr('已安装版本 / 可用版本','Installed / available'),'style':'overflow-wrap:anywhere'},version),actionCell]);return control.row;
    }).filter(Boolean);
-   return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table tgeek-app-table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本','Installed version'),tr('管理','Manage')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
+   return E('section',{'class':'cbi-section'},[E('h3',{},title),E('div',{'class':'table tgeek-app-table'},[E('div',{'class':'tr table-titles'},['',tr('应用','Application'),tr('方式','Method'),tr('状态','Status'),tr('已安装版本 / 可用版本','Installed / available'),tr('管理','Manage')].map(x=>E('div',{'class':'th'},x)))].concat(rows))]);
   });
   search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();controls.forEach(c=>{c.row.style.display=(c.app.label+' '+c.app.id).toLowerCase().includes(q)?'':'none'})});
   const top=E('div',{'class':'tgeek-app-controls','style':'display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0'},[search,
    E('label',{},[all,' ',tr('全选可直接安装项目','Select directly installable')]),E('label',{},[lang,' ',tr('中文语言包（可用时）','Chinese translations when available')]),count,install,check,refresh,
+   E('label',{},[proxy,' GitHub Release 直连失败后使用 gh-proxy.com（仅本页）']),
    E('a',{'class':'btn','href':L.url('admin/system/package-manager')},tr('原生软件包管理','Native package manager'))
   ]);
   window.addEventListener('pagehide',()=>{disposed=true;custom?.dispose();if(timer!==null)clearTimeout(timer)},{once:true});
@@ -155,7 +163,7 @@ return view.extend({
   const buttons=['内置应用','自定义应用','软件源管理'].map((name,i)=>E('button',{type:'button',class:'btn',click:()=>show(i)},name));
   function show(i){pages.forEach((p,j)=>p.hidden=i!==j);buttons.forEach((b,j)=>{b.classList.toggle('cbi-button-action',i===j);b.setAttribute('aria-pressed',String(i===j))});}
   tabs.append(...buttons);show(0);
-  sync();refreshJob();
+  sync();refreshJob().then(()=>{if(writable&&!busy&&!disposed)submit(['check','all'])});
   return E('div',{class:'tgeek-app-center'},[E('style',{},".tgeek-app-center .tgeek-app-scroll{overflow-x:auto;max-width:100%}.tgeek-app-center .tgeek-app-scroll>.cbi-section{min-width:800px}.tgeek-app-center .tgeek-app-table{display:block;width:100%;overflow:visible}\n.tgeek-app-center .tgeek-app-table>.tr{display:grid;grid-template-columns:36px minmax(150px,23fr) minmax(94px,13fr) minmax(112px,14fr) minmax(200px,40fr) minmax(112px,10fr);min-width:800px;align-items:center}\n.tgeek-app-center .tgeek-app-table>.tr>.td,.tgeek-app-center .tgeek-app-table>.tr>.th{display:block;box-sizing:border-box;min-width:0;width:auto!important;overflow-wrap:anywhere;padding:9px 8px;text-align:left}\n.tgeek-app-center .tgeek-app-table>.tr>div:last-child{text-align:left}.tgeek-app-center .tgeek-app-guide{display:inline-block;margin:0 0 0 6px;white-space:nowrap;font-size:12px}\n.tgeek-app-center .tgeek-app-table>.tr>div:first-child{padding-left:8px}\n.tgeek-app-center .tgeek-app-table>.tr.table-titles{background:var(--background-color-medium,#f5f7fa)}\n"),E('h2',{},tr('软件下载','Software downloads')),E('p',{},['OpenWrt'].concat(data.device).join(' · ')),E('p',{},tr('硬件监控和拓扑已内嵌。安装路径保持原版，第三方安装文件只存放于 /tmp/tgeek-apps。','Native installation paths; third-party downloads are temporary under /tmp/tgeek-apps.')),tabs,nativeSection,custom.root,statusNode,log]);
  },
  handleSave:null,handleSaveApply:null,handleReset:null

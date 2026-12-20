@@ -12,6 +12,8 @@ BASE=/tmp/tgeek-apps
 NATIVE=/usr/libexec/package-manager-call
 operation=install
 proof=none
+route=
+scope=all
 
 fail() { printf 'error|%s\n' "$*" >&2; exit 1; }
 device() {
@@ -144,7 +146,7 @@ fetch_asset() {
   rm -f "$dest/$fname.part"
   echo "Download attempt $attempt/3: $fname"
   source_url="$url"
-  if [ "$id" = mosdns-base ] && [ "$attempt" -le 2 ]; then source_url="https://gh-proxy.com/$url"; fi
+  if [ -n "$route" ] && [ "$attempt" -gt 1 ]; then case "$url" in https://github.com/*) source_url="https://gh-proxy.com/$url";; esac; fi
   if (ulimit -f "$cap" && curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 12 --max-time 120 --output "$dest/$fname.part" "$source_url"); then
    break
   fi
@@ -176,7 +178,7 @@ eligible_job() {
  if [ "$operation" = update ]; then [ "$count" -gt 0 ] && [ "$present" = "$count" ]; else [ "$state" = ready ]; fi
 }
 plan() {
- printf '%s\n' "$installed" | python3 /usr/libexec/tgeek-app-updates.py "$1" "$pm" "$release" "$arch" "$target" "$kernel" "$2" "${id:-}" "$proof"
+ printf '%s\n' "$installed" | python3 /usr/libexec/tgeek-app-updates.py "$1" "$pm" "$release" "$arch" "$target" "$kernel" "$2$route" "${id:-}" "$proof"
 }
 safe_install() {
  if [ "$1" = dns-engine ]; then
@@ -254,6 +256,7 @@ upgrade_one() {
  else opkg "$op" "$@" || return 1; fi
  load_installed
  plan verify ok || return 1
+ plan check ok || echo "版本刷新失败，请重新检查"
  echo "更新完成，请核对服务状态"
 }
 worker() {
@@ -262,7 +265,11 @@ worker() {
  echo "Temporary job: $job"
  space || return 1
  case "$operation" in
-  check) rm -f "$BASE/updates.json"; source_state=ok; native update || source_state=failed; load_installed; plan check "$source_state"; return $? ;;
+  check)
+   source_state=skip
+   if [ "$scope" != all ]; then readrow "$(getrow "$scope")"; else mode=all; fi
+   case "$mode" in all|official|bundle) source_state=ok; native update || source_state=failed;; esac
+   load_installed; id=$scope; plan check "$source_state"; return $? ;;
   update) upgrade_one "$1"; return $? ;;
  esac
  if [ "$1" = mosdns-rules ]; then rules_install; return $?; fi
@@ -376,9 +383,10 @@ worker() {
 start() {
  [ "$(id -u)" = 0 ] || fail "Administrator required"
  [ "$#" -ge 2 ] && [ "$#" -le 18 ] || fail "Invalid selection"
+ if [ "$1" = proxy ]; then route=+proxy; shift; fi
  locale=$1; shift
  case "$locale" in
-  check) [ "$#" = 1 ] && [ "$1" = all ] || fail "Invalid check"; operation=check; shift; locale=no-i18n ;;
+  check) [ "$#" = 1 ] && [ -n "$1" ] || fail "Invalid check"; scope=$1; case "$scope" in *[!a-z0-9-]*) fail "Invalid check";; all) ;; *) [ -n "$(getrow "$scope")" ] || fail "Unknown application";; esac; operation=check; shift; locale=no-i18n ;;
   update) [ "$#" = 2 ] && printf '%s' "$2" | grep -Eq '^[a-f0-9]{64}$' || fail "Invalid update"
    operation=update; proof=$2; set -- "$1"; locale=no-i18n ;;
  esac
