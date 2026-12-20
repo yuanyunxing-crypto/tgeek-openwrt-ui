@@ -1,0 +1,29 @@
+name: Sync V1.3.4-r6 installation guide to GitHub Release
+
+on:
+  push:
+    branches:
+      - release/v1.3.4-r6
+    paths:
+      - TGEEK-UI-1.3.4-Install.md
+      - .github/workflows/sync-r6-install-guide.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-guide:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload current installation guide to the existing Release
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp TGEEK-UI-1.3.4-Install.md TGEEK-UI-1.3.4-r6-Install.md
+          gh release upload v1.3.4-r6 TGEEK-UI-1.3.4-r6-Install.md \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view v1.3.4-r6 --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[] | select(.name=="TGEEK-UI-1.3.4-r6-Install.md") | {name,size,updatedAt}'
