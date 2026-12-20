@@ -1,5 +1,9 @@
 # TGEEK UI V1.3.4-r4 正式版
 
+[正式版手册](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4-r4/TGEEK-UI-1.3.4-Install.md) · [在线安装](#1-在线安装--升级24--25-自动识别) · [离线安装](#2-离线安装) · [应用主题](#单独启用主题) · [启用无线引擎](#3-启用独立无线引擎)
+
+本页命令使用正式版包。测试包与正式版包请勿混用，尤其是 APK 公钥。已安装 r4 测试包的设备无需重复安装。首次使用请从第 1 节或第 2 节任选一种方式，安装成功后刷新 LuCI，再保存 AP 连接并执行第 3 节。
+
 需要识别无线终端？保存 AP 连接后，请按[第 3 节启用独立无线引擎](#3-启用独立无线引擎)。
 
 **已经装好应用和主题包？** 只需执行下方“单独启用主题”。首次安装或升级请选第 1 节或第 2 节，两个安装脚本都会在安装成功后启用 TGEEK。单独安装软件包只会注册主题。
@@ -101,6 +105,8 @@ echo "安装完成，文件保留：$WORK"
 ```
 
 ## 2. 离线安装
+
+先在 OpenWrt SSH 中执行 `mkdir -p /tmp/tgeek-ui-offline`。若目录中已有旧文件，请先移走，以免混用不同批次的包和公钥。
 
 按系统从 [24.10 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4-r4/release/v1.3.4-r4/ipk) 或 [25.12 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4-r4/release/v1.3.4-r4/apk) 下载同目录两个包和 SHA256SUMS。APK 还需同目录 tgeek-ui-v1.3.4.pem。通过 SCP 上传到新建的 /tmp/tgeek-ui-offline，确保已安装依赖。若从 Release 下载，先将对应的 SHA256SUMS-IPK 或 SHA256SUMS-APK 改名为 SHA256SUMS。
 
