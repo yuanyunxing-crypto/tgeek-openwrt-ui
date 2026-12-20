@@ -68,3 +68,29 @@ for pm,rel,suffix in [('apk','25.12.6','-1.0.4-r1.apk'),('opkg','24.10.8','_1.0.
    out=invoke('show','1.0.3-r1')
    assert 'update|mosdns-rules|' not in out and 'update|sqm|' in out and '检查失败' in out
 print('Rules install, stable updates and rejection tests passed')
+
+
+# Dynamic GitHub Release assets: exact OS/architecture match and mandatory API SHA256.
+assert 'dns-engine' not in (g['ROOT']/'catalog.tsv').read_text()
+for key,pm,rel,pkg,name,version in [
+ ('login','apk','25.12.6','luci-app-tgeek-login','luci-app-tgeek-login_1.3.0_openwrt-25.12.6_x86_64.apk','1.3.0'),
+ ('login','opkg','24.10.8','luci-app-tgeek-login','luci-app-tgeek-login_1.3.0_openwrt-24.10.8_x86_64.ipk','1.3.0'),
+ ('ddns','apk','25.12.6','luci-app-tgeekddns','luci-app-tgeekddns-0.3.2-r4.apk','0.3.2-r4'),
+ ('ddns','opkg','24.10.8','luci-app-tgeekddns','luci-app-tgeekddns_0.3.2-1_all.ipk','0.3.2-1'),
+ ('wan-guard','apk','25.12.6','luci-app-tgeek-wan-guard','luci-app-tgeek-wan-guard-1.3.0-r1.apk','1.3.0-r1'),
+ ('wan-guard','opkg','24.10.8','luci-app-tgeek-wan-guard','tgeek-wan-guard_1.3.0_all.ipk','1.3.0')
+]:
+ repo=g['RELEASES'][key][0]
+ meta={'tag_name':'v1.3.0','draft':False,'prerelease':False,'assets':[{'name':name,'digest':'sha256:'+'c'*64}]}
+ g['download']=lambda url,m=meta:json.dumps(m)
+ got,row=g['github_asset'](key,pm,rel,'x86_64','x86_64')
+ assert got==version and row[7]==name and row[9]=='c'*64
+ bad=dict(meta);bad['assets']=[{'name':name}]
+ g['download']=lambda url,m=bad:json.dumps(m)
+ try:g['github_asset'](key,pm,rel,'x86_64','x86_64');raise AssertionError('missing digest accepted')
+ except ValueError:pass
+ bad=dict(meta);bad['prerelease']=True
+ g['download']=lambda url,m=bad:json.dumps(m)
+ try:g['github_asset'](key,pm,rel,'x86_64','x86_64');raise AssertionError('prerelease accepted')
+ except ValueError:pass
+print('Dynamic TGEEK Release asset tests passed')
