@@ -78,7 +78,7 @@ for key,pm,rel,pkg,name,version in [
  ('ddns','apk','25.12.6','luci-app-tgeekddns','luci-app-tgeekddns-0.3.2-r4.apk','0.3.2-r4'),
  ('ddns','opkg','24.10.8','luci-app-tgeekddns','luci-app-tgeekddns_0.3.2-1_all.ipk','0.3.2-1'),
  ('wan-guard','apk','25.12.6','luci-app-tgeek-wan-guard','luci-app-tgeek-wan-guard-1.3.0-r1.apk','1.3.0-r1'),
- ('wan-guard','opkg','24.10.8','luci-app-tgeek-wan-guard','tgeek-wan-guard_1.3.0_all.ipk','1.3.0')
+ ('wan-guard','opkg','24.10.8','tgeek-wan-guard','tgeek-wan-guard_1.3.0_all.ipk','1.3.0')
 ]:
  repo=g['RELEASES'][key][0]
  meta={'tag_name':'v1.3.0','draft':False,'prerelease':False,'assets':[{'name':name,'digest':'sha256:'+'c'*64}]}
@@ -99,3 +99,11 @@ print('Dynamic TGEEK Release asset tests passed')
 g['download']=lambda url: (_ for _ in ()).throw(subprocess.CalledProcessError(22,['curl'])) if url.endswith('/releases/latest') else '{}'
 try:g['github_asset']('device-routing','apk','25.12.6','x86_64','x86_64');raise AssertionError('missing Release accepted')
 except subprocess.CalledProcessError:pass
+
+# Unsigned APKs are never selected when a signed asset is available.
+g['download']=lambda url:json.dumps({'tag_name':'v0.1.8','draft':False,'prerelease':False,'assets':[
+ {'name':'luci-app-tgeek-nikki-0.1.8-r1-unsigned.apk','digest':'sha256:'+'d'*64},
+ {'name':'luci-app-tgeek-nikki-0.1.8-r1.apk','digest':'sha256:'+'e'*64}
+]})
+ver,row=g['github_asset']('device-routing','apk','25.12.6','x86_64','x86_64')
+assert row[7]=='luci-app-tgeek-nikki-0.1.8-r1.apk' and row[9]=='e'*64
