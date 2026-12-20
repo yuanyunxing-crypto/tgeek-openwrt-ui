@@ -80,14 +80,14 @@ proxy=False
 def fetch(url):
  return run('curl','-q','-fsSL','--proto','=https','--proto-redir','=https','--connect-timeout','8','--max-time','25','--max-filesize','1048576',url)
 def rules_asset(pm,release,arch,target):
- if arch!='x86_64' or target!='x86_64' or not re.fullmatch(r'(24\\.10|25\\.12)\\.\\d+',release) or pm!=('apk' if release.startswith('25.') else 'opkg'):
+ if arch!='x86_64' or target!='x86_64' or not re.fullmatch(r'(24\.10|25\.12)\.\d+',release) or pm!=('apk' if release.startswith('25.') else 'opkg'):
   raise ValueError('当前系统或架构不支持该安装包')
  for meta in github_releases(REPO):
   tag=meta.get('tag_name','')
-  if not re.fullmatch(r'v\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?',tag):continue
+  if not re.fullmatch(r'v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?',tag):continue
   base='https://github.com/'+REPO+'/releases/download/'+tag+'/'
   assets={a['name']:a for a in meta.get('assets',[]) if isinstance(a,dict) and 'name' in a}
-  pattern=re.escape(PACKAGE)+('-' if pm=='apk' else '_')+'('+re.escape(tag[1:])+r'-r\\d+)'+(r'\\.apk' if pm=='apk' else r'_all\\.ipk')
+  pattern=re.escape(PACKAGE)+('-' if pm=='apk' else '_')+'('+re.escape(tag[1:])+r'-r\d+)'+(r'\.apk' if pm=='apk' else r'_all\.ipk')
   matches=[re.fullmatch(pattern,n) for n in assets if re.fullmatch(pattern,n)]
   if len(matches)!=1 or 'SHA256SUMS' not in assets:continue
   name,ver=matches[0][0],matches[0][1]
