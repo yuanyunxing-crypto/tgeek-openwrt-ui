@@ -1,0 +1,92 @@
+name: Build TGEEK UI V1.3.4-r6 candidate packages
+
+on:
+  push:
+    branches: [develop/v1.3.4-r6-unified-release-updater]
+    paths:
+      - native-ui/**
+      - .github/workflows/build-r6-candidate.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tgeek-ui-r6-candidate
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TGEEK_UI_VERSION: "1.3.4"
+      TGEEK_UI_RELEASE: "6"
+      TGEEK_UI_CHANNEL: stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Test update engine and UI syntax
+        run: |
+          python3 native-ui/tests/app-updates.py
+          node --check < native-ui/packages/luci-app-tgeek-ui/htdocs/luci-static/resources/view/tgeek-ui/apps.js
+          sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-ui-apps
+
+      - name: Prepare verified TGEEK Panel source
+        run: |
+          curl -fL --retry 3 --max-time 180 \
+            https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz \
+            -o "$RUNNER_TEMP/panel-r50.tar.gz"
+          python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel-r50.tar.gz" "$RUNNER_TEMP/panel-root"
+          find "$RUNNER_TEMP/panel-root" -name '*.js' -exec node --check {} \;
+          echo "TGEEK_PANEL_ROOT=$RUNNER_TEMP/panel-root" >> "$GITHUB_ENV"
+
+      - name: Build OpenWrt 24.10 IPK
+        run: |
+          mkdir -p native-ui/dist/24.10
+          python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
+          cd native-ui/dist/24.10
+          sha256sum -c SHA256SUMS
+
+      - name: Obtain official OpenWrt 25.12.6 APK tool
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fakeroot zstd
+          url=https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -fL --retry 3 "$url" -o "$RUNNER_TEMP/sdk.tar.zst"
+          echo "1864152619092e781fa36a401960c8e9ae42d6a364c44ee5f0b197ca5f3c0fcc  $RUNNER_TEMP/sdk.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$RUNNER_TEMP/sdk.tar.zst" -C "$RUNNER_TEMP/sdk" --strip-components=1
+          test -x "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk"
+          "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --version
+
+      - name: Build and verify signed OpenWrt 25.12 APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys" native-ui/dist/25.12
+          umask 077
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/tgeek-release-private.pem"
+          openssl pkey -in "$RUNNER_TEMP/tgeek-release-private.pem" -pubout -out "$RUNNER_TEMP/keys/tgeek-ui-v1.3.4-r6.pem"
+          umask 022
+          sudo env TGEEK_PANEL_ROOT="$TGEEK_PANEL_ROOT" TGEEK_UI_VERSION="$TGEEK_UI_VERSION" TGEEK_UI_RELEASE="$TGEEK_UI_RELEASE" TGEEK_UI_CHANNEL="$TGEEK_UI_CHANNEL" \
+            python3 native-ui/tools/build-native.py apk \
+            --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" \
+            --key "$RUNNER_TEMP/tgeek-release-private.pem" \
+            --keys "$RUNNER_TEMP/keys" --output native-ui/dist/25.12
+          sudo chown -R "$(id -u):$(id -g)" native-ui/dist/25.12
+          cp "$RUNNER_TEMP/keys/tgeek-ui-v1.3.4-r6.pem" native-ui/dist/25.12/
+          cd native-ui/dist/25.12
+          sha256sum tgeek-ui-v1.3.4-r6.pem >> SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cd "$GITHUB_WORKSPACE"
+          rm -f "$RUNNER_TEMP/tgeek-release-private.pem"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TGEEK-UI-V1.3.4-r6-Candidate
+          path: |
+            native-ui/dist/24.10/*
+            native-ui/dist/25.12/*
+          if-no-files-found: error
+          retention-days: 30
