@@ -12,7 +12,7 @@ for pm,rel in [('apk','25.12.6'),('opkg','24.10.8')]:
  with tempfile.TemporaryDirectory() as d:
   g['CACHE']=Path(d)/'plans'
   g['readfeed']=lambda pm:{'luci-app-sqm':['1.0-r1','1.0-r3']}
-  def call(op,key='',token='',v='3'):
+  def call(op,key='',token='',v='2'):
    buf=io.StringIO()
    with patch.object(sys,'argv',['test',op,pm,rel,'x86_64','x86_64','6','ok',key,token]),patch.object(sys,'stdin',io.StringIO('tgeek-dns-engine 2.1.0-r4\nluci-app-sqm 1.0-r'+v+'\n')),contextlib.redirect_stdout(buf):
     g['main']()
@@ -23,7 +23,7 @@ for pm,rel in [('apk','25.12.6'),('opkg','24.10.8')]:
   token=json.loads(g['CACHE'].read_text())[1]['sqm']['token']
   assert not call('apply','sqm','fake')
   assert not call('apply','sqm',token,'5')
-  assert 'luci-app-sqm' in call('apply','sqm',token,'3')
+  assert 'luci-app-sqm=1.0-r3' in call('apply','sqm',token,'2')
   call('verify','sqm',token,'3')
   with patch.object(time,'time',return_value=time.time()+1900):assert not call('show')
 print('Application upgrade tests passed')
