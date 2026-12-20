@@ -28,6 +28,41 @@ def rows(path):
 RULES='mosdns-rules'
 PACKAGE='luci-app-tgeek-mosdns-rules'
 REPO='yuanyunxing-crypto/tgeek-mosdns-rules'
+
+RELEASES={
+ 'login':('yuanyunxing-crypto/luci-app-tgeek-login','luci-app-tgeek-login'),
+ 'ddns':('yuanyunxing-crypto/tgeek-ddns-openwrt','luci-app-tgeekddns'),
+ 'wan-guard':('yuanyunxing-crypto/TGEEK-WAN-Guard','luci-app-tgeek-wan-guard'),
+}
+def github_asset(key,pm,release,arch,target):
+ repo,pkg=RELEASES[key]
+ if pm!=('apk' if release.startswith('25.') else 'opkg'):
+  raise ValueError('包管理器与 OpenWrt 版本不匹配')
+ meta=json.loads(download('https://api.github.com/repos/'+repo+'/releases/latest'))
+ tag=meta.get('tag_name','')
+ if meta.get('draft') is not False or meta.get('prerelease') is not False or not re.fullmatch(r'v?[0-9][0-9A-Za-z.+-]{0,50}',tag):
+  raise ValueError('没有可用的正式稳定 Release')
+ candidates=[]
+ for a in meta.get('assets',[]):
+  name=a.get('name','')
+  if pm=='opkg':
+   m=re.fullmatch(re.escape(pkg)+r'_(.+)_all[.]ipk',name)
+  elif key=='login':
+   m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]apk',name)
+  else:
+   m=re.fullmatch(re.escape(pkg)+r'-(.+)[.]apk',name)
+  if m:
+   digest=a.get('digest') or ''
+   if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest):
+    continue
+   candidates.append((name,m.group(1),digest[7:]))
+ if len(candidates)!=1:
+  raise ValueError('正式 Release 中没有唯一匹配的当前系统安装包或缺少 SHA256 摘要')
+ name,ver,sha=candidates[0]
+ if not valid(ver):raise ValueError('Release 包版本格式无效')
+ base='https://github.com/'+repo+'/releases/download/'+tag+'/'
+ return ver,[key,release.split('.')[0]+'.'+release.split('.')[1],release,arch,target,'*','package',name,base+name,sha]
+
 def download(url):
  try:return fetch(url)
  except (OSError,subprocess.SubprocessError):
@@ -59,7 +94,7 @@ def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
  for key,mode,names,lang,req,label in rows(ROOT/'catalog.tsv'):
   if only and key!=only:continue
   pkgs=names.split()
-  if key=='wan-guard':pkgs=[pkgs[-1 if pm=='apk' else 0]]
+  if key=='wan-guard':pkgs=['luci-app-tgeek-wan-guard' if pm=='apk' else 'tgeek-wan-guard']
   complete=all(p in installed for p in pkgs)
   if reports is not None:reports[key]='需手动维护'
   if not complete and reports is None:continue
@@ -70,6 +105,9 @@ def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
    if key==RULES:
     v,asset=rules_asset(pm,release,arch,target)
     latest[PACKAGE]=v
+   elif key in RELEASES:
+    v,asset=github_asset(key,pm,release,arch,target)
+    latest[pkgs[0]]=v
    elif mode=='official' or key in ('nikki','mosdns-base','oaf'):
     if feed is None:raise ValueError('软件源读取失败，请查看任务日志')
     for p in pkgs:
