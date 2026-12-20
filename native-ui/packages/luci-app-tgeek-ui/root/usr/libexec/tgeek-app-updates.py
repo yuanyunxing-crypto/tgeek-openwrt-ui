@@ -37,6 +37,7 @@ RELEASES={
 }
 def github_asset(key,pm,release,arch,target):
  repo,pkg=RELEASES[key]
+ if key=='wan-guard' and pm=='opkg':pkg='tgeek-wan-guard'
  if pm!=('apk' if release.startswith('25.') else 'opkg'):
   raise ValueError('包管理器与 OpenWrt 版本不匹配')
  meta=json.loads(download('https://api.github.com/repos/'+repo+'/releases/latest'))
@@ -46,6 +47,7 @@ def github_asset(key,pm,release,arch,target):
  candidates=[]
  for a in meta.get('assets',[]):
   name=a.get('name','')
+  if name.endswith('-unsigned.apk'):continue
   if pm=='opkg' and key=='login':
    m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]ipk',name)
   elif pm=='opkg':
