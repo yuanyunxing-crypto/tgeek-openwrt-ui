@@ -35,38 +35,41 @@ RELEASES={
  'wan-guard':('yuanyunxing-crypto/TGEEK-WAN-Guard','luci-app-tgeek-wan-guard'),
  'device-routing':('yuanyunxing-crypto/tgeek-nikki-device-routing','luci-app-tgeek-nikki'),
 }
+def github_releases(repo):
+ releases=json.loads(download('https://api.github.com/repos/'+repo+'/releases?per_page=100'))
+ if not isinstance(releases,list):raise ValueError('GitHub Release 列表格式无效')
+ return sorted((r for r in releases if isinstance(r,dict) and r.get('draft') is False),key=lambda r:r.get('published_at') or r.get('created_at') or '',reverse=True)
 def github_asset(key,pm,release,arch,target):
  repo,pkg=RELEASES[key]
  if key=='wan-guard' and pm=='opkg':pkg='tgeek-wan-guard'
  if pm!=('apk' if release.startswith('25.') else 'opkg'):
   raise ValueError('包管理器与 OpenWrt 版本不匹配')
- meta=json.loads(download('https://api.github.com/repos/'+repo+'/releases/latest'))
- tag=meta.get('tag_name','')
- if meta.get('draft') is not False or meta.get('prerelease') is not False or not re.fullmatch(r'v?[0-9][0-9A-Za-z.+-]{0,50}',tag):
-  raise ValueError('没有可用的正式稳定 Release')
- candidates=[]
- for a in meta.get('assets',[]):
-  name=a.get('name','')
-  if name.endswith('-unsigned.apk'):continue
-  if pm=='opkg' and key=='login':
-   m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]ipk',name)
-  elif pm=='opkg':
-   m=re.fullmatch(re.escape(pkg)+r'_(.+)_all[.]ipk',name)
-  elif key=='login':
-   m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]apk',name)
-  else:
-   m=re.fullmatch(re.escape(pkg)+r'-(.+)[.]apk',name)
-  if m:
-   digest=a.get('digest') or ''
-   if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest):
-    continue
-   candidates.append((name,m.group(1),digest[7:]))
- if len(candidates)!=1:
-  raise ValueError('正式 Release 中没有唯一匹配的当前系统安装包或缺少 SHA256 摘要')
- name,ver,sha=candidates[0]
- if not valid(ver):raise ValueError('Release 包版本格式无效')
- base='https://github.com/'+repo+'/releases/download/'+tag+'/'
- return ver,[key,release.split('.')[0]+'.'+release.split('.')[1],release,arch,target,'*','package',name,base+name,sha]
+ tag_pattern=r'v?[0-9][0-9A-Za-z.+-]{0,50}'
+ for meta in github_releases(repo):
+  tag=meta.get('tag_name','')
+  if not re.fullmatch(tag_pattern,tag):continue
+  candidates=[]
+  for a in meta.get('assets',[]):
+   name=a.get('name','')
+   if name.endswith('-unsigned.apk'):continue
+   if pm=='opkg' and key=='login':
+    m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]ipk',name)
+   elif pm=='opkg':
+    m=re.fullmatch(re.escape(pkg)+r'_(.+)_all[.]ipk',name)
+   elif key=='login':
+    m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]apk',name)
+   else:
+    m=re.fullmatch(re.escape(pkg)+r'-(.+)[.]apk',name)
+   if m:
+    digest=a.get('digest') or ''
+    if re.fullmatch(r'sha256:[0-9a-f]{64}',digest):
+     candidates.append((name,m.group(1),digest[7:]))
+  if len(candidates)==1:
+   name,ver,sha=candidates[0]
+   if not valid(ver):continue
+   base='https://github.com/'+repo+'/releases/download/'+tag+'/'
+   return ver,[key,release.split('.')[0]+'.'+release.split('.')[1],release,arch,target,'*','package',name,base+name,sha]
+ raise ValueError('没有找到匹配当前系统的正式版或开发预览版安装包（需要唯一资产及 SHA256）')
 
 def download(url):
  try:return fetch(url)
@@ -77,23 +80,24 @@ proxy=False
 def fetch(url):
  return run('curl','-q','-fsSL','--proto','=https','--proto-redir','=https','--connect-timeout','8','--max-time','25','--max-filesize','1048576',url)
 def rules_asset(pm,release,arch,target):
- if arch!='x86_64' or target!='x86_64' or not re.fullmatch(r'(24\.10|25\.12)\.\d+',release) or pm!=('apk' if release.startswith('25.') else 'opkg'):
-  raise ValueError('当前系统或架构不支持该正式包')
- meta=json.loads(download('https://api.github.com/repos/'+REPO+'/releases/latest'))
- tag=meta['tag_name']
- if meta['draft'] is not False or meta['prerelease'] is not False or not re.fullmatch(r'v\d+\.\d+\.\d+',tag):
-  raise ValueError('未找到稳定版标签')
- base='https://github.com/'+REPO+'/releases/download/'+tag+'/'
- assets={a['name']:a for a in meta['assets']}
- pattern=re.escape(PACKAGE)+('-' if pm=='apk' else '_')+'('+re.escape(tag[1:])+r'-r\d+)'+(r'\.apk' if pm=='apk' else r'_all\.ipk')
- matches=[re.fullmatch(pattern,n) for n in assets if re.fullmatch(pattern,n)]
- if len(matches)!=1 or 'SHA256SUMS' not in assets:raise ValueError('发布包或校验文件缺失，或匹配到多个包')
- name,ver=matches[0][0],matches[0][1]
- if proxy and not assets[name].get('digest'):raise ValueError('代理模式需要 GitHub API 提供包摘要，请使用直连')
- sums=[p[0] for p in map(str.split,download(base+'SHA256SUMS').splitlines()) if len(p)==2 and p[1] in (name,'*'+name)]
- if len(sums)!=1 or not re.fullmatch('[0-9a-f]{64}',sums[0]) or assets[name].get('digest') not in (None,'sha256:'+sums[0]):
-  raise ValueError('发布包摘要不一致')
- return ver,[RULES,release.rsplit('.',1)[0],release,arch,target,'*','package',name,base+name,sums[0]]
+ if arch!='x86_64' or target!='x86_64' or not re.fullmatch(r'(24\\.10|25\\.12)\\.\\d+',release) or pm!=('apk' if release.startswith('25.') else 'opkg'):
+  raise ValueError('当前系统或架构不支持该安装包')
+ for meta in github_releases(REPO):
+  tag=meta.get('tag_name','')
+  if not re.fullmatch(r'v\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?',tag):continue
+  base='https://github.com/'+REPO+'/releases/download/'+tag+'/'
+  assets={a['name']:a for a in meta.get('assets',[]) if isinstance(a,dict) and 'name' in a}
+  pattern=re.escape(PACKAGE)+('-' if pm=='apk' else '_')+'('+re.escape(tag[1:])+r'-r\\d+)'+(r'\\.apk' if pm=='apk' else r'_all\\.ipk')
+  matches=[re.fullmatch(pattern,n) for n in assets if re.fullmatch(pattern,n)]
+  if len(matches)!=1 or 'SHA256SUMS' not in assets:continue
+  name,ver=matches[0][0],matches[0][1]
+  if proxy and not assets[name].get('digest'):raise ValueError('代理模式需要 GitHub API 提供包摘要，请使用直连')
+  sums=[p[0] for p in map(str.split,download(base+'SHA256SUMS').splitlines()) if len(p)==2 and p[1] in (name,'*'+name)]
+  if len(sums)!=1 or not re.fullmatch('[0-9a-f]{64}',sums[0]) or assets[name].get('digest') not in (None,'sha256:'+sums[0]):
+   raise ValueError('发布包摘要不一致')
+  return ver,[RULES,release.rsplit('.',1)[0],release,arch,target,'*','package',name,base+name,sums[0]]
+ raise ValueError('没有找到匹配的正式版或开发预览版 MosDNS Rules 安装包')
+
 def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
  result={}
  for key,mode,names,lang,req,label in rows(ROOT/'catalog.tsv'):
