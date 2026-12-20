@@ -59,8 +59,8 @@ for pm,rel,suffix in [('apk','25.12.6','-1.0.4-r1.apk'),('opkg','24.10.8','_1.0.
   invoke('check','1.0.0-r9',scope='sqm')
   out=invoke('show','1.0.0-r9')
   assert 'update|mosdns-rules|' in out and 'update|sqm|' in out
-  for case in ['digest','preview','target']:
-   meta['prerelease']=case=='preview'
+  for case in ['digest','target']:
+   meta['prerelease']=False
    meta['assets'][0]['digest']='sha256:'+('b' if case=='digest' else 'a')*64
    invoke('check','1.0.3-r1',target='arm' if case=='target' else 'x86_64')
    out=invoke('show','1.0.3-r1')
@@ -80,11 +80,11 @@ for key,pm,rel,pkg,name,version in [
 ]:
  repo=g['RELEASES'][key][0]
  meta={'tag_name':'v1.3.0','draft':False,'prerelease':False,'assets':[{'name':name,'digest':'sha256:'+'c'*64}]}
- g['download']=lambda url,m=meta:json.dumps(m)
+ g['download']=lambda url,m=meta:json.dumps([m])
  got,row=g['github_asset'](key,pm,rel,'x86_64','x86_64')
  assert got==version and row[7]==name and row[9]=='c'*64
  bad=dict(meta);bad['assets']=[{'name':name}]
- g['download']=lambda url,m=bad:json.dumps(m)
+ g['download']=lambda url,m=bad:json.dumps([m])
  try:g['github_asset'](key,pm,rel,'x86_64','x86_64');raise AssertionError('missing digest accepted')
  except ValueError:pass
  bad=dict(meta);bad['prerelease']=True
@@ -94,9 +94,9 @@ for key,pm,rel,pkg,name,version in [
 print('Dynamic TGEEK Release asset tests passed')
 
 # Device Routing must not silently fall back to stale static assets when its Release is absent.
-g['download']=lambda url: (_ for _ in ()).throw(subprocess.CalledProcessError(22,['curl'])) if url.endswith('/releases/latest') else '{}'
+g['download']=lambda url: (_ for _ in ()).throw(subprocess.CalledProcessError(22,['curl'])) if '/releases?' in url else '{}'
 try:g['github_asset']('device-routing','apk','25.12.6','x86_64','x86_64');raise AssertionError('missing Release accepted')
-except subprocess.CalledProcessError:pass
+except ValueError:pass
 
 # Unsigned APKs are never selected when a signed asset is available.
 g['download']=lambda url:json.dumps([{'tag_name':'v0.1.8','draft':False,'prerelease':True,'assets':[
@@ -108,10 +108,10 @@ assert row[7]=='luci-app-tgeek-nikki-0.1.8-r1.apk' and row[9]=='e'*64
 
 
 # Development preview Releases are eligible when they are the newest matching build.
-preview={'tag_name':'v1.3.1-preview.2','draft':False,'prerelease':True,'assets':[
+preview={'tag_name':'v1.3.1-preview.2','draft':False,'prerelease':True,'published_at':'2026-12-21T00:00:00Z','assets':[
  {'name':'luci-app-tgeek-login_1.3.1-preview.2_openwrt-25.12.6_x86_64.apk','digest':'sha256:'+'f'*64}
 ]}
-stable={'tag_name':'v1.3.0','draft':False,'prerelease':False,'assets':[
+stable={'tag_name':'v1.3.0','draft':False,'prerelease':False,'published_at':'2026-12-20T00:00:00Z','assets':[
  {'name':'luci-app-tgeek-login_1.3.0_openwrt-25.12.6_x86_64.apk','digest':'sha256:'+'a'*64}
 ]}
 g['download']=lambda url:json.dumps([preview,stable])
