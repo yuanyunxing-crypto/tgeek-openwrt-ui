@@ -44,29 +44,29 @@ def github_asset(key,pm,release,arch,target):
  if key=='wan-guard' and pm=='opkg':pkg='tgeek-wan-guard'
  if pm!=('apk' if release.startswith('25.') else 'opkg'):
   raise ValueError('包管理器与 OpenWrt 版本不匹配')
- tag_pattern=r'v?[0-9][0-9A-Za-z.+-]{0,50}'
  for meta in github_releases(repo):
   tag=meta.get('tag_name','')
-  if not re.fullmatch(tag_pattern,tag):continue
+  if not tag or meta.get('draft') is not False:continue
   candidates=[]
   for a in meta.get('assets',[]):
    name=a.get('name','')
    if name.endswith('-unsigned.apk'):continue
-   if pm=='opkg' and key=='login':
-    m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]ipk',name)
-   elif pm=='opkg':
-    m=re.fullmatch(re.escape(pkg)+r'_(.+)_all[.]ipk',name)
-   elif key=='login':
-    m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]apk',name)
+   ver=None
+   if key=='login':
+    suffix='_openwrt-'+release+'_'+arch+('.apk' if pm=='apk' else '.ipk')
+    prefix=pkg+'_'
+    if name.startswith(prefix) and name.endswith(suffix):ver=name[len(prefix):-len(suffix)]
+   elif pm=='apk':
+    prefix=pkg+'-';suffix='.apk'
+    if name.startswith(prefix) and name.endswith(suffix):ver=name[len(prefix):-len(suffix)]
    else:
-    m=re.fullmatch(re.escape(pkg)+r'-(.+)[.]apk',name)
-   if m:
-    digest=a.get('digest') or ''
-    if re.fullmatch(r'sha256:[0-9a-f]{64}',digest):
-     candidates.append((name,m.group(1),digest[7:]))
+    prefix=pkg+'_';suffix='_all.ipk'
+    if name.startswith(prefix) and name.endswith(suffix):ver=name[len(prefix):-len(suffix)]
+   digest=a.get('digest') or ''
+   if ver and valid(ver) and re.fullmatch(r'sha256:[0-9a-f]{64}',digest):
+    candidates.append((name,ver,digest[7:]))
   if len(candidates)==1:
    name,ver,sha=candidates[0]
-   if not valid(ver):continue
    base='https://github.com/'+repo+'/releases/download/'+tag+'/'
    return ver,[key,release.split('.')[0]+'.'+release.split('.')[1],release,arch,target,'*','package',name,base+name,sha]
  raise ValueError('没有找到匹配当前系统的正式版或开发预览版安装包（需要唯一资产及 SHA256）')
