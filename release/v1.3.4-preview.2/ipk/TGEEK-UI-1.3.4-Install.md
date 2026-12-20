@@ -1,5 +1,27 @@
 # TGEEK UI V1.3.4 Preview 2
 
+**已经装好应用和主题包？** 只需执行下方“单独启用主题”。首次安装或升级请选第 1 节或第 2 节，两个安装脚本都会在安装成功后启用 TGEEK。单独安装软件包只会注册主题。
+
+## 单独启用主题
+
+在 LuCI「系统 → 系统 → 语言和界面」中将「主题」设为 TGEEK，点击「保存并应用」。也可在 OpenWrt SSH 执行以下命令，任选一种方式即可。
+
+```sh
+(
+set -eu
+[ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
+echo "切换前主题：$(uci -q get luci.main.mediaurlbase || echo 默认)"
+[ "$(uci -q get luci.themes.TGEEK)" = /luci-static/tgeek ] && [ -d /www/luci-static/tgeek ] || {
+ echo "TGEEK 主题未正确安装，保持原主题"; exit 1
+}
+uci set luci.main.mediaurlbase=/luci-static/tgeek
+uci commit luci
+echo "当前主题：$(uci get luci.main.mediaurlbase)"
+)
+```
+
+刷新 LuCI。Mac 上使用 ⌘ + Shift + R，Windows 使用 Ctrl + F5。若只看到旧界面，重新登录 LuCI。无需重启路由器。
+
 **NX54 只读采集预览。** 本版将子节点与无线终端关联到拓扑快照，按有效 DHCP 租约补齐空 IP。尚不支持在 TGEEK 中填写管理密码自动登录。若 OpenWrt 请求返回 302 跳转登录页，本版无法开始采集，建议等待认证适配后再升级。浏览器登录状态不会自动传给 OpenWrt。
 
 进入「软件下载 → 内置应用」，点击「检查更新」。该操作刷新当前软件源索引，不安装软件。发现新版后，对应行显示当前版本、目标版本和「更新」按钮。确认后执行单项预检及系统配置备份，服务可能短暂中断。检查结果有效 30 分钟。配置备份不包含容器数据和全部应用数据。
@@ -16,6 +38,7 @@
 (
 set -eu
 umask 077
+[ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
 . /etc/openwrt_release
 case "$DISTRIB_RELEASE" in
  24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-2_all.ipk; APP=luci-app-tgeek-ui_1.3.4-2_all.ipk;;
@@ -57,6 +80,12 @@ if [ "$PM" = apk ]; then
 else
  opkg install "./$THEME" "./$APP"
 fi
+[ "$(uci -q get luci.themes.TGEEK)" = /luci-static/tgeek ] && [ -d /www/luci-static/tgeek ] || {
+ echo "TGEEK 主题未正确安装，保持原主题"; exit 1
+}
+uci set luci.main.mediaurlbase=/luci-static/tgeek
+uci commit luci
+echo "当前主题：$(uci get luci.main.mediaurlbase)"
 if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then
  /etc/init.d/tgeek-wireless-engine restart
 fi
@@ -73,6 +102,7 @@ echo "安装完成，文件保留：$WORK"
 (
 set -eu
 umask 077
+[ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
 . /etc/openwrt_release
 case "$DISTRIB_RELEASE" in
  24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-2_all.ipk; APP=luci-app-tgeek-ui_1.3.4-2_all.ipk;;
@@ -102,6 +132,12 @@ if [ "$PM" = apk ]; then
 else
  opkg install "./$THEME" "./$APP"
 fi
+[ "$(uci -q get luci.themes.TGEEK)" = /luci-static/tgeek ] && [ -d /www/luci-static/tgeek ] || {
+ echo "TGEEK 主题未正确安装，保持原主题"; exit 1
+}
+uci set luci.main.mediaurlbase=/luci-static/tgeek
+uci commit luci
+echo "当前主题：$(uci get luci.main.mediaurlbase)"
 if [ -f /etc/tgeek-panel/wireless-engine-enabled ]; then
  /etc/init.d/tgeek-wireless-engine restart
 fi
@@ -113,6 +149,7 @@ echo "安装完成，文件保留：$WORK"
 ## 3. 现场验收（只读采集）
 
 ```sh
+uci get luci.main.mediaurlbase
 if command -v apk >/dev/null; then
  apk info -v | grep -E '^luci-(app-tgeek-ui|theme-tgeek)-'
 else
@@ -121,9 +158,24 @@ fi
 /usr/libexec/tgeek-wireless-engine-mode status
 ```
 
-确认两个包均为 1.3.4-r2（IPK 为 1.3.4-2）。刷新浏览器缓存，选择 TGEEK 主题。核对 WAN 卡片的 net1 · eth1 映射和互联网节点，检查双 WAN 分别折叠、交换机端口和相邻 AP 换行。已有 [PVE 配对](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4-preview.2/TGEEK-UI-PVE-Install.md) 无需重做。无线引擎默认关闭，升级保留开关，mode=v1.3.0 是协议标识。
+确认两个包均为 1.3.4-r2（IPK 为 1.3.4-2）。主题路径应为 `/luci-static/tgeek`。核对 WAN 卡片的 net1 · eth1 映射和互联网节点，检查双 WAN 分别折叠、交换机端口和相邻 AP 换行。已有 [PVE 配对](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4-preview.2/TGEEK-UI-PVE-Install.md) 无需重做。无线引擎默认关闭，升级保留开关，mode=v1.3.0 是协议标识。
 
-## 回退
+## 切回原主题
+
+在「语言和界面」中重新选择切换前的主题并保存应用。若页面无法打开，可通过 SSH 切回随主题依赖安装的 Bootstrap，再刷新页面。此操作保留 TGEEK 应用及配置。
+
+```sh
+(
+set -eu
+[ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
+[ -d /www/luci-static/bootstrap ] || { echo "未找到 Bootstrap"; exit 1; }
+uci set luci.main.mediaurlbase=/luci-static/bootstrap
+uci commit luci
+uci get luci.main.mediaurlbase
+)
+```
+
+## 版本回退
 
 使用 [V1.3.3 稳定版](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.3) 对应系统包，先备份当前配置，校验旧包签名和摘要，再使用 apk add --allow-downgrades --no-network 或 opkg install --force-downgrade 对两个本地包降级。若配置不兼容，核对并恢复安装前备份。不要删除位置记忆或重置系统。
 
