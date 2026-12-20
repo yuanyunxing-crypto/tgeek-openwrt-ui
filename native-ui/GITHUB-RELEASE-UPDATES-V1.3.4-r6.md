@@ -17,6 +17,8 @@
 
 ## Release 发现原则
 
+- 正式版与开发预览版均可更新，包括 Preview、Beta、RC；draft 永远排除。选择最新发布时间且具有当前系统唯一匹配资产的 Release。
+
 - 从 GitHub Releases 列表读取已发布版本；只接受 draft=false、prerelease=false。
 - 不使用静态 assets.tsv 作为“最新版本”依据；assets.tsv 只允许保留首次安装的兼容性/安装材料，不可覆盖 Release 检查结果。
 - 按应用、OpenWrt 分支、架构、包格式匹配资产；必须唯一匹配。
@@ -28,8 +30,8 @@
 
 ## 当前仓库前置条件
 
-- Nikki Device Routing 已加入动态 Release 检查配置，但当前仓库未返回 GitHub Release（latest endpoint 404）；虽有 release/ 目录文件，但目录文件不等于 GitHub Release。因此更新检查会明确报错，不会回退到旧静态资产。要启用动态更新，必须先在该插件仓库发布正式 Release 并上传 IPK/APK 与 SHA256。
-- Firewall Fix 使用 tar.gz 安装脚本，不是普通 IPK/APK，当前仍按手动暂存/维护流程处理，不进入自动安装更新按钮。后续需单独实现 Release 版本状态、下载、SHA256 校验、预检、用户确认、维护窗口执行和 verify，绝不允许检查更新后自动执行修复脚本。
+- Nikki Device Routing 已加入动态 Release 检查配置，但当前仓库 Releases 列表为空；虽有 release/ 目录文件，含 IPK 与签名 APK，但目录文件不等于 GitHub Release。因此动态更新检查会明确报错，不会回退到旧静态资产。需要在该插件仓库发布正式或预览 Release 并上传 IPK/APK 与 SHA256，才能启用动态更新。当前目录中存在 unsigned APK，禁止选择。
+- Firewall Fix 使用 tar.gz 安装脚本，不是普通 IPK/APK。r6 已按 OpenWrt 分支动态选择 Release 资产：24.10 选通用 V1.4.8 并仅暂存；25.12.6 x86_64 / kernel 6.12.112 选 Docker 专用 V1.1.3。下载前校验 SHA256，执行仍须用户单独选择并在 LAN 维护窗口进行；检查更新绝不执行脚本。
 - Login 当前正式 Release 为 v1.3.0；MosDNS Rules 为 v1.0.4；DDNS 为 v0.3.2-1；WAN Guard 为 v1.3.0；Firewall Fix 已有 v1.1.3 Release。版本读取必须来自 Release API，而不是 README 或静态清单。
 
 ## 验收
