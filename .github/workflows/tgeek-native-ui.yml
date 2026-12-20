@@ -1,21 +1,21 @@
 name: TGEEK Native UI CI
 on:
   push:
-    branches: [develop/v1.3.4-r4-stable]
+    branches: [develop/v1.3.4-r5-stable]
     paths: [native-ui/**, .github/workflows/tgeek-native-ui.yml]
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: tgeek-v134-r4-rules
+  group: tgeek-v134-r5-apps
   cancel-in-progress: false
 jobs:
   packages:
-    if: github.ref == 'refs/heads/develop/v1.3.4-r4-stable'
+    if: github.ref == 'refs/heads/develop/v1.3.4-r5-stable'
     runs-on: ubuntu-24.04
     env:
       TGEEK_UI_VERSION: "1.3.4"
-      TGEEK_UI_RELEASE: "4"
+      TGEEK_UI_RELEASE: "5"
       TGEEK_UI_CHANNEL: stable
     timeout-minutes: 15
     steps:
@@ -158,16 +158,6 @@ jobs:
           node --check "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/wireless.js"
       - name: Build OpenWrt 24 IPK
         run: python3 native-ui/tools/build-native.py ipk --output native-ui/dist/24.10
-      - name: Include V1.3.4 stable install guide (IPK)
-        run: |
-          cp TGEEK-UI-1.3.4-Install.md native-ui/dist/24.10/
-          cp TGEEK-UI-1.3.4-Notes.md native-ui/dist/24.10/
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TGEEK-UI-${{ env.TGEEK_UI_VERSION }}-OpenWrt-24-IPK
-          path: native-ui/dist/24.10/
-          if-no-files-found: error
       - name: Obtain official OpenWrt APK tool
         run: |
           sudo apt-get update -qq
@@ -195,6 +185,34 @@ jobs:
           rm -f "$RUNNER_TEMP/tgeek-release-private.pem"
           cd native-ui/dist/25.12
           sha256sum -c SHA256SUMS
+      - name: Pin package checksums and validate install commands
+        run: |
+          python3 - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          doc=Path('TGEEK-UI-1.3.4-Install.md')
+          template=Path('native-ui/tools/install-r5.md.in').read_text()
+          sums={}
+          for folder in ('24.10','25.12'):
+              dist=Path('native-ui/dist')/folder
+              subprocess.run(['sha256sum','-c','SHA256SUMS'],cwd=dist,check=True)
+              for line in (dist/'SHA256SUMS').read_text().splitlines():
+                  digest,name=line.split()
+                  sums[Path(name).name]=digest
+          assert len(sums)==5
+          for name,digest in sums.items():
+              assert template.count('@SHA@  '+name)==2,name
+              template=template.replace('@SHA@  '+name,digest+'  '+name)
+          assert '@SHA@' not in template
+          for code in re.findall(r'```sh\n(.*?)```',template,re.S):
+              subprocess.run(['sh','-n'],input=code,text=True,check=True)
+          doc.write_text(template)
+          PY
+          cp TGEEK-UI-1.3.4-{Install,Notes}.md native-ui/dist/24.10/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TGEEK-UI-1.3.4-r5-OpenWrt-24-IPK
+          path: native-ui/dist/24.10/
       - name: Include V1.3.4 stable install guide (APK)
         run: |
           cp TGEEK-UI-1.3.4-Install.md native-ui/dist/25.12/
@@ -207,13 +225,13 @@ jobs:
           if-no-files-found: error
 
 
-      - name: Publish V1.3.4-r4 stable branch and release
+      - name: Publish V1.3.4-r5 stable branch and release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG=v1.3.4-r4
-          BRANCH=release/v1.3.4-r4
+          TAG=v1.3.4-r5
+          BRANCH=release/v1.3.4-r5
           if git ls-remote --exit-code --refs origin "refs/tags/$TAG" >/dev/null; then
             echo "Stable tag already exists; refusing to overwrite published build"
             exit 1
@@ -225,11 +243,18 @@ jobs:
           cp native-ui/dist/25.12/SHA256SUMS "$RUNNER_TEMP/SHA256SUMS-APK"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f "release/$TAG"
-          git commit -m "release: TGEEK UI V1.3.4-r4 stable packages"
+          git add -f "release/$TAG" TGEEK-UI-1.3.4-Install.md
+          git commit -m "release: TGEEK UI V1.3.4-r5 stable packages"
           git push origin "HEAD:refs/heads/$BRANCH"
           SHA="$(git rev-parse HEAD)"
-          gh release create "$TAG" --target "$SHA" --latest=true --title "TGEEK UI V1.3.4-r4 Stable" --notes-file TGEEK-UI-1.3.4-Notes.md \
+          gh release create "$TAG" --target "$SHA" --latest=true --title "TGEEK UI V1.3.4-r5 Stable" --notes-file TGEEK-UI-1.3.4-Notes.md \
             native-ui/dist/24.10/*.ipk native-ui/dist/25.12/*.apk \
             native-ui/dist/25.12/tgeek-ui-v1.3.4.pem \
             "$RUNNER_TEMP/SHA256SUMS-IPK" "$RUNNER_TEMP/SHA256SUMS-APK" TGEEK-UI-1.3.4-Install.md
+
+          gh release view "$TAG" --json isDraft,isPrerelease,assets --jq '{draft:.isDraft,preview:.isPrerelease,files:[.assets[].name]}'
+          gh release download "$TAG" --dir "$RUNNER_TEMP/recheck"
+          cd "$RUNNER_TEMP/recheck"
+          sha256sum -c SHA256SUMS-IPK
+          sha256sum -c SHA256SUMS-APK
+          cmp TGEEK-UI-1.3.4-Install.md "$GITHUB_WORKSPACE/TGEEK-UI-1.3.4-Install.md"
