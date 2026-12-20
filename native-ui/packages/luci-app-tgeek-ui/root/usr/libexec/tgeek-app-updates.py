@@ -38,21 +38,21 @@ def fetch(url):
  return run('curl','-q','-fsSL','--proto','=https','--proto-redir','=https','--connect-timeout','8','--max-time','25','--max-filesize','1048576',url)
 def rules_asset(pm,release,arch,target):
  if arch!='x86_64' or target!='x86_64' or not re.fullmatch(r'(24\.10|25\.12)\.\d+',release) or pm!=('apk' if release.startswith('25.') else 'opkg'):
-  raise ValueError('unsupported target')
+  raise ValueError('当前系统或架构不支持该正式包')
  meta=json.loads(download('https://api.github.com/repos/'+REPO+'/releases/latest'))
  tag=meta['tag_name']
  if meta['draft'] is not False or meta['prerelease'] is not False or not re.fullmatch(r'v\d+\.\d+\.\d+',tag):
-  raise ValueError('unstable release')
+  raise ValueError('未找到稳定版标签')
  base='https://github.com/'+REPO+'/releases/download/'+tag+'/'
  assets={a['name']:a for a in meta['assets']}
  pattern=re.escape(PACKAGE)+('-' if pm=='apk' else '_')+'('+re.escape(tag[1:])+r'-r\d+)'+(r'\.apk' if pm=='apk' else r'_all\.ipk')
  matches=[re.fullmatch(pattern,n) for n in assets if re.fullmatch(pattern,n)]
- if len(matches)!=1 or 'SHA256SUMS' not in assets:raise ValueError('missing or ambiguous assets')
+ if len(matches)!=1 or 'SHA256SUMS' not in assets:raise ValueError('发布包或校验文件缺失，或匹配到多个包')
  name,ver=matches[0][0],matches[0][1]
  if proxy and not assets[name].get('digest'):raise ValueError('代理模式需要 GitHub API 提供包摘要，请使用直连')
  sums=[p[0] for p in map(str.split,download(base+'SHA256SUMS').splitlines()) if len(p)==2 and p[1] in (name,'*'+name)]
  if len(sums)!=1 or not re.fullmatch('[0-9a-f]{64}',sums[0]) or assets[name].get('digest') not in (None,'sha256:'+sums[0]):
-  raise ValueError('invalid release checksum')
+  raise ValueError('发布包摘要不一致')
  return ver,[RULES,release.rsplit('.',1)[0],release,arch,target,'*','package',name,base+name,sums[0]]
 def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
  result={}
@@ -92,7 +92,12 @@ def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
     missing=[p for p in pkgs if p not in latest and not p.startswith('kmod-')]
     reports[key]=prefix+', '.join(p+'='+v for p,v in latest.items())+(' · 缺少 '+', '.join(missing) if missing else '')+(' · 手动维护' if key=='oaf' else '')
   except (ValueError,KeyError,TypeError,AttributeError,OSError,subprocess.SubprocessError) as exc:
-   reason='检查失败 · '+str(exc).replace('|','/').replace(chr(10),' ')[:240]
+   detail=str(exc)
+   if isinstance(exc,subprocess.CalledProcessError):
+    detail=' '.join(exc.cmd[:2])+' 退出码 '+str(exc.returncode)
+    if exc.cmd[0]=='curl':
+     detail='GitHub '+{6:'域名解析失败',7:'连接失败',22:'HTTP 请求失败',28:'请求超时',35:'TLS 握手失败',60:'证书校验失败'}.get(exc.returncode,detail)
+   reason='检查失败 · '+detail.replace('|','/').replace(chr(10),' ')[:240]
    print(key,reason,file=sys.stderr)
    if reports is not None:reports[key]=reason
    continue
@@ -126,7 +131,7 @@ def main():
   notes={}
   fresh=plans(pm,release,arch,target,kernel,feed,installed,only,notes)
   now=time.time()
-  if not only:data,reports={},{}
+  if not only or not reports:data,reports={},{}
   for key,msg in notes.items():
    data.pop(key,None)
    if source=='failed' and key not in ('mosdns-rules',) and (msg.startswith('最新版本') or '软件源' in msg):
