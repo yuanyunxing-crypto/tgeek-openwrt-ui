@@ -1,5 +1,7 @@
 # TGEEK UI V1.3.4 Preview 2
 
+需要识别无线终端？保存 AP 连接后，请按[第 3 节启用独立无线引擎](#3-启用独立无线引擎)。
+
 **已经装好应用和主题包？** 只需执行下方“单独启用主题”。首次安装或升级请选第 1 节或第 2 节，两个安装脚本都会在安装成功后启用 TGEEK。单独安装软件包只会注册主题。
 
 ## 单独启用主题
@@ -146,7 +148,53 @@ echo "安装完成，文件保留：$WORK"
 )
 ```
 
-## 3. 现场验收（只读采集）
+## 3. 启用独立无线引擎
+
+首次安装默认使用旧版采集，升级保留原有开关。需要识别 AP、Mesh 子节点及无线终端归属时，在线或离线安装后都按本节操作。已装好主题和应用的用户无需重装。
+
+### 保存 AP 配置
+
+在 LuCI 打开「网络拓扑 → 无线终端识别 → 添加连接」，选择品牌和读取方式，填写管理地址、端口及该方式需要的认证信息，保存至少一个有效连接。华硕 AiMesh 请填写主节点管理地址。已保存连接可直接进行下一步。
+
+### 启用并检查
+
+在 OpenWrt 的 root SSH 中执行。启用命令会校验配置、设置开机自启并启动服务，无需重启路由器。已启用时跳过重复启用。
+
+```sh
+(
+set -e
+MODE=/usr/libexec/tgeek-wireless-engine-mode
+if [ "$("$MODE" status)" = "mode=legacy" ]; then
+  "$MODE" enable
+fi
+"$MODE" status
+/etc/init.d/tgeek-wireless-engine status
+for i in 1 2 3 4 5 6; do
+  [ -s /var/run/tgeek-wireless/engine.json ] && [ -s /var/run/tgeek-wireless/evidence.json ] && break
+  sleep 5
+done
+for f in engine.json evidence.json; do
+  file="/var/run/tgeek-wireless/$f"
+  if [ -s "$file" ]; then ls -l "$file"; else echo "尚未生成 $file"; fi
+done
+)
+```
+
+- **模式**显示 `mode=v1.3.0` 表示已选择独立引擎。这里的版本号是模式标识，UI 版本仍为 V1.3.4 Preview 2。
+- **服务**应显示 `running`。若模式已启用但服务未运行，执行 `/etc/init.d/tgeek-wireless-engine start`，再运行上面的检查。
+- **采集**检查两个文件的更新时间，刷新 LuCI 网络拓扑，核对 AP 和终端归属。文件存在只说明有快照，不能证明本轮已取得终端。若仍为空，可在本机查看 `cat /var/run/tgeek-wireless/engine.json` 中的 `diagnostics`、`aps` 和 `clients`。分享输出前请遮盖设备信息，勿发送 AP 配置文件或密码。
+- 若显示 `mode=legacy`，请检查启用时的报错和已保存的 AP 连接。若 NX54 返回 `login-required`，启用引擎也无法代替设备授权，详见文末说明。
+
+### 可选：恢复旧版采集
+
+以下命令停止独立引擎并取消其开机自启，保留 AP 配置。下一轮拓扑采集恢复旧版模式，状态应为 `mode=legacy`。
+
+```sh
+/usr/libexec/tgeek-wireless-engine-mode disable &&
+/usr/libexec/tgeek-wireless-engine-mode status
+```
+
+## 4. 现场验收（只读采集）
 
 ```sh
 uci get luci.main.mediaurlbase
@@ -158,7 +206,7 @@ fi
 /usr/libexec/tgeek-wireless-engine-mode status
 ```
 
-确认两个包均为 1.3.4-r2（IPK 为 1.3.4-2）。主题路径应为 `/luci-static/tgeek`。核对 WAN 卡片的 net1 · eth1 映射和互联网节点，检查双 WAN 分别折叠、交换机端口和相邻 AP 换行。已有 [PVE 配对](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4-preview.2/TGEEK-UI-PVE-Install.md) 无需重做。无线引擎默认关闭，升级保留开关，mode=v1.3.0 是协议标识。
+确认两个包均为 1.3.4-r2（IPK 为 1.3.4-2）。主题路径应为 `/luci-static/tgeek`。核对 WAN 卡片的 net1 · eth1 映射和互联网节点，检查双 WAN 分别折叠、交换机端口和相邻 AP 换行。已有 [PVE 配对](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4-preview.2/TGEEK-UI-PVE-Install.md) 无需重做。
 
 ## 切回原主题
 
