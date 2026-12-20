@@ -6,12 +6,11 @@
 
 // Discover permitted native menu links; never invent plugin routes.
 const menuTree=()=>ui.menu.load();
-const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/\/mosdns$/i,'mosdns-rules':/tgeek[-_]mosdns[-_]rules/i,'dns-engine':/tgeek[-_]dns/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,frpc:/(?:^|\/)frpc(?:\/|$)/i,terminal:/ttyd/i,diskman:/diskman/i};
+const aliases={panel:/tgeek.panel/i,login:/tgeek.login/i,nikki:/nikki/i,'device-routing':/device.routing|tgeek.nikki/i,'mosdns-base':/\/mosdns$/i,'mosdns-rules':/tgeek[-_]mosdns[-_]rules/i,ddns:/tgeekddns|tgeek.ddns/i,'firewall-fix':/firewall.fix/i,'wan-guard':/wan.guard/i,oaf:/appfilter|(?:^|\/)oaf(?:\/|$)/i,docker:/dockerman|docker/i,aria2:/aria2/i,samba:/samba/i,transmission:/transmission/i,sqm:/sqm/i,frpc:/(?:^|\/)frpc(?:\/|$)/i,terminal:/ttyd/i,diskman:/diskman/i};
 function links(tree){const out=[];function walk(node,path){if(!node||typeof node!=='object')return;if(path.length>=3&&path[0]==='admin'&&node.action&&['view','template','form','cbi'].includes(node.action.type))out.push({path:path.join('/'),title:node.title||path[path.length-1]});Object.entries(node.children||{}).forEach(([k,v])=>walk(v,path.concat(k)))}walk(tree,[]);return out}
 const sourceDocs={
  'firewall-fix':'https://github.com/yuanyunxing-crypto/TGEEK-Firewall-Fix/releases',
  'mosdns-rules':'https://github.com/yuanyunxing-crypto/tgeek-mosdns-rules/blob/main/docs/INSTALL.md',
- 'dns-engine':'https://github.com/yuanyunxing-crypto/tgeek-dns-engine/tree/release/v2.1.0-preview.3',
  'mosdns-base':'https://github.com/sbwml/luci-app-mosdns#how-to-install-prebuilt-packages',
  nikki:'https://github.com/nikkinikki-org/OpenWrt-nikki#install--update',
  'device-routing':'https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing#安装',
@@ -27,7 +26,7 @@ const tr=(a,b)=>zh?a:b;
 const names={frpc:tr('FRPC 内网穿透','FRPC Remote Access'),diskman:tr('磁盘管理 DiskMan','DiskMan'),'device-routing':tr('Nikki 设备分流','Nikki Device Routing'),'mosdns-base':tr('MosDNS（原版）','MosDNS (base)'),terminal:tr('终端 TTYD','Terminal TTYD')};
 const groups=[
  [tr('TGEEK 套件','TGEEK Suite'),['login','ddns']],
- [tr('网络与安全','Network & Security'),['nikki','device-routing','mosdns-base','mosdns-rules','dns-engine','firewall-fix','wan-guard','oaf','sqm','frpc']],
+ [tr('网络与安全','Network & Security'),['nikki','device-routing','mosdns-base','mosdns-rules','firewall-fix','wan-guard','oaf','sqm','frpc']],
  [tr('存储与下载','Storage & Downloads'),['samba','aria2','transmission']],
  [tr('系统工具','System Tools'),['docker','diskman','terminal']]
 ];
@@ -77,12 +76,12 @@ return view.extend({
   }
   function confirmUpdate(a){
    if(busy||!writable)return;
-   ui.showModal('更新 '+a.label,[...(a.id==='mosdns-rules'?[E('p',{},'从规则仓库下载正式版，核对发布者 SHA256 并补齐依赖。')]:[]),E('p',{},a.update.details),E('p',{},'仅更新该应用及必要依赖。将备份系统配置，服务可能短暂中断。第三方固定包校验 SHA256，未签名 APK 仅本次允许安装。'+(a.id==='dns-engine'?'预览版不会自动接管 DNS，生产接管中禁止更新。':'')),E('button',{class:'btn',click:ui.hideModal},'取消'),E('button',{class:'btn cbi-button-action',click:()=>{ui.hideModal();submit(['update',a.id,a.update.token])}},'确认更新')]);
+   ui.showModal('更新 '+a.label,[...(a.id==='mosdns-rules'?[E('p',{},'从规则仓库下载正式版，核对发布者 SHA256 并补齐依赖。')]:[]),E('p',{},a.update.details),E('p',{},'仅更新该应用及必要依赖。将备份系统配置，服务可能短暂中断。第三方固定包校验 SHA256，未签名 APK 仅本次允许安装。'),E('button',{class:'btn',click:ui.hideModal},'取消'),E('button',{class:'btn cbi-button-action',click:()=>{ui.hideModal();submit(['update',a.id,a.update.token])}},'确认更新')]);
   }
   const check=E('button',{type:'button',class:'btn',title:'刷新软件源并检查内置应用，结果有效 30 分钟',click:()=>submit(['check','all'])},tr('检查更新','Check updates'));
   function eligible(a){return writable&&(a.state==='ready'||(a.id==='device-routing'&&a.state==='requires'&&data.apps.some(x=>x.id==='nikki'&&(x.state==='ready'||x.state==='installed'))))}
   function sync(){
-   const enabled=controls.filter(c=>eligible(c.app)&&!['dns-engine','mosdns-rules'].includes(c.app.id)&&c.app.mode!=='stage'&&c.app.mode!=='script');
+   const enabled=controls.filter(c=>eligible(c.app)&&c.app.id!=='mosdns-rules'&&c.app.mode!=='stage'&&c.app.mode!=='script');
    controls.forEach(c=>{c.box.disabled=busy||!eligible(c.app);c.box.checked=checked.has(c.app.id)&&eligible(c.app);if(!eligible(c.app))checked.delete(c.app.id)});
    all.disabled=busy||!enabled.length;all.checked=enabled.length>0&&enabled.every(c=>checked.has(c.app.id));all.indeterminate=!all.checked&&checked.size>0;
    proxy.disabled=busy||!writable;
@@ -117,12 +116,11 @@ return view.extend({
    if(busy||!writable||!checked.size)return;
    const selection=controls.filter(c=>checked.has(c.app.id)&&eligible(c.app)).map(c=>c.app);
    if(selection.some(a=>a.id==='mosdns-rules')&&selection.length!==1){ui.addNotification(null,E('p',{},'请单独选择 TGEEK MosDNS Rules。'),'warning');return}
-   if(selection.some(a=>a.id==='dns-engine')&&selection.length!==1){ui.addNotification(null,E('p',{},'请单独选择 DNS Engine 预览版。'),'warning');return}
    if(selection.some(a=>a.mode==='script')&&selection.length!==1){ui.addNotification(null,E('p',{},'防火墙修复需要单独选择，在 LAN 维护窗口安装。'),'warning');return}
    ui.showModal(tr('确认安装任务','Confirm application task'),[
     E('p',{},tr('使用当前 OpenWrt 原生软件源及软件包管理器，下载文件在 /tmp。应用自身安装脚本可能启动服务。网络补丁和未验证组合包仅校验暂存，不自动执行。选择 Nikki 会添加其官方专用订阅源及中文包。第三方本地 APK 默认单次免签名安装，仍校验固定 SHA256；官方源保持原生验证。','Uses native package management and /tmp. Package hooks may start services. Network patches and unverified bundles are staged, not executed. Third-party APKs use a per-command signature exception after pinned SHA256 verification; official feeds retain native verification.')),
     ...(selection.some(a=>a.mode==='script')?[E('p',{},'防火墙修复将执行原版预检、备份、安装和验证；可能重启 Docker 或重载防火墙，短暂影响网络，运行中容器不自动停止。请在 LAN 本地维护窗口确认。')]:[]),
-    E('ul',{},selection.map(a=>E('li',{},a.label+(a.id==='mosdns-rules'?' · GitHub 最新正式版，校验发布清单并补齐依赖，不自动应用规则':'')+(a.id==='dns-engine'?' · 预览版，备份配置，不自动接管 DNS':'')+(a.mode==='stage'?tr(' · 仅暂存',' · Stage only'):tr(' · 安装',' · Install'))))),
+    E('ul',{},selection.map(a=>E('li',{},a.label+(a.id==='mosdns-rules'?' · GitHub 最新正式版，校验发布清单并补齐依赖，不自动应用规则':'')+(a.mode==='stage'?tr(' · 仅暂存',' · Stage only'):tr(' · 安装',' · Install'))))),
     E('div',{'class':'right'},[
      E('button',{type:'button','class':'btn','click':ui.hideModal},tr('取消','Cancel')),' ',
      E('button',{type:'button','class':'btn cbi-button-action','click':()=>{
