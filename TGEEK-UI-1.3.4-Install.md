@@ -1,4 +1,4 @@
-# TGEEK UI V1.3.4 正式版
+# TGEEK UI V1.3.4-r4 正式版
 
 需要识别无线终端？保存 AP 连接后，请按[第 3 节启用独立无线引擎](#3-启用独立无线引擎)。
 
@@ -26,11 +26,15 @@ echo "当前主题：$(uci get luci.main.mediaurlbase)"
 
 **NX54 只读采集预览。** 本版将子节点与无线终端关联到拓扑快照，按有效 DHCP 租约补齐空 IP。尚不支持在 TGEEK 中填写管理密码自动登录。若 OpenWrt 请求返回 302 跳转登录页，本版无法开始采集，建议等待认证适配后再升级。浏览器登录状态不会自动传给 OpenWrt。
 
+## TGEEK MosDNS Rules
+
+打开「软件下载 → 内置应用 → 网络与安全」，单独勾选 TGEEK MosDNS Rules 并确认安装。原版 MosDNS 继续独立安装。新安装不会自动应用规则，安装后打开「服务 → TGEEK MosDNS Rules」配置。
+
 进入「软件下载 → 内置应用」，点击「检查更新」。该操作刷新当前软件源索引，不安装软件。发现新版后，对应行显示当前版本、目标版本和「更新」按钮。确认后执行单项预检及系统配置备份，服务可能短暂中断。检查结果有效 30 分钟。配置备份不包含容器数据和全部应用数据。
 
-- 官方软件包、已配置订阅的 Nikki 和原版 MosDNS 按本机软件源检查。TGEEK 独立包和 DiskMan 按本版内置校验清单比对，不自动追踪未审核的 GitHub 新包。
+- 官方软件包、已配置订阅的 Nikki 和原版 MosDNS 按本机软件源检查。除 TGEEK MosDNS Rules 外，TGEEK 独立包和 DiskMan 按本版内置校验清单比对，不自动追踪未审核的 GitHub 新包。
 - OAF 内核组件、脚本、自定义应用继续手动维护。没有候选版本不代表上游没有新版本。
-- 保留原版 MosDNS。旧 TGEEK MosDNS 下载项替换为 [TGEEK DNS Engine Preview 3](https://github.com/yuanyunxing-crypto/tgeek-dns-engine/tree/release/v2.1.0-preview.3)（2.1.0-r4）。单独勾选安装，需预装 python3、bind-dig、luci-base、rpcd。安装不自动接管 DNS，不迁移旧补丁。已有生产事务时先核实状态。安装后若菜单未刷新，可在维护窗口重启 rpcd 并重新登录 LuCI。
+- 保留原版 MosDNS。另外保留独立的 [TGEEK DNS Engine Preview 3](https://github.com/yuanyunxing-crypto/tgeek-dns-engine/tree/release/v2.1.0-preview.3)（2.1.0-r4）。单独勾选安装，需预装 python3、bind-dig、luci-base、rpcd。安装不自动接管 DNS，不迁移旧补丁。已有生产事务时先核实状态。安装后若菜单未刷新，可在维护窗口重启 rpcd 并重新登录 LuCI。
 
 ## 1. 在线安装 / 升级（24 / 25 自动识别）
 
@@ -43,11 +47,11 @@ umask 077
 [ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
 . /etc/openwrt_release
 case "$DISTRIB_RELEASE" in
- 24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-3_all.ipk; APP=luci-app-tgeek-ui_1.3.4-3_all.ipk;;
- 25.12.*) PM=apk; FORMAT=apk; THEME=luci-theme-tgeek-1.3.4-r3.apk; APP=luci-app-tgeek-ui-1.3.4-r3.apk;;
+ 24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-4_all.ipk; APP=luci-app-tgeek-ui_1.3.4-4_all.ipk;;
+ 25.12.*) PM=apk; FORMAT=apk; THEME=luci-theme-tgeek-1.3.4-r4.apk; APP=luci-app-tgeek-ui-1.3.4-r4.apk;;
  *) echo "不支持的系统：$DISTRIB_RELEASE"; exit 1;;
 esac
-BASE="https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.3.4/release/v1.3.4/$FORMAT"
+BASE="https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.3.4-r4/release/v1.3.4-r4/$FORMAT"
 WORK="$(mktemp -d /tmp/tgeek-ui-v1.3.4.XXXXXX)"
 cd "$WORK"
 fetch() {
@@ -98,7 +102,7 @@ echo "安装完成，文件保留：$WORK"
 
 ## 2. 离线安装
 
-按系统从 [24.10 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4/release/v1.3.4/ipk) 或 [25.12 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4/release/v1.3.4/apk) 下载同目录两个包和 SHA256SUMS。APK 还需同目录 tgeek-ui-v1.3.4.pem。通过 SCP 上传到新建的 /tmp/tgeek-ui-offline，确保已安装依赖。若从 Release 下载，先将对应的 SHA256SUMS-IPK 或 SHA256SUMS-APK 改名为 SHA256SUMS。
+按系统从 [24.10 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4-r4/release/v1.3.4-r4/ipk) 或 [25.12 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4-r4/release/v1.3.4-r4/apk) 下载同目录两个包和 SHA256SUMS。APK 还需同目录 tgeek-ui-v1.3.4.pem。通过 SCP 上传到新建的 /tmp/tgeek-ui-offline，确保已安装依赖。若从 Release 下载，先将对应的 SHA256SUMS-IPK 或 SHA256SUMS-APK 改名为 SHA256SUMS。
 
 ```sh
 (
@@ -107,8 +111,8 @@ umask 077
 [ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
 . /etc/openwrt_release
 case "$DISTRIB_RELEASE" in
- 24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-3_all.ipk; APP=luci-app-tgeek-ui_1.3.4-3_all.ipk;;
- 25.12.*) PM=apk; FORMAT=apk; THEME=luci-theme-tgeek-1.3.4-r3.apk; APP=luci-app-tgeek-ui-1.3.4-r3.apk;;
+ 24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-4_all.ipk; APP=luci-app-tgeek-ui_1.3.4-4_all.ipk;;
+ 25.12.*) PM=apk; FORMAT=apk; THEME=luci-theme-tgeek-1.3.4-r4.apk; APP=luci-app-tgeek-ui-1.3.4-r4.apk;;
  *) echo "不支持的系统：$DISTRIB_RELEASE"; exit 1;;
 esac
 WORK=/tmp/tgeek-ui-offline
@@ -180,7 +184,7 @@ done
 )
 ```
 
-- **模式**显示 `mode=v1.3.0` 表示已选择独立引擎。这里的版本号是模式标识，UI 版本仍为 V1.3.4 正式版。
+- **模式**显示 `mode=v1.3.0` 表示已选择独立引擎。这里的版本号是模式标识，UI 版本仍为 V1.3.4-r4 正式版。
 - **服务**应显示 `running`。若模式已启用但服务未运行，执行 `/etc/init.d/tgeek-wireless-engine start`，再运行上面的检查。
 - **采集**检查两个文件的更新时间，刷新 LuCI 网络拓扑，核对 AP 和终端归属。文件存在只说明有快照，不能证明本轮已取得终端。若仍为空，可在本机查看 `cat /var/run/tgeek-wireless/engine.json` 中的 `diagnostics`、`aps` 和 `clients`。分享输出前请遮盖设备信息，勿发送 AP 配置文件或密码。
 - 若显示 `mode=legacy`，请检查启用时的报错和已保存的 AP 连接。若 NX54 返回 `login-required`，启用引擎也无法代替设备授权，详见文末说明。
@@ -220,7 +224,7 @@ fi
 /usr/libexec/tgeek-wireless-engine-mode status
 ```
 
-确认两个包均为 1.3.4-r3（IPK 为 1.3.4-3）。主题路径应为 `/luci-static/tgeek`。核对 WAN 卡片的 net1 · eth1 映射和互联网节点，检查双 WAN 分别折叠、交换机端口和相邻 AP 换行。已有 [PVE 配对](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4/TGEEK-UI-PVE-Install.md) 无需重做。
+确认两个包均为 1.3.4-r4（IPK 为 1.3.4-4）。主题路径应为 `/luci-static/tgeek`。核对 WAN 卡片的 net1 · eth1 映射和互联网节点，检查双 WAN 分别折叠、交换机端口和相邻 AP 换行。已有 [PVE 配对](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4-r4/TGEEK-UI-PVE-Install.md) 无需重做。
 
 ## 切回原主题
 

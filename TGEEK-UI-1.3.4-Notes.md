@@ -1,8 +1,9 @@
-# TGEEK UI V1.3.4 正式版
+# TGEEK UI V1.3.4-r4 正式版
 
-[安装与升级](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4/TGEEK-UI-1.3.4-Install.md) · [启用独立无线引擎](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4/TGEEK-UI-1.3.4-Install.md#3-启用独立无线引擎)
+[在线和离线安装](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4-r4/TGEEK-UI-1.3.4-Install.md) · [启用无线引擎](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4-r4/TGEEK-UI-1.3.4-Install.md#3-启用独立无线引擎)
 
-- OpenWrt 24.10 使用 IPK 1.3.4-3，25.12 使用 APK 1.3.4-r3。请使用本次发布的公钥和校验文件。
-- 在线和离线安装命令会启用 TGEEK 主题。首次安装默认沿用旧版采集，升级保留无线引擎开关。保存 AP 连接后按手册第 3 节启用并验证。
-- 软件下载支持按应用检查更新，加入 TGEEK DNS Engine。
-- H3C NX54 EasyMesh 只读采集仍为预览，要求 OpenWrt 已获访问权限。暂不支持管理密码自动登录。
+打开「软件下载 → 内置应用 → 网络与安全」，单独勾选 TGEEK MosDNS Rules 并确认安装。原版 MosDNS 继续独立安装。新安装不会自动应用规则，安装后打开「服务 → TGEEK MosDNS Rules」配置。
+
+后续点击「检查更新」，有更新时核对当前版本及目标版本，点击该行「更新」。程序只跟踪 [官方仓库](https://github.com/yuanyunxing-crypto/tgeek-mosdns-rules) 的最新正式发行，需直连 GitHub API 及发布文件。仅支持 x86/64 的 24.10.x 和 25.12.x。安装时从现有源补齐依赖。下载包按同一发行的 SHA256SUMS 核验，第三方 APK 使用单次本地免签，仅在信任发布者时确认。操作前备份规则和配置。旧 TGEEK MosDNS 不会自动卸载或迁移，不要同时接管 DNS。
+
+OpenWrt 24.10 使用 1.3.4-4 IPK，25.12 使用 1.3.4-r4 APK。请使用同批次公钥及校验文件。r4 测试包与本版的包版本相同，已安装测试包的设备无需重复安装。H3C NX54 仍需 OpenWrt 已有访问权限。
