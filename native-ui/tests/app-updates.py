@@ -33,7 +33,7 @@ for pm,rel,suffix in [('apk','25.12.6','-1.0.4-r1.apk'),('opkg','24.10.8','_1.0.
  name=pkg+suffix
  meta=dict(tag_name='v1.0.4',draft=False,prerelease=False,assets=[dict(name=name,digest='sha256:'+'a'*64),dict(name='SHA256SUMS')])
  manifest='a'*64+'  '+name
- g['download']=lambda url:json.dumps(meta) if url.endswith('/latest') else manifest
+ g['download']=lambda url:json.dumps([meta]) if '/releases?' in url else manifest
  g['newer']=lambda pm,a,b:a>b
  with tempfile.TemporaryDirectory() as folder:
   g['CACHE']=Path(folder)/'plans'
@@ -89,7 +89,7 @@ for key,pm,rel,pkg,name,version in [
  except ValueError:pass
  bad=dict(meta);bad['prerelease']=True
  g['download']=lambda url,m=bad:json.dumps(m)
- try:g['github_asset'](key,pm,rel,'x86_64','x86_64');raise AssertionError('prerelease accepted')
+ try:g['github_asset'](key,pm,rel,'x86_64','x86_64');raise AssertionError('preview without matching digest accepted')
  except ValueError:pass
 print('Dynamic TGEEK Release asset tests passed')
 
@@ -99,9 +99,27 @@ try:g['github_asset']('device-routing','apk','25.12.6','x86_64','x86_64');raise 
 except subprocess.CalledProcessError:pass
 
 # Unsigned APKs are never selected when a signed asset is available.
-g['download']=lambda url:json.dumps({'tag_name':'v0.1.8','draft':False,'prerelease':False,'assets':[
+g['download']=lambda url:json.dumps([{'tag_name':'v0.1.8','draft':False,'prerelease':True,'assets':[
  {'name':'luci-app-tgeek-nikki-0.1.8-r1-unsigned.apk','digest':'sha256:'+'d'*64},
  {'name':'luci-app-tgeek-nikki-0.1.8-r1.apk','digest':'sha256:'+'e'*64}
-]})
+]}])
 ver,row=g['github_asset']('device-routing','apk','25.12.6','x86_64','x86_64')
 assert row[7]=='luci-app-tgeek-nikki-0.1.8-r1.apk' and row[9]=='e'*64
+
+
+# Development preview Releases are eligible when they are the newest matching build.
+preview={'tag_name':'v1.3.1-preview.2','draft':False,'prerelease':True,'assets':[
+ {'name':'luci-app-tgeek-login_1.3.1-preview.2_openwrt-25.12.6_x86_64.apk','digest':'sha256:'+'f'*64}
+]}
+stable={'tag_name':'v1.3.0','draft':False,'prerelease':False,'assets':[
+ {'name':'luci-app-tgeek-login_1.3.0_openwrt-25.12.6_x86_64.apk','digest':'sha256:'+'a'*64}
+]}
+g['download']=lambda url:json.dumps([preview,stable])
+ver,row=g['github_asset']('login','apk','25.12.6','x86_64','x86_64')
+assert ver=='1.3.1-preview.2' and row[7].startswith('luci-app-tgeek-login_1.3.1-preview.2')
+# Draft releases are excluded even when newer than a preview.
+draft=dict(preview,tag_name='v9.9.9-preview.1',draft=True)
+g['download']=lambda url:json.dumps([draft,preview,stable])
+ver,row=g['github_asset']('login','apk','25.12.6','x86_64','x86_64')
+assert ver=='1.3.1-preview.2'
+print('Stable and development preview Release selection tests passed')
