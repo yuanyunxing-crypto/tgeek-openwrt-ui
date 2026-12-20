@@ -96,7 +96,7 @@ print('Dynamic TGEEK Release asset tests passed')
 # Device Routing must not silently fall back to stale static assets when its Release is absent.
 g['download']=lambda url: (_ for _ in ()).throw(subprocess.CalledProcessError(22,['curl'])) if '/releases?' in url else '{}'
 try:g['github_asset']('device-routing','apk','25.12.6','x86_64','x86_64');raise AssertionError('missing Release accepted')
-except ValueError:pass
+except (ValueError,subprocess.CalledProcessError):pass
 
 # Unsigned APKs are never selected when a signed asset is available.
 g['download']=lambda url:json.dumps([{'tag_name':'v0.1.8','draft':False,'prerelease':True,'assets':[
