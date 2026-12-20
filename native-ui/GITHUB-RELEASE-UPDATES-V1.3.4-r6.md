@@ -28,8 +28,8 @@
 
 ## 当前仓库前置条件
 
-- Nikki Device Routing 仓库当前未返回 GitHub Release（latest endpoint 404），虽有 release/ 目录文件，但目录文件不等于 GitHub Release。要纳入真正的 Release 动态更新，必须先在该插件仓库发布正式 Release 并上传 IPK/APK 与 SHA256。
-- Firewall Fix 使用 tar.gz 安装脚本，不是普通 IPK/APK。更新必须保留“下载、SHA256 校验、预检、用户确认、维护窗口执行、verify”流程，不允许检查更新后自动执行修复脚本。
+- Nikki Device Routing 已加入动态 Release 检查配置，但当前仓库未返回 GitHub Release（latest endpoint 404）；虽有 release/ 目录文件，但目录文件不等于 GitHub Release。因此更新检查会明确报错，不会回退到旧静态资产。要启用动态更新，必须先在该插件仓库发布正式 Release 并上传 IPK/APK 与 SHA256。
+- Firewall Fix 使用 tar.gz 安装脚本，不是普通 IPK/APK，当前仍按手动暂存/维护流程处理，不进入自动安装更新按钮。后续需单独实现 Release 版本状态、下载、SHA256 校验、预检、用户确认、维护窗口执行和 verify，绝不允许检查更新后自动执行修复脚本。
 - Login 当前正式 Release 为 v1.3.0；MosDNS Rules 为 v1.0.4；DDNS 为 v0.3.2-1；WAN Guard 为 v1.3.0；Firewall Fix 已有 v1.1.3 Release。版本读取必须来自 Release API，而不是 README 或静态清单。
 
 ## 验收
