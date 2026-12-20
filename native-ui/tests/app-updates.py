@@ -123,3 +123,19 @@ g['download']=lambda url:json.dumps([draft,preview,stable])
 ver,row=g['github_asset']('login','apk','25.12.6','x86_64','x86_64')
 assert ver=='1.3.1-preview.2'
 print('Stable and development preview Release selection tests passed')
+
+
+# Exercise actual repository naming conventions, including Release tags with a v prefix.
+for key,pm,rel,arch,target,asset,ver in [
+ ('login','apk','25.12.6','x86_64','x86_64','luci-app-tgeek-login_1.3.0_openwrt-25.12.6_x86_64.apk','1.3.0'),
+ ('login','opkg','24.10.8','x86_64','x86_64','luci-app-tgeek-login_1.3.0_openwrt-24.10.8_x86_64.ipk','1.3.0'),
+ ('ddns','apk','25.12.6','x86_64','x86_64','luci-app-tgeekddns-0.3.2-r4.apk','0.3.2-r4'),
+ ('ddns','opkg','24.10.8','x86_64','x86_64','luci-app-tgeekddns_0.3.2-1_all.ipk','0.3.2-1'),
+ ('wan-guard','apk','25.12.6','x86_64','x86_64','luci-app-tgeek-wan-guard-1.3.0-r1.apk','1.3.0-r1'),
+ ('wan-guard','opkg','24.10.8','x86_64','x86_64','tgeek-wan-guard_1.3.0_all.ipk','1.3.0')
+]:
+ meta={'tag_name':'v1.3.0','draft':False,'prerelease':False,'assets':[{'name':asset,'digest':'sha256:'+'b'*64}]}
+ g['download']=lambda url,m=meta:json.dumps([m])
+ got,row=g['github_asset'](key,pm,rel,arch,target)
+ assert got==ver and row[7]==asset
+print('Real repository asset naming tests passed')
