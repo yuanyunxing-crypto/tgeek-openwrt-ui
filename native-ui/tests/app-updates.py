@@ -94,3 +94,8 @@ for key,pm,rel,pkg,name,version in [
  try:g['github_asset'](key,pm,rel,'x86_64','x86_64');raise AssertionError('prerelease accepted')
  except ValueError:pass
 print('Dynamic TGEEK Release asset tests passed')
+
+# Device Routing must not silently fall back to stale static assets when its Release is absent.
+g['download']=lambda url: (_ for _ in ()).throw(subprocess.CalledProcessError(22,['curl'])) if url.endswith('/releases/latest') else '{}'
+try:g['github_asset']('device-routing','apk','25.12.6','x86_64','x86_64');raise AssertionError('missing Release accepted')
+except subprocess.CalledProcessError:pass
