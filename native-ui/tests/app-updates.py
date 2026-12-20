@@ -14,7 +14,7 @@ for pm,rel in [('apk','25.12.6'),('opkg','24.10.8')]:
   g['readfeed']=lambda pm:{'luci-app-sqm':['1.0-r1','1.0-r3']}
   def call(op,key='',token='',v='3'):
    buf=io.StringIO()
-   with patch.object(sys,'argv',['test',op,pm,rel,'x86_64','x86_64','6','ok',key,token]),patch.object(sys,'stdin',io.StringIO('tgeek-dns-engine 2.1.0-r4\nluci-app-sqm 1.0-r2\n')),contextlib.redirect_stdout(buf):
+   with patch.object(sys,'argv',['test',op,pm,rel,'x86_64','x86_64','6','ok',key,token]),patch.object(sys,'stdin',io.StringIO('tgeek-dns-engine 2.1.0-r4\nluci-app-sqm 1.0-r'+v+'\n')),contextlib.redirect_stdout(buf):
     g['main']()
    return buf.getvalue()
   call('check')
