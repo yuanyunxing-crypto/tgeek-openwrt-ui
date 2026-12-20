@@ -2,6 +2,7 @@ login|package|luci-app-tgeek-login|-|-|TGEEK Login
 nikki|bundle|mihomo-meta nikki luci-app-nikki|-|-|Nikki
 device-routing|package|luci-app-tgeek-nikki|-|luci-app-nikki|Nikki Device Routing
 mosdns-base|bundle|mosdns geo2txt v2ray-geoip v2ray-geosite luci-app-mosdns|-|-|MosDNS (base)
+mosdns-rules|package|luci-app-tgeek-mosdns-rules|-|-|TGEEK MosDNS Rules
 dns-engine|package|tgeek-dns-engine|-|-|TGEEK DNS Engine · 2.1.0-r4 预览版
 ddns|package|luci-app-tgeekddns|-|-|TGEEK DDNS
 firewall-fix|stage|-|-|-|Firewall Fix

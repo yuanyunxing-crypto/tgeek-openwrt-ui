@@ -25,7 +25,10 @@ return baseclass.extend({
   const error=e=>{msg.textContent=e.message||String(e)};
   function refresh(){
    if(disposed||loading)return Promise.resolve();
-   loading=true;return status().then(check).then(v=>{data=v;draw();msg.textContent=''}).catch(error).finally(()=>loading=false)
+   loading=true;return status().then(check).then(v=>{const retired=url=>/^https:\/\/github\.com\/yuanyunxing-crypto\/tgeek-mosdns(?:\.git)?(?:\/|$)/i.test(url||'');
+    const old=new Set(v.sources.filter(s=>retired(s.url)).map(s=>s.id));
+    data={...v,apps:v.apps.filter(a=>!(a.kind==='stage'&&a.label==='TGEEK MosDNS'&&(!a.source||old.has(a.source)||(a.assets||[]).some(x=>retired(x.url)))))};
+    draw();msg.textContent=''}).catch(error).finally(()=>loading=false)
   }
   function canWrite(){return writable&&!isBusy()}
   function confirm(title,body,action){

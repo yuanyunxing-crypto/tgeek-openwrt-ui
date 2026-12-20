@@ -66,6 +66,10 @@ classify() {
   matches=$(matching "$id"); [ -n "$matches" ] || { state=unsupported; return; }
   mode=feed; return
  fi
+ if [ "$id" = mosdns-rules ]; then
+  if [ "$arch/$target" != x86_64/x86_64 ] || ! printf '%s' "$release" | grep -Eq '^(24[.]10|25[.]12)[.][0-9]+$'; then state=unsupported; fi
+  return
+ fi
  if [ "$mode" != official ]; then
   matches=$(matching "$id")
   if [ -z "$matches" ]; then state=unsupported; return; fi
@@ -192,11 +196,40 @@ fi
  sysupgrade -b "$backup/system-config.tar.gz" && [ -s "$backup/system-config.tar.gz" ] || return 1
  echo "配置备份 $backup"
 }
+rules_deps() {
+ set --
+ for dep in luci-base rpcd python3 curl bind-dig ca-bundle zstd; do
+  if [ -z "$(version "$dep")" ]; then set -- "$@" "$dep"; fi
+ done
+ if [ "$#" -gt 0 ]; then
+  native update || return 1
+  native install "$@" || return 1
+ fi
+ for tool in curl python3 dig zstd; do command -v "$tool" >/dev/null || return 1; done
+}
+rules_install() {
+ id=mosdns-rules
+ overlay_space && safe_install "$id" && rules_deps || return 1
+ plan rules ok >"$job/rules" || return 1
+ IFS='|' read -r ai ab ar aa at ak kind fname url sha <"$job/rules" || return 1
+ fetch_asset "$fname" "$url" "$sha" "$job" || return 1
+ if [ "$pm" = apk ]; then
+  apk add --simulate --no-network --allow-untrusted "$job/$fname" && apk add --no-network --allow-untrusted "$job/$fname" || return 1
+  expected=${fname#luci-app-tgeek-mosdns-rules-}; expected=${expected%.apk}
+ else
+  opkg --noaction install "$job/$fname" && opkg install "$job/$fname" || return 1
+  expected=${fname#luci-app-tgeek-mosdns-rules_}; expected=${expected%_all.ipk}
+ fi
+ load_installed
+ [ "$(version luci-app-tgeek-mosdns-rules)" = "$expected" ] || return 1
+ echo "TGEEK MosDNS Rules $expected 安装完成，请在服务菜单中配置"
+}
 upgrade_one() {
  id=$1
  op=install
  plan apply ok >"$job/plan" && [ -s "$job/plan" ] || { echo "检查结果失效，请重新检查"; return 1; }
  overlay_space || return 1
+ if [ "$id" = mosdns-rules ]; then safe_install "$id" && rules_deps || return 1; fi
  set --
  if grep -q '|' "$job/plan"; then
   IFS='|' read -r ai ab ar aa at ak kind fname url sha <"$job/plan" || return 1
@@ -214,7 +247,7 @@ upgrade_one() {
  else opkg --noaction "$op" "$@" >"$job/preflight" 2>&1 || { cat "$job/preflight"; return 1; }; fi
  cat "$job/preflight"
  if grep -Ei '(downgrad|removing|purging|upgrading (kernel|kmod-))' "$job/preflight"; then return 1; fi
- safe_install "$id" || return 1
+ [ "$id" = mosdns-rules ] || safe_install "$id" || return 1
  load_installed
  plan apply ok >"$job/recheck" && cmp -s "$job/plan" "$job/recheck" || return 1
  if [ "$pm" = apk ]; then apk add "$@" || return 1
@@ -232,6 +265,7 @@ worker() {
   check) rm -f "$BASE/updates.json"; source_state=ok; native update || source_state=failed; load_installed; plan check "$source_state"; return $? ;;
   update) upgrade_one "$1"; return $? ;;
  esac
+ if [ "$1" = mosdns-rules ]; then rules_install; return $?; fi
  : >"$job/install.args" || return 1
  : >"$job/official.args" || return 1
  : >"$job/i18n.args" || return 1
@@ -348,7 +382,7 @@ start() {
   update) [ "$#" = 2 ] && printf '%s' "$2" | grep -Eq '^[a-f0-9]{64}$' || fail "Invalid update"
    operation=update; proof=$2; set -- "$1"; locale=no-i18n ;;
  esac
- case " $* " in *" dns-engine "*) [ "$#" = 1 ] || fail "Select DNS Engine alone";; esac
+ case " $* " in *" mosdns-rules "*) [ "$#" = 1 ] || fail "Select TGEEK MosDNS Rules alone";; *" dns-engine "*) [ "$#" = 1 ] || fail "Select DNS Engine alone";; esac
  [ "$operation" = check ] || [ "$#" -ge 1 ] || fail "Invalid selection"
  case "$locale" in zh-cn|no-i18n) ;; *) fail "Invalid language option";; esac
  device; load_installed
@@ -393,3 +427,4 @@ case "$1" in
  start) shift; start "$@" ;;
  *) fail "Invalid operation" ;;
 esac
+
