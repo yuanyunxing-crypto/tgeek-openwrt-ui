@@ -153,3 +153,27 @@ for pm,rel,arch,target,kernel,tag,name,kind in [
 try:g['firewall_asset']('apk','25.12.6','aarch64_generic','aarch64_generic','6.12.112');raise AssertionError('unsupported Firewall target accepted')
 except ValueError:pass
 print('Firewall Fix Release detection tests passed')
+
+
+# A missing Nikki Release must not block another application's update plan.
+with tempfile.TemporaryDirectory() as folder:
+ folder=Path(folder)
+ (folder/'catalog.tsv').write_text(
+  'device-routing|package|luci-app-tgeek-nikki|-|-|Nikki Device Routing\n'
+  'ddns|package|luci-app-tgeekddns|-|-|TGEEK DDNS\n')
+ oldroot=g['ROOT']; olddownload=g['download']; oldnewer=g['newer']
+ g['ROOT']=folder
+ def isolated_download(url):
+  if 'tgeek-nikki-device-routing' in url:raise subprocess.CalledProcessError(22,['curl'])
+  return json.dumps([{'tag_name':'v0.3.3','draft':False,'prerelease':True,'assets':[
+   {'name':'luci-app-tgeekddns-0.3.3-r1.apk','digest':'sha256:'+'8'*64}
+  ]}])
+ g['download']=isolated_download
+ g['newer']=lambda pm,new,old:new!=old
+ reports={}
+ result=g['plans']('apk','25.12.6','x86_64','x86_64','6.12.112',None,
+  {'luci-app-tgeek-nikki':'0.1.8-r1','luci-app-tgeekddns':'0.3.2-r4'},reports=reports)
+ assert 'ddns' in result and 'device-routing' not in result
+ assert '检查失败' in reports['device-routing'] and '0.3.3-r1' in reports['ddns']
+ g['ROOT']=oldroot;g['download']=olddownload;g['newer']=oldnewer
+print('Independent plugin failure isolation tests passed')
