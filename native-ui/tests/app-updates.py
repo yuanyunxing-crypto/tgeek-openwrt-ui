@@ -139,3 +139,17 @@ for key,pm,rel,arch,target,asset,ver in [
  got,row=g['github_asset'](key,pm,rel,arch,target)
  assert got==ver and row[7]==asset
 print('Real repository asset naming tests passed')
+
+
+# Firewall Fix must resolve the right branch-specific Release asset and remain staged/scripted.
+for pm,rel,arch,target,kernel,tag,name,kind in [
+ ('opkg','24.10.8','x86_64','x86_64','6.6.119','V1.4.8','TGEEK-Firewall-Fix-V1.4.8.tar.gz','stage'),
+ ('apk','25.12.6','x86_64','x86_64','6.12.112','TGEEK-Docker-Firewall-Fix-V1.1.3','TGEEK-Docker-Firewall-Fix-V1.1.3.tar.gz','script')
+]:
+ meta={'tag_name':tag,'draft':False,'prerelease':False,'assets':[{'name':name,'digest':'sha256:'+'9'*64}]}
+ g['download']=lambda url,m=meta:json.dumps([m])
+ row=g['firewall_asset'](pm,rel,arch,target,kernel)
+ assert row[6]==kind and row[7]==name and row[9]=='9'*64
+try:g['firewall_asset']('apk','25.12.6','aarch64_generic','aarch64_generic','6.12.112');raise AssertionError('unsupported Firewall target accepted')
+except ValueError:pass
+print('Firewall Fix Release detection tests passed')
