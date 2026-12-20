@@ -66,3 +66,10 @@ bash /tmp/tgeek-pve-setup-pair.sh
 ## 版本与源码
 
 正式发布分支：[release/v1.3.3](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.3)；开发分支：[develop/v1.3.3-stable](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/develop/v1.3.3-stable)。历史正式版本仍保留，优先使用最新正式版而非 Preview。
+
+
+
+
+应用ui
+uci set luci.main.mediaurlbase='/luci-static/bootstrap'
+uci commit luci
