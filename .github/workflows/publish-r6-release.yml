@@ -1,0 +1,134 @@
+name: Publish TGEEK UI V1.3.4-r6 Stable Release
+
+on:
+  push:
+    branches:
+      - develop/v1.3.4-r6-unified-release-updater
+    paths:
+      - .github/workflows/publish-r6-release.yml
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: tgeek-ui-v1.3.4-r6-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: \${{ github.token }}
+      TAG: v1.3.4-r6
+      BUILD_RUN_ID: "50660797458"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download successful dual-system candidate artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name TGEEK-UI-V1.3.4-r6-Candidate \
+            --dir "$RUNNER_TEMP/candidate"
+          test -s "$RUNNER_TEMP/candidate/24.10/SHA256SUMS"
+          test -s "$RUNNER_TEMP/candidate/25.12/SHA256SUMS"
+
+      - name: Verify all packages and prepare release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          C="$RUNNER_TEMP/candidate"
+          A="$RUNNER_TEMP/release-assets"
+          mkdir -p "$A"
+          (cd "$C/24.10" && sha256sum -c SHA256SUMS)
+          (cd "$C/25.12" && sha256sum -c SHA256SUMS)
+          test -s "$C/25.12/tgeek-ui-v1.3.4-r6.pem"
+          cp "$C/24.10/"*.ipk "$A/"
+          cp "$C/25.12/"*.apk "$A/"
+          cp "$C/25.12/tgeek-ui-v1.3.4-r6.pem" "$A/"
+          cp "$C/24.10/SHA256SUMS" "$A/SHA256SUMS-IPK"
+          cp "$C/25.12/SHA256SUMS" "$A/SHA256SUMS-APK"
+          (cd "$A" && sha256sum -c SHA256SUMS-IPK && sha256sum -c SHA256SUMS-APK)
+
+      - name: Generate installation guide and release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          A="$RUNNER_TEMP/release-assets"
+          cat > "$A/TGEEK-UI-1.3.4-r6-Install.md" <<'GUIDE'
+          # TGEEK UI V1.3.4-r6 正式版安装说明
+
+          支持 OpenWrt 24.10.x（IPK/opkg）及 OpenWrt 25.12.x（APK/apk）。本次包适用于 x86_64 构建目标。请先备份配置，并确认有本地或带外管理通道；不要在远程唯一管理链路上进行首次升级。
+
+          ## OpenWrt 24.10.x
+
+          下载本 Release 的 luci-app-tgeek-ui_1.3.4-6_all.ipk、luci-theme-tgeek_1.3.4-6_all.ipk 和 SHA256SUMS-IPK，将校验文件改名为 SHA256SUMS 后执行：
+
+          \`\`\`sh
+          cd /tmp
+          sha256sum -c SHA256SUMS
+          opkg install ./luci-theme-tgeek_1.3.4-6_all.ipk ./luci-app-tgeek-ui_1.3.4-6_all.ipk
+          \`\`\`
+
+          ## OpenWrt 25.12.x
+
+          下载本 Release 的两个 APK、tgeek-ui-v1.3.4-r6.pem、SHA256SUMS-APK。将校验文件改名为 SHA256SUMS 后执行：
+
+          \`\`\`sh
+          cd /tmp
+          sha256sum -c SHA256SUMS
+          mkdir -p /etc/apk/keys
+          cp tgeek-ui-v1.3.4-r6.pem /etc/apk/keys/
+          chmod 644 /etc/apk/keys/tgeek-ui-v1.3.4-r6.pem
+          apk verify ./luci-theme-tgeek-1.3.4-r6.apk ./luci-app-tgeek-ui-1.3.4-r6.apk
+          apk add --no-network ./luci-theme-tgeek-1.3.4-r6.apk ./luci-app-tgeek-ui-1.3.4-r6.apk
+          \`\`\`
+
+          ## 注意事项
+
+          - 先核对系统版本、架构、磁盘空间及依赖；不支持的设备不要强制安装。
+          - 安装完成后刷新 LuCI 页面；无需例行重启路由器。
+          - 本次更新器支持插件 Stable/Preview/Beta/RC Release 检测；单个插件 Release 不可用时应显示独立错误，不阻断其他插件。
+          - Nikki Device Routing 仓库尚无 GitHub Release 时会显示未发布状态；不阻断 TGEEK UI 安装及其他插件更新。
+          - TGEEK DNS Engine 不属于本版统一更新清单，不会被自动安装、更新或卸载。
+          - Firewall Fix 只下载并校验候选脚本；执行必须由管理员单独确认并安排维护窗口，不会自动执行。
+          - 首次升级建议先在测试设备验证 LuCI 菜单、软件中心、插件版本检查和回退流程。
+          GUIDE
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          ## TGEEK UI V1.3.4-r6 — 正式版
+
+          ### 本版更新
+          - 统一自研插件 GitHub Release 动态更新机制。
+          - 支持 Stable、Preview、Beta、RC；排除 Draft。
+          - 单个插件 Release 缺失或校验失败不影响其他插件。
+          - 支持 OpenWrt 24.10 IPK 与 OpenWrt 25.12 APK。
+          - 更新资产匹配系统版本及架构，并强制 SHA256 校验。
+          - Firewall Fix 仅下载、校验及暂存；执行仍需管理员人工确认。
+          - TGEEK DNS Engine 已从统一软件更新范围排除，不自动操作其安装状态。
+
+          ### 兼容与注意
+          - 本次 CI 候选包已通过双系统构建、APK 签名及 SHA256 校验。
+          - Nikki Device Routing 已纳入更新管理；其独立仓库尚无 GitHub Release 时显示未发布，不阻断本版发布。
+          - 首次升级请阅读随附安装说明，并先在测试设备验证。
+          NOTES
+
+      - name: Refuse duplicate tag and publish official stable release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$TAG" "$RUNNER_TEMP/release-assets/"* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "TGEEK UI V1.3.4-r6" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --latest
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,isPrerelease,url,assets \
+            --jq '{tagName,isPrerelease,url,assets:[.assets[].name]}'
