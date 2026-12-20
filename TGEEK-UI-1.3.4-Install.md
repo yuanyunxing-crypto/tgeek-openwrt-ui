@@ -1,4 +1,4 @@
-# TGEEK UI V1.3.4 Preview 2
+# TGEEK UI V1.3.4 正式版
 
 需要识别无线终端？保存 AP 连接后，请按[第 3 节启用独立无线引擎](#3-启用独立无线引擎)。
 
@@ -43,11 +43,11 @@ umask 077
 [ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
 . /etc/openwrt_release
 case "$DISTRIB_RELEASE" in
- 24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-2_all.ipk; APP=luci-app-tgeek-ui_1.3.4-2_all.ipk;;
- 25.12.*) PM=apk; FORMAT=apk; THEME=luci-theme-tgeek-1.3.4-r2.apk; APP=luci-app-tgeek-ui-1.3.4-r2.apk;;
+ 24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-3_all.ipk; APP=luci-app-tgeek-ui_1.3.4-3_all.ipk;;
+ 25.12.*) PM=apk; FORMAT=apk; THEME=luci-theme-tgeek-1.3.4-r3.apk; APP=luci-app-tgeek-ui-1.3.4-r3.apk;;
  *) echo "不支持的系统：$DISTRIB_RELEASE"; exit 1;;
 esac
-BASE="https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.3.4-preview.2/release/v1.3.4-preview.2/$FORMAT"
+BASE="https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/release/v1.3.4/release/v1.3.4/$FORMAT"
 WORK="$(mktemp -d /tmp/tgeek-ui-v1.3.4.XXXXXX)"
 cd "$WORK"
 fetch() {
@@ -98,7 +98,7 @@ echo "安装完成，文件保留：$WORK"
 
 ## 2. 离线安装
 
-按系统从 [24.10 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4-preview.2/release/v1.3.4-preview.2/ipk) 或 [25.12 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4-preview.2/release/v1.3.4-preview.2/apk) 下载同目录两个包和 SHA256SUMS。APK 还需同目录 tgeek-ui-v1.3.4.pem。通过 SCP 上传到新建的 /tmp/tgeek-ui-offline，确保已安装依赖。若从 Release 下载，先将对应的 SHA256SUMS-IPK 或 SHA256SUMS-APK 改名为 SHA256SUMS。
+按系统从 [24.10 IPK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4/release/v1.3.4/ipk) 或 [25.12 APK](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.4/release/v1.3.4/apk) 下载同目录两个包和 SHA256SUMS。APK 还需同目录 tgeek-ui-v1.3.4.pem。通过 SCP 上传到新建的 /tmp/tgeek-ui-offline，确保已安装依赖。若从 Release 下载，先将对应的 SHA256SUMS-IPK 或 SHA256SUMS-APK 改名为 SHA256SUMS。
 
 ```sh
 (
@@ -107,8 +107,8 @@ umask 077
 [ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
 . /etc/openwrt_release
 case "$DISTRIB_RELEASE" in
- 24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-2_all.ipk; APP=luci-app-tgeek-ui_1.3.4-2_all.ipk;;
- 25.12.*) PM=apk; FORMAT=apk; THEME=luci-theme-tgeek-1.3.4-r2.apk; APP=luci-app-tgeek-ui-1.3.4-r2.apk;;
+ 24.10.*) PM=opkg; FORMAT=ipk; THEME=luci-theme-tgeek_1.3.4-3_all.ipk; APP=luci-app-tgeek-ui_1.3.4-3_all.ipk;;
+ 25.12.*) PM=apk; FORMAT=apk; THEME=luci-theme-tgeek-1.3.4-r3.apk; APP=luci-app-tgeek-ui-1.3.4-r3.apk;;
  *) echo "不支持的系统：$DISTRIB_RELEASE"; exit 1;;
 esac
 WORK=/tmp/tgeek-ui-offline
@@ -180,10 +180,24 @@ done
 )
 ```
 
-- **模式**显示 `mode=v1.3.0` 表示已选择独立引擎。这里的版本号是模式标识，UI 版本仍为 V1.3.4 Preview 2。
+- **模式**显示 `mode=v1.3.0` 表示已选择独立引擎。这里的版本号是模式标识，UI 版本仍为 V1.3.4 正式版。
 - **服务**应显示 `running`。若模式已启用但服务未运行，执行 `/etc/init.d/tgeek-wireless-engine start`，再运行上面的检查。
 - **采集**检查两个文件的更新时间，刷新 LuCI 网络拓扑，核对 AP 和终端归属。文件存在只说明有快照，不能证明本轮已取得终端。若仍为空，可在本机查看 `cat /var/run/tgeek-wireless/engine.json` 中的 `diagnostics`、`aps` 和 `clients`。分享输出前请遮盖设备信息，勿发送 AP 配置文件或密码。
 - 若显示 `mode=legacy`，请检查启用时的报错和已保存的 AP 连接。若 NX54 返回 `login-required`，启用引擎也无法代替设备授权，详见文末说明。
+
+### 日常使用与排查
+
+启用后由服务定期采集。打开「网络拓扑」，展开 AP，核对已知无线设备是否出现在实际连接的节点下。切换 AP 后等待下一轮采集再刷新。无需每次开机重新启用。
+
+如果华硕 AiMesh 显示“当前客户端表本轮可读”，拓扑却显示无线 0，可在 OpenWrt 上执行以下检查。最后一条会使用已保存的配置向华硕设备查询一次。
+
+```sh
+/usr/libexec/tgeek-wireless-engine-mode status
+/etc/init.d/tgeek-wireless-engine status
+lua /usr/share/tgeek-wireless-engine/diagnose-asus.lua
+```
+
+若为 `mode=legacy`，先执行本节上方的启用命令。若为 `running`，对照诊断中的 `clients` 和快照里的 `current_rows`、`last_success`。客户端总数可能包括有线记录，`MATCHED_DIAGNOSTIC_ROWS` 也不代表无线设备总数。若实时查询有数据但快照时间不再更新，可执行 `/etc/init.d/tgeek-wireless-engine restart` 仅重启采集服务，再检查快照。
 
 ### 可选：恢复旧版采集
 
@@ -206,7 +220,7 @@ fi
 /usr/libexec/tgeek-wireless-engine-mode status
 ```
 
-确认两个包均为 1.3.4-r2（IPK 为 1.3.4-2）。主题路径应为 `/luci-static/tgeek`。核对 WAN 卡片的 net1 · eth1 映射和互联网节点，检查双 WAN 分别折叠、交换机端口和相邻 AP 换行。已有 [PVE 配对](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4-preview.2/TGEEK-UI-PVE-Install.md) 无需重做。
+确认两个包均为 1.3.4-r3（IPK 为 1.3.4-3）。主题路径应为 `/luci-static/tgeek`。核对 WAN 卡片的 net1 · eth1 映射和互联网节点，检查双 WAN 分别折叠、交换机端口和相邻 AP 换行。已有 [PVE 配对](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.4/TGEEK-UI-PVE-Install.md) 无需重做。
 
 ## 切回原主题
 
