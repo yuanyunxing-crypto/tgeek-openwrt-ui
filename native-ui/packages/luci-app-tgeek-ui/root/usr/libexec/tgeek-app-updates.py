@@ -45,7 +45,9 @@ def github_asset(key,pm,release,arch,target):
  candidates=[]
  for a in meta.get('assets',[]):
   name=a.get('name','')
-  if pm=='opkg':
+  if pm=='opkg' and key=='login':
+   m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]ipk',name)
+  elif pm=='opkg':
    m=re.fullmatch(re.escape(pkg)+r'_(.+)_all[.]ipk',name)
   elif key=='login':
    m=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-'+re.escape(release)+r'_'+re.escape(arch)+r'[.]apk',name)
