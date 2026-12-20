@@ -98,6 +98,28 @@ def rules_asset(pm,release,arch,target):
   return ver,[RULES,release.rsplit('.',1)[0],release,arch,target,'*','package',name,base+name,sums[0]]
  raise ValueError('没有找到匹配的正式版或开发预览版 MosDNS Rules 安装包')
 
+
+def firewall_asset(pm,release,arch,target,kernel):
+ if pm!=('apk' if release.startswith('25.') else 'opkg'):raise ValueError('包管理器不匹配')
+ if release.startswith('24.10.'):
+  prefix='TGEEK-Firewall-Fix-V'; kind='stage'
+ elif release=='25.12.6' and arch=='x86_64' and target=='x86_64' and kernel=='6.12.112':
+  prefix='TGEEK-Docker-Firewall-Fix-V'; kind='script'
+ else:raise ValueError('当前系统没有经过验证的 Firewall Fix 资产')
+ repo='yuanyunxing-crypto/TGEEK-Firewall-Fix'
+ for meta in github_releases(repo):
+  for a in meta.get('assets',[]):
+   name=a.get('name','')
+   if not name.startswith(prefix) or not name.endswith('.tar.gz'):continue
+   digest=a.get('digest') or ''
+   if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest):continue
+   ver=name[len(prefix):-len('.tar.gz')]
+   if not valid(ver):continue
+   tag=meta.get('tag_name','')
+   url='https://github.com/'+repo+'/releases/download/'+tag+'/'+name
+   return [ 'firewall-fix',release.split('.')[0]+'.'+release.split('.')[1],release,arch,target,kernel,kind,name,url,digest[7:] ]
+ raise ValueError('GitHub Release 没有匹配的 Firewall Fix 脚本及 SHA256')
+
 def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
  result={}
  for key,mode,names,lang,req,label in rows(ROOT/'catalog.tsv'):
@@ -114,6 +136,10 @@ def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
    if key==RULES:
     v,asset=rules_asset(pm,release,arch,target)
     latest[PACKAGE]=v
+   elif key=='firewall-fix':
+    row=firewall_asset(pm,release,arch,target,kernel)
+    reports[key]='最新版本 '+row[7]+' · '+('已校验，维护窗口内手动执行' if row[6]=='script' else '已校验，仅暂存不自动执行')
+    continue
    elif key in RELEASES:
     v,asset=github_asset(key,pm,release,arch,target)
     latest[pkgs[0]]=v
@@ -159,6 +185,9 @@ def main():
  proxy=source.endswith("+proxy")
  source=source.split("+")[0]
  installed=dict(x.split()[:2] for x in sys.stdin if len(x.split())>=2)
+ if op=='firewall-assets':
+  print('|'.join(firewall_asset(pm,release,arch,target,kernel)))
+  return
  if op=='rules':
   ver,row=rules_asset(pm,release,arch,target)
   if PACKAGE in installed:sys.exit('已安装，请检查更新')
