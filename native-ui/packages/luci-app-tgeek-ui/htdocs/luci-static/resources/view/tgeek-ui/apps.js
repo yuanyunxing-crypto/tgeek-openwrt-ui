@@ -110,7 +110,7 @@ return view.extend({
     else if(previous)return Promise.all([updateApps(),custom?.refresh()]);
    }).catch(e=>{if(!disposed){statusNode.textContent=e.message;busy=false;sync();refresh.disabled=false}});
   }
-  all.addEventListener('change',()=>{checked.clear();if(all.checked)controls.filter(c=>eligible(c.app)&&!['dns-engine','mosdns-rules'].includes(c.app.id)&&c.app.mode!=='stage'&&c.app.mode!=='script').forEach(c=>checked.add(c.app.id));sync()});
+  all.addEventListener('change',()=>{checked.clear();if(all.checked)controls.filter(c=>eligible(c.app)&&c.app.id!=='mosdns-rules'&&c.app.mode!=='stage'&&c.app.mode!=='script').forEach(c=>checked.add(c.app.id));sync()});
   refresh.addEventListener('click',()=>{refresh.disabled=true;Promise.all([updateApps(),refreshJob(),custom?.refresh()]).finally(()=>{refresh.disabled=false})});
   install.addEventListener('click',()=>{
    if(busy||!writable||!checked.size)return;
