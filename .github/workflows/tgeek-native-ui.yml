@@ -82,6 +82,14 @@ jobs:
           python3 native-ui/tests/pve-environment.py
           sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-pve-environment
           python3 native-ui/tests/app-updates.py
+          for tuple in 'apk 25.12.6' 'opkg 24.10.8'; do
+            python3 native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-app-updates.py rules $tuple x86_64 x86_64 6 ok < /dev/null > "$RUNNER_TEMP/rules.meta"
+            url=$(cut -d'|' -f9 "$RUNNER_TEMP/rules.meta")
+            hash=$(cut -d'|' -f10 "$RUNNER_TEMP/rules.meta")
+            echo "$url"
+            curl -fsSL --retry 2 --max-time 60 --proto '=https' "$url" -o "$RUNNER_TEMP/rules.pkg"
+            echo "$hash  $RUNNER_TEMP/rules.pkg" | sha256sum -c -
+          done
           python3 native-ui/tests/switch-rates.py
           node --check native-ui/packages/luci-app-tgeek-ui/htdocs/luci-static/resources/tgeek-ui/pve-settings.js
       - name: Static source checks

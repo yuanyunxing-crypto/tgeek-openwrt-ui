@@ -27,7 +27,8 @@ class StaticChecks(unittest.TestCase):
     def test_manifest(self):
         directory = APP / "root/usr/share/tgeek-ui"
         catalog = [line.split("|") for line in (directory / "catalog.tsv").read_text().splitlines()]
-        self.assertEqual(len(catalog), 17)
+        self.assertEqual(len(catalog), 18)
+        self.assertIn(['mosdns-rules','package','luci-app-tgeek-mosdns-rules','-','-','TGEEK MosDNS Rules'], catalog)
         self.assertIn(['frpc', 'official', 'frpc luci-app-frpc', 'luci-i18n-frpc-zh-cn', '-', 'FRPC'], catalog)
         self.assertEqual(len({row[0] for row in catalog}), len(catalog))
         self.assertTrue(all(len(row) == 6 for row in catalog))
