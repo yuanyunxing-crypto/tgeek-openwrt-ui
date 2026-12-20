@@ -33,6 +33,7 @@ RELEASES={
  'login':('yuanyunxing-crypto/luci-app-tgeek-login','luci-app-tgeek-login'),
  'ddns':('yuanyunxing-crypto/tgeek-ddns-openwrt','luci-app-tgeekddns'),
  'wan-guard':('yuanyunxing-crypto/TGEEK-WAN-Guard','luci-app-tgeek-wan-guard'),
+ 'device-routing':('yuanyunxing-crypto/tgeek-nikki-device-routing','luci-app-tgeek-nikki'),
 }
 def github_asset(key,pm,release,arch,target):
  repo,pkg=RELEASES[key]
