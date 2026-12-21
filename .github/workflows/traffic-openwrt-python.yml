@@ -64,11 +64,12 @@ jobs:
           sudo chroot "$root" python3 -B /tmp/tgeek-lan-meter.py lan-test month 1 > "$RUNNER_TEMP/meter.log" 2>&1 &
           pid=$!
           for n in 1 2 3 4 5; do
-            [ ! -s "$root/var/run/tgeek-lan-bytes/snapshot" ] || break
+            sudo chroot "$root" test -s /var/run/tgeek-lan-bytes/snapshot && break
             sleep 1
           done
           cat "$RUNNER_TEMP/meter.log"
-          test -s "$root/var/run/tgeek-lan-bytes/snapshot"
-          grep -q '^TGEEK_LAN_METER' "$root/var/run/tgeek-lan-bytes/snapshot"
+          sudo chroot "$root" test -s /var/run/tgeek-lan-bytes/snapshot
+          sudo chroot "$root" grep -q '^TGEEK_LAN_METER' /var/run/tgeek-lan-bytes/snapshot
+          sudo chroot "$root" cat /var/run/tgeek-lan-bytes/status
           sudo kill "$pid" || :
           wait "$pid" || :
