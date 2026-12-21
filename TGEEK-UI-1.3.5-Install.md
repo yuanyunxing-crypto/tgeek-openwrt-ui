@@ -1,14 +1,21 @@
-# TGEEK UI V1.3.5-preview.1 预览版安装手册
+# TGEEK UI V1.3.5-preview.2 预览版安装手册
 
-[GitHub 预发布下载](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.5-preview.1) · [24.10 IPK 校验文件](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5-preview.1/SHA256SUMS-IPK) · [25.12 APK 校验文件](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5-preview.1/SHA256SUMS-APK)
+[GitHub 预发布下载](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.5-preview.2) · [24.10 IPK 校验文件](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5-preview.2/SHA256SUMS-IPK) · [25.12 APK 校验文件](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5-preview.2/SHA256SUMS-APK)
 
-**版本：V1.3.5-preview.1 预览版。** 支持 OpenWrt 24.10.x（IPK/opkg）及 25.12.x（APK/apk）。本次 Release 提供 x86_64 构建包。请勿将本版包、公钥或校验文件与旧版本混用。
+**版本：V1.3.5-preview.2 预览版。** 支持 OpenWrt 24.10.x（IPK/opkg）及 25.12.x（APK/apk）。本次 Release 提供 x86_64 构建包。请勿将本版包、公钥或校验文件与旧版本混用。
 
 [在线安装](#online) · [代理加速](#proxy) · [离线安装](#offline) · [主题](#theme) · [无线引擎](#wireless) · [流量统计](#meter) · [回退](#rollback)
 
 ## 一、版本内容与重要说明
 
 本次基于 r6 调整终端累计收发。默认开机后台计量，按路由器本地自然月清零。原有实时速率、在线判断和拓扑逻辑沿用 r6。IPK 与 APK 均为预览包，请先在测试设备验证。使用 GitHub Release 直连为首选，代理和离线方式任选一种。校验清单的摘要已固定在本页脚本中。
+
+### Preview 2 修复
+
+- 适配 OpenWrt 24.10 和 25.12 的 Python，修复部分系统缺少 `time.tzset()` 时流量服务无法启动的问题。自然月以设备本地时区计算。
+- 优化新服务首次安装的启动流程，避免因停止不存在的旧实例而出现误导性提示。
+- 更新期间会重启正在运行的流量服务，当前累计数据可能清零。Preview 1 未成功运行期间的流量无法补算。
+- APK 升级时若出现 `.apk-new` 配置文件，原有 AP 和交换机配置仍保留。检查前请勿覆盖原文件。
 
 ### 沿用 r6 的更新功能
 
@@ -49,8 +56,8 @@ set -eu
 umask 077
 [ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
 . /etc/openwrt_release
-BASE="https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5-preview.1"
-WORK="$(mktemp -d /tmp/tgeek-ui-v1.3.5-preview.1.XXXXXX)"
+BASE="https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5-preview.2"
+WORK="$(mktemp -d /tmp/tgeek-ui-v1.3.5-preview.2.XXXXXX)"
 cd "$WORK"
 
 fetch() {
@@ -64,8 +71,8 @@ fetch() {
 case "$DISTRIB_RELEASE" in
   24.10.*)
     PM=opkg
-    THEME=luci-theme-tgeek_1.3.5-1_all.ipk
-    APP=luci-app-tgeek-ui_1.3.5-1_all.ipk
+    THEME=luci-theme-tgeek_1.3.5-2_all.ipk
+    APP=luci-app-tgeek-ui_1.3.5-2_all.ipk
     fetch SHA256SUMS-IPK
     cp SHA256SUMS-IPK SHA256SUMS
     fetch "$THEME"
@@ -73,9 +80,9 @@ case "$DISTRIB_RELEASE" in
     ;;
   25.12.*)
     PM=apk
-    THEME=luci-theme-tgeek-1.3.5-r1.apk
-    APP=luci-app-tgeek-ui-1.3.5-r1.apk
-    KEY=tgeek-ui-v1.3.5-preview.1.pem
+    THEME=luci-theme-tgeek-1.3.5-r2.apk
+    APP=luci-app-tgeek-ui-1.3.5-r2.apk
+    KEY=tgeek-ui-v1.3.5-preview.2.pem
     fetch SHA256SUMS-APK
     cp SHA256SUMS-APK SHA256SUMS
     fetch "$THEME"
@@ -89,14 +96,14 @@ case "$DISTRIB_RELEASE" in
 esac
 
 case "$DISTRIB_RELEASE" in
-  24.10.*) SUM=eab1f9dcb260eab02d6efb356be313677db7ca7857ae8a4a0d33656b8cf7f5fd ;;
-  25.12.*) SUM=7f2ab53f23309348a3a88e7454a164f0a3fcf8635051d9b15a4a83be00ec87ea ;;
+  24.10.*) SUM=@IPK@ ;;
+  25.12.*) SUM=@APK@ ;;
   *) exit 1 ;;
 esac
 echo "$SUM  SHA256SUMS" | sha256sum -c -
 sha256sum -c SHA256SUMS
 
-BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.5-preview.1-backup.XXXXXX)"
+BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.5-preview.2-backup.XXXXXX)"
 mkdir -p "$BACKUP/etc/config"
 [ ! -d /etc/tgeek-panel ] || cp -a /etc/tgeek-panel "$BACKUP/etc/"
 for f in tgeek-panel tgeek-pve tgeek_meter luci; do
@@ -148,8 +155,8 @@ set -eu
 umask 077
 [ -z "$(uci -q changes luci)" ] || { echo "请先处理 LuCI 待提交的更改"; exit 1; }
 . /etc/openwrt_release
-BASE="https://gh-proxy.com/https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5-preview.1"
-WORK="$(mktemp -d /tmp/tgeek-ui-v1.3.5-preview.1-proxy.XXXXXX)"
+BASE="https://gh-proxy.com/https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5-preview.2"
+WORK="$(mktemp -d /tmp/tgeek-ui-v1.3.5-preview.2-proxy.XXXXXX)"
 cd "$WORK"
 
 fetch() {
@@ -159,8 +166,8 @@ fetch() {
 case "$DISTRIB_RELEASE" in
   24.10.*)
     PM=opkg
-    THEME=luci-theme-tgeek_1.3.5-1_all.ipk
-    APP=luci-app-tgeek-ui_1.3.5-1_all.ipk
+    THEME=luci-theme-tgeek_1.3.5-2_all.ipk
+    APP=luci-app-tgeek-ui_1.3.5-2_all.ipk
     fetch SHA256SUMS-IPK
     cp SHA256SUMS-IPK SHA256SUMS
     fetch "$THEME"
@@ -168,9 +175,9 @@ case "$DISTRIB_RELEASE" in
     ;;
   25.12.*)
     PM=apk
-    THEME=luci-theme-tgeek-1.3.5-r1.apk
-    APP=luci-app-tgeek-ui-1.3.5-r1.apk
-    KEY=tgeek-ui-v1.3.5-preview.1.pem
+    THEME=luci-theme-tgeek-1.3.5-r2.apk
+    APP=luci-app-tgeek-ui-1.3.5-r2.apk
+    KEY=tgeek-ui-v1.3.5-preview.2.pem
     fetch SHA256SUMS-APK
     cp SHA256SUMS-APK SHA256SUMS
     fetch "$THEME"
@@ -184,13 +191,13 @@ case "$DISTRIB_RELEASE" in
 esac
 
 case "$DISTRIB_RELEASE" in
-  24.10.*) SUM=eab1f9dcb260eab02d6efb356be313677db7ca7857ae8a4a0d33656b8cf7f5fd ;;
-  25.12.*) SUM=7f2ab53f23309348a3a88e7454a164f0a3fcf8635051d9b15a4a83be00ec87ea ;;
+  24.10.*) SUM=@IPK@ ;;
+  25.12.*) SUM=@APK@ ;;
   *) exit 1 ;;
 esac
 echo "$SUM  SHA256SUMS" | sha256sum -c -
 sha256sum -c SHA256SUMS
-BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.5-preview.1-backup.XXXXXX)"
+BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.5-preview.2-backup.XXXXXX)"
 mkdir -p "$BACKUP/etc/config"
 [ ! -d /etc/tgeek-panel ] || cp -a /etc/tgeek-panel "$BACKUP/etc/"
 for f in tgeek-panel tgeek-pve tgeek_meter luci; do
@@ -229,10 +236,10 @@ echo "安装完成。配置备份：$BACKUP"
 <a id="offline"></a>
 ## 五、离线安装
 
-在电脑浏览器打开 [V1.3.5-preview.1 GitHub Release](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.5-preview.1)，按系统下载同一 Release 的全部必需文件：
+在电脑浏览器打开 [V1.3.5-preview.2 GitHub Release](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.5-preview.2)，按系统下载同一 Release 的全部必需文件：
 
-- **OpenWrt 24.10：** luci-app-tgeek-ui_1.3.5-1_all.ipk、luci-theme-tgeek_1.3.5-1_all.ipk、SHA256SUMS-IPK。
-- **OpenWrt 25.12：** luci-app-tgeek-ui-1.3.5-r1.apk、luci-theme-tgeek-1.3.5-r1.apk、SHA256SUMS-APK、tgeek-ui-v1.3.5-preview.1.pem。
+- **OpenWrt 24.10：** luci-app-tgeek-ui_1.3.5-2_all.ipk、luci-theme-tgeek_1.3.5-2_all.ipk、SHA256SUMS-IPK。
+- **OpenWrt 25.12：** luci-app-tgeek-ui-1.3.5-r2.apk、luci-theme-tgeek-1.3.5-r2.apk、SHA256SUMS-APK、tgeek-ui-v1.3.5-preview.2.pem。
 
 在路由器创建目录并通过 SCP 上传：
 
@@ -253,19 +260,19 @@ umask 077
 [ -z "$(uci -q changes luci)" ] || exit 1
 cd /tmp/tgeek-ui-offline
 case "$DISTRIB_RELEASE" in
-  24.10.*) SUM=eab1f9dcb260eab02d6efb356be313677db7ca7857ae8a4a0d33656b8cf7f5fd ;;
-  25.12.*) SUM=7f2ab53f23309348a3a88e7454a164f0a3fcf8635051d9b15a4a83be00ec87ea ;;
+  24.10.*) SUM=@IPK@ ;;
+  25.12.*) SUM=@APK@ ;;
   *) exit 1 ;;
 esac
 echo "$SUM  SHA256SUMS" | sha256sum -c -
 sha256sum -c SHA256SUMS
-BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.5-preview.1-backup.XXXXXX)"
+BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.5-preview.2-backup.XXXXXX)"
 mkdir -p "$BACKUP/etc/config"
 [ ! -d /etc/tgeek-panel ] || cp -a /etc/tgeek-panel "$BACKUP/etc/"
 for f in tgeek-panel tgeek-pve tgeek_meter luci; do
   [ ! -f "/etc/config/$f" ] || cp -p "/etc/config/$f" "$BACKUP/etc/config/"
 done
-opkg install ./luci-theme-tgeek_1.3.5-1_all.ipk ./luci-app-tgeek-ui_1.3.5-1_all.ipk
+opkg install ./luci-theme-tgeek_1.3.5-2_all.ipk ./luci-app-tgeek-ui_1.3.5-2_all.ipk
 [ "$(uci -q get luci.themes.TGEEK)" = /luci-static/tgeek ] && [ -d /www/luci-static/tgeek ] || exit 1
 uci set luci.main.mediaurlbase=/luci-static/tgeek
 uci commit luci
@@ -285,22 +292,22 @@ umask 077
 [ -z "$(uci -q changes luci)" ] || exit 1
 cd /tmp/tgeek-ui-offline
 case "$DISTRIB_RELEASE" in
-  24.10.*) SUM=eab1f9dcb260eab02d6efb356be313677db7ca7857ae8a4a0d33656b8cf7f5fd ;;
-  25.12.*) SUM=7f2ab53f23309348a3a88e7454a164f0a3fcf8635051d9b15a4a83be00ec87ea ;;
+  24.10.*) SUM=@IPK@ ;;
+  25.12.*) SUM=@APK@ ;;
   *) exit 1 ;;
 esac
 echo "$SUM  SHA256SUMS" | sha256sum -c -
 sha256sum -c SHA256SUMS
-BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.5-preview.1-backup.XXXXXX)"
+BACKUP="$(mktemp -d /root/tgeek-ui-v1.3.5-preview.2-backup.XXXXXX)"
 mkdir -p "$BACKUP/etc/config" /etc/apk/keys
 [ ! -d /etc/tgeek-panel ] || cp -a /etc/tgeek-panel "$BACKUP/etc/"
 for f in tgeek-panel tgeek-pve tgeek_meter luci; do
   [ ! -f "/etc/config/$f" ] || cp -p "/etc/config/$f" "$BACKUP/etc/config/"
 done
-cp tgeek-ui-v1.3.5-preview.1.pem /etc/apk/keys/
-chmod 644 /etc/apk/keys/tgeek-ui-v1.3.5-preview.1.pem
-apk verify ./luci-theme-tgeek-1.3.5-r1.apk ./luci-app-tgeek-ui-1.3.5-r1.apk
-apk add --no-network ./luci-theme-tgeek-1.3.5-r1.apk ./luci-app-tgeek-ui-1.3.5-r1.apk
+cp tgeek-ui-v1.3.5-preview.2.pem /etc/apk/keys/
+chmod 644 /etc/apk/keys/tgeek-ui-v1.3.5-preview.2.pem
+apk verify ./luci-theme-tgeek-1.3.5-r2.apk ./luci-app-tgeek-ui-1.3.5-r2.apk
+apk add --no-network ./luci-theme-tgeek-1.3.5-r2.apk ./luci-app-tgeek-ui-1.3.5-r2.apk
 [ "$(uci -q get luci.themes.TGEEK)" = /luci-static/tgeek ] && [ -d /www/luci-static/tgeek ] || exit 1
 uci set luci.main.mediaurlbase=/luci-static/tgeek
 uci commit luci
@@ -507,7 +514,7 @@ echo "===== 无线引擎模式 ====="
 /etc/init.d/tgeek-wireless-engine status 2>/dev/null || true
 ~~~
 
-确认应用和主题均为本次预览包（IPK 包版本为 1.3.5-1，APK 包版本为 1.3.5-r1），主题路径为 /luci-static/tgeek。进入 LuCI 检查首页、网络拓扑、软件中心和插件 Release 检查。
+确认应用和主题均为本次预览包（IPK 包版本为 1.3.5-2，APK 包版本为 1.3.5-r2），主题路径为 /luci-static/tgeek。进入 LuCI 检查首页、网络拓扑、软件中心和插件 Release 检查。
 
 <a id="rollback"></a>
 ## 十、切回原主题与版本回退
