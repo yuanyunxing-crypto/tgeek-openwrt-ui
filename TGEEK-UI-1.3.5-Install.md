@@ -435,6 +435,95 @@ uci commit tgeek_meter
 - TGEEK DNS Engine 不在本版统一动态更新范围内，保持其现有安装状态。
 - Firewall Fix 仅下载、校验和暂存；执行必须由管理员单独确认，并建议在 LAN 维护窗口操作。
 
+<a id="opkg-login-repair"></a>
+## OpenWrt 24 安装时 Login 配置失败
+
+如果安装日志显示 `luci-app-tgeek-login` 的 `preflight.sh: Permission denied`，先检查设备上该文件的实际权限。已核验 Login V1.3.0 官方 24.10 IPK 中该文件为 0755。设备上可能安装的是其他包或文件权限发生了变化，仍需以本机检查结果为准。
+
+以下命令只修复这个脚本的执行权限，再让 opkg 配置该登录插件。确认 UI 和主题包均已安装且 LuCI 无待提交更改后，才继续应用 TGEEK 主题。登录插件配置脚本可能会重启 rpcd，已启用的无线采集服务会在完成后重启。
+
+~~~sh
+(
+set -eu
+
+SCRIPT=/usr/lib/tgeek-login/preflight.sh
+command -v opkg >/dev/null 2>&1 || {
+  echo "未找到 opkg，请确认这是 OpenWrt 24。"; exit 1
+}
+[ -f "$SCRIPT" ] && [ ! -L "$SCRIPT" ] || {
+  echo "登录插件文件不存在或为符号链接，请停止并检查 $SCRIPT"; exit 1
+}
+
+echo "===== 修复前权限 ====="
+ls -l "$SCRIPT"
+chmod 0755 "$SCRIPT"
+
+echo "===== 完成登录插件配置 ====="
+opkg configure luci-app-tgeek-login
+opkg status luci-app-tgeek-login
+
+echo "===== 检查 UI 和主题包 ====="
+for package in luci-theme-tgeek luci-app-tgeek-ui; do
+  opkg status "$package" | grep -q '^Status: .* installed
+
+~~~sh
+echo "===== 当前主题 ====="
+uci -q get luci.main.mediaurlbase
+echo "===== 已安装包 ====="
+if command -v apk >/dev/null 2>&1; then
+  apk info -v | grep -E '^luci-(app-tgeek-ui|theme-tgeek)-'
+else
+  opkg list-installed | grep -E '^luci-(app-tgeek-ui|theme-tgeek) '
+fi
+echo "===== 无线引擎模式 ====="
+/usr/libexec/tgeek-wireless-engine-mode status 2>/dev/null || true
+/etc/init.d/tgeek-wireless-engine status 2>/dev/null || true
+~~~
+
+确认应用和主题均为本次预览包（IPK 包版本为 1.3.5-1，APK 包版本为 1.3.5-r1），主题路径为 /luci-static/tgeek。进入 LuCI 检查首页、网络拓扑、软件中心和插件 Release 检查。
+
+<a id="rollback"></a>
+## 十、切回原主题与版本回退
+
+若只需切回原生 LuCI 外观，在「系统 → 系统 → 语言和界面」选择原主题并保存。也可通过 SSH 切回 Bootstrap：
+
+~~~sh
+[ -d /www/luci-static/bootstrap ] || { echo "未找到 Bootstrap"; exit 1; }
+uci set luci.main.mediaurlbase=/luci-static/bootstrap
+uci commit luci
+uci get luci.main.mediaurlbase
+~~~
+
+此操作不会卸载 TGEEK UI 或删除配置。
+
+回退至 [r6 正式版](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.4-r6) 前先按上节关闭新计量服务。回退前备份当前配置，下载目标稳定版对应系统的应用包和主题包，并使用该版本自己的 SHA256 文件及 APK 公钥完成校验。OpenWrt 24.10 使用 opkg install --force-downgrade；OpenWrt 25.12 使用 apk add --allow-downgrades --no-network。两个包应来自同一 Release。不要混用不同版本的主题、应用、公钥和配置备份；不要通过恢复出厂设置回退。
+ || {
+    echo "$package 尚未配置完成，请检查 opkg status $package"; exit 1
+  }
+done
+
+echo "===== 应用主题 ====="
+[ "$(uci -q get luci.themes.TGEEK || true)" = /luci-static/tgeek ] &&
+[ -d /www/luci-static/tgeek ] || {
+  echo "TGEEK 主题文件或注册项缺失，未修改当前主题。"; exit 1
+}
+[ -z "$(uci -q changes luci || true)" ] || {
+  echo "LuCI 存在未提交配置，请先处理后再应用主题。"; exit 1
+}
+uci set luci.main.mediaurlbase=/luci-static/tgeek
+uci commit luci
+
+if [ -f /etc/tgeek-panel/wireless-engine-enabled ] &&
+   [ -x /etc/init.d/tgeek-wireless-engine ]; then
+  /etc/init.d/tgeek-wireless-engine restart
+fi
+
+echo "修复完成。当前主题：$(uci -q get luci.main.mediaurlbase)"
+)
+~~~
+
+如果文件不存在、是符号链接，或修改权限后仍报错，请保留报错并检查 `ls -l /usr/lib/tgeek-login/`、`opkg status luci-app-tgeek-login` 和 `mount`。不要卸载登录插件或强制跳过配置。
+
 ## 九、安装验收
 
 ~~~sh
