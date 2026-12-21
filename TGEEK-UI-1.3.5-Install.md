@@ -464,40 +464,7 @@ opkg status luci-app-tgeek-login
 
 echo "===== 检查 UI 和主题包 ====="
 for package in luci-theme-tgeek luci-app-tgeek-ui; do
-  opkg status "$package" | grep -q '^Status: .* installed
-
-~~~sh
-echo "===== 当前主题 ====="
-uci -q get luci.main.mediaurlbase
-echo "===== 已安装包 ====="
-if command -v apk >/dev/null 2>&1; then
-  apk info -v | grep -E '^luci-(app-tgeek-ui|theme-tgeek)-'
-else
-  opkg list-installed | grep -E '^luci-(app-tgeek-ui|theme-tgeek) '
-fi
-echo "===== 无线引擎模式 ====="
-/usr/libexec/tgeek-wireless-engine-mode status 2>/dev/null || true
-/etc/init.d/tgeek-wireless-engine status 2>/dev/null || true
-~~~
-
-确认应用和主题均为本次预览包（IPK 包版本为 1.3.5-1，APK 包版本为 1.3.5-r1），主题路径为 /luci-static/tgeek。进入 LuCI 检查首页、网络拓扑、软件中心和插件 Release 检查。
-
-<a id="rollback"></a>
-## 十、切回原主题与版本回退
-
-若只需切回原生 LuCI 外观，在「系统 → 系统 → 语言和界面」选择原主题并保存。也可通过 SSH 切回 Bootstrap：
-
-~~~sh
-[ -d /www/luci-static/bootstrap ] || { echo "未找到 Bootstrap"; exit 1; }
-uci set luci.main.mediaurlbase=/luci-static/bootstrap
-uci commit luci
-uci get luci.main.mediaurlbase
-~~~
-
-此操作不会卸载 TGEEK UI 或删除配置。
-
-回退至 [r6 正式版](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.4-r6) 前先按上节关闭新计量服务。回退前备份当前配置，下载目标稳定版对应系统的应用包和主题包，并使用该版本自己的 SHA256 文件及 APK 公钥完成校验。OpenWrt 24.10 使用 opkg install --force-downgrade；OpenWrt 25.12 使用 apk add --allow-downgrades --no-network。两个包应来自同一 Release。不要混用不同版本的主题、应用、公钥和配置备份；不要通过恢复出厂设置回退。
- || {
+  opkg status "$package" | grep -q '^Status: .* installed$' || {
     echo "$package 尚未配置完成，请检查 opkg status $package"; exit 1
   }
 done
