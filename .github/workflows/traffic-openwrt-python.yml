@@ -37,6 +37,7 @@ jobs:
           sudo mount --bind /dev "$root/dev"
           sudo mount -t proc proc "$root/proc"
           trap 'sudo umount "$root/proc" "$root/dev"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/lock /tmp/run /var/lock /var/run'
           if [ "${{ matrix.manager }}" = apk ]; then
             sudo chroot "$root" /bin/sh -c 'apk update && apk add python3'
           else
