@@ -96,8 +96,8 @@ case "$DISTRIB_RELEASE" in
 esac
 
 case "$DISTRIB_RELEASE" in
-  24.10.*) SUM=@IPK@ ;;
-  25.12.*) SUM=@APK@ ;;
+  24.10.*) SUM=9de7d8c876e4c70c95c049ecdeaedaf00c4e48976a38076c19d89d6014e722c0 ;;
+  25.12.*) SUM=a43ea4477f85694246e28cc6cf5ba627c9d59719c768301149cba57fab7f2be3 ;;
   *) exit 1 ;;
 esac
 echo "$SUM  SHA256SUMS" | sha256sum -c -
@@ -191,8 +191,8 @@ case "$DISTRIB_RELEASE" in
 esac
 
 case "$DISTRIB_RELEASE" in
-  24.10.*) SUM=@IPK@ ;;
-  25.12.*) SUM=@APK@ ;;
+  24.10.*) SUM=9de7d8c876e4c70c95c049ecdeaedaf00c4e48976a38076c19d89d6014e722c0 ;;
+  25.12.*) SUM=a43ea4477f85694246e28cc6cf5ba627c9d59719c768301149cba57fab7f2be3 ;;
   *) exit 1 ;;
 esac
 echo "$SUM  SHA256SUMS" | sha256sum -c -
@@ -260,8 +260,8 @@ umask 077
 [ -z "$(uci -q changes luci)" ] || exit 1
 cd /tmp/tgeek-ui-offline
 case "$DISTRIB_RELEASE" in
-  24.10.*) SUM=@IPK@ ;;
-  25.12.*) SUM=@APK@ ;;
+  24.10.*) SUM=9de7d8c876e4c70c95c049ecdeaedaf00c4e48976a38076c19d89d6014e722c0 ;;
+  25.12.*) SUM=a43ea4477f85694246e28cc6cf5ba627c9d59719c768301149cba57fab7f2be3 ;;
   *) exit 1 ;;
 esac
 echo "$SUM  SHA256SUMS" | sha256sum -c -
@@ -292,8 +292,8 @@ umask 077
 [ -z "$(uci -q changes luci)" ] || exit 1
 cd /tmp/tgeek-ui-offline
 case "$DISTRIB_RELEASE" in
-  24.10.*) SUM=@IPK@ ;;
-  25.12.*) SUM=@APK@ ;;
+  24.10.*) SUM=9de7d8c876e4c70c95c049ecdeaedaf00c4e48976a38076c19d89d6014e722c0 ;;
+  25.12.*) SUM=a43ea4477f85694246e28cc6cf5ba627c9d59719c768301149cba57fab7f2be3 ;;
   *) exit 1 ;;
 esac
 echo "$SUM  SHA256SUMS" | sha256sum -c -
