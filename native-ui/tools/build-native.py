@@ -92,12 +92,12 @@ WIRELESS_ENGINE_FILES=(
  "usr/libexec/tgeek-topology-normalize.lua",
 )
 def verify_wireless_engine_files(read,dest):
- if VERSION not in ("1.3.0","1.3.1","1.3.2","1.3.3","1.3.4"):return
- extra=("usr/share/tgeek-wireless-engine/adapters/asus.lua","usr/share/tgeek-wireless-engine/diagnose-asus.lua") if VERSION in ("1.3.1","1.3.2","1.3.3","1.3.4") else ()
- if VERSION in ("1.3.2","1.3.3","1.3.4"):extra+=("usr/share/tgeek-wireless-engine/location-memory.lua","usr/share/tgeek-panel/topology-access.lua")
+ if VERSION not in ("1.3.0","1.3.1","1.3.2","1.3.3","1.3.4","1.3.5"):return
+ extra=("usr/share/tgeek-wireless-engine/adapters/asus.lua","usr/share/tgeek-wireless-engine/diagnose-asus.lua") if VERSION in ("1.3.1","1.3.2","1.3.3","1.3.4","1.3.5") else ()
+ if VERSION in ("1.3.2","1.3.3","1.3.4","1.3.5"):extra+=("usr/share/tgeek-wireless-engine/location-memory.lua","usr/share/tgeek-panel/topology-access.lua")
  for path in WIRELESS_ENGINE_FILES + extra:
   if read(path)!=(dest/path).read_bytes():raise RuntimeError("Wireless engine payload mismatch: "+path)
- if VERSION in ("1.3.3","1.3.4"):
+ if VERSION in ("1.3.3","1.3.4","1.3.5"):
   if read("usr/share/tgeek-wireless-engine/providers/h3c-magic.lua")!=(dest/"usr/share/tgeek-wireless-engine/providers/h3c-magic.lua").read_bytes():raise RuntimeError("H3C Magic provider mismatch")
  init=read("etc/init.d/tgeek-wireless-engine").decode()
  mode=read("usr/libexec/tgeek-wireless-engine-mode").decode()
