@@ -21,3 +21,9 @@ else:
         assert rx>old[0] and tx>old[1]
     else:
         Path('v4').write_text(f'{rx} {tx}')
+    if sys.argv[1]=='dual':
+        snapshot = meter['render'](rows,1700000000,full)
+        assert snapshot.startswith('TGEEK_LAN_METER\t1700000000\t1\t0\n')
+        assert f'TGEEK_LAN_BYTES\t02:00:00:00:00:01\t{rx}\t{tx}' in snapshot
+        Path('snapshot').write_text(snapshot)
+        print(meter['rules']('br-lan',True),file=open('rollover.nft','w'))

@@ -13,7 +13,7 @@ TABLE = 'netdev tgeek_lan_bytes'
 ROOT = Path('/var/run/tgeek-lan-bytes')
 OUT = ROOT / 'snapshot'
 STATE = ROOT / 'status'
-HEART = Path('/tmp/tgeek-panel/traffic/reader-at')
+HEART = Path('/tmp/tgeek-panel/traffic/switch-reader-at')
 LIMIT = 512
 
 def period(now, cycle, day):
@@ -69,15 +69,10 @@ def write(path,text):
     tmp.write_text(text)
     tmp.replace(path)
 
-def render(records, epoch, stamp, previous, elapsed):
-    lines = [f'TGEEK_DEVICE_SAMPLE\tnft-{epoch}\t{stamp:.2f}',
-             f'TGEEK_DEVICE_STATUS\tcomplete\t{len(records)}']
+def render(records, epoch, full):
+    lines = [f'TGEEK_LAN_METER\t{epoch}\t{len(records)}\t{int(full)}']
     for mac,(rx,tx) in records.items():
-        lines.append(f'TGEEK_DEVICE_BYTES\t{mac}\t{rx}\t{tx}')
-        if mac in previous and 0 < elapsed <= 12:
-            a,b = previous[mac]
-            if rx>=a and tx>=b:
-                lines.append(f'TGEEK_DEVICE_RATE\t{mac}\t{(rx-a)/elapsed:.2f}\t{(tx-b)/elapsed:.2f}\t{stamp:.2f}')
+        lines.append(f'TGEEK_LAN_BYTES\t{mac}\t{rx}\t{tx}')
     return '\n'.join(lines)+'\n'
 
 def exists():
@@ -86,6 +81,11 @@ def exists():
 def main(dev,cycle,day):
     os.umask(0o077)
     ROOT.mkdir(mode=0o700,exist_ok=True)
+    if ROOT.is_symlink() or ROOT.stat().st_uid != 0 or ROOT.stat().st_mode & 0o077:
+        raise RuntimeError('unsafe runtime directory')
+    if Path('/etc/TZ').is_file():
+        os.environ['TZ'] = Path('/etc/TZ').read_text().strip()
+        time.tzset()
     day = int(day)
     if not 1 <= day <= 28:
         raise ValueError('day must be 1..28')
@@ -106,30 +106,44 @@ def main(dev,cycle,day):
         rollover = state.get('period','') < key
         if rollover or stamp>=due or (active and stamp-last>=1.8):
             try:
+                if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,15}',dev):
+                    raise ValueError('bad device')
                 idx = (Path('/sys/class/net')/dev/'ifindex').read_text().strip()
                 signature = [dev,idx,cycle,day]
                 rebuild = state.get('config')!=signature or rollover
                 if not rebuild:
                     try:
                         raw = run('nft','-n','list','table',*TABLE.split())
-                        records,full = parse(raw)
+                        try:
+                            records,full = parse(raw)
+                        except ValueError:
+                            if 'up_hook' in raw and 'down_hook' in raw:
+                                raise
+                            rebuild = True
                     except subprocess.CalledProcessError:
                         if exists():
                             raise
                         rebuild = True
                 if rebuild:
-                    run('nft','-f','-',data=rules(dev,exists()))
+                    present = exists()
+                    if present:
+                        owned = run('nft','-n','list','table',*TABLE.split())
+                        if 'set up {' not in owned or 'set down {' not in owned:
+                            raise ValueError('unexpected LAN table')
+                    run('nft','-f','-',data=rules(dev,present))
                     state = dict(config=signature,period=key,start=int(time.time()))
                     previous, records, full = {}, {}, False
                 if full and not state.get('full'):
                     print('LAN meter capacity reached; new devices may be missing',file=sys.stderr)
+                dirty = rebuild or state.get('full') != full
                 state['full'] = full
                 # Keep existing devices when a one-sided flood fills the sets.
                 if len(records)>LIMIT:
                     keep = list(dict.fromkeys([*previous,*records]))[:LIMIT]
                     records = {m:records[m] for m in keep if m in records}
-                write(STATE,json.dumps(state))
-                write(OUT,render(records,state['start'],stamp,previous,stamp-last))
+                if dirty:
+                    write(STATE,json.dumps(state))
+                write(OUT,render(records,state['start'],full))
                 previous,last,due = records,stamp,stamp+60
             except (OSError,subprocess.SubprocessError,ValueError) as exc:
                 OUT.unlink(missing_ok=True)

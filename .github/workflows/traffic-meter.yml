@@ -52,3 +52,25 @@ jobs:
           node "$GITHUB_WORKSPACE/native-ui/tests/device-warm-read.js" www/luci-static/resources/tgeek/panel.js usr/libexec/tgeek-panel-trafficd
           test -x etc/init.d/tgeek-lan-meter
           test -s usr/libexec/tgeek-lan-meter.py
+          node <<'JS'
+          const fs=require('fs'),assert=require('assert/strict')
+          const src=fs.readFileSync('www/luci-static/resources/tgeek/panel.js','utf8')
+          const fn=src.slice(src.indexOf('function terminalMeter('),src.indexOf('function lanDevices('))
+          const meter=new Function('counterBytes',fn+';return terminalMeter')(BigInt)
+          const snap=fs.readFileSync(process.env.GITHUB_WORKSPACE+'/snapshot','utf8')
+          assert(meter(snap).totals.get('02:00:00:00:00:01').every(x=>x>0n))
+          assert.equal(meter(''),null)
+          assert.equal(meter('TGEEK_LAN_METER\t1700000000\t0\t0\n').totals.size,0)
+          JS
+          cd "$GITHUB_WORKSPACE"
+          sudo ip netns exec gw nft -f rollover.nft
+          sudo ip netns exec gw nft -n list table netdev tgeek_lan_bytes > reset
+          if grep -q '02:00:00:00:00:01' reset; then exit 1; fi
+          sudo ip netns exec gw python3 -B /tmp/check/usr/libexec/tgeek-lan-meter.py br-lan month 1 &
+          sleep 3
+          sudo ip netns exec client ping -c 1 192.0.2.2
+          sudo ip netns exec client ping -c 1 2001:db8::2
+          sleep 61
+          sudo cat /var/run/tgeek-lan-bytes/snapshot
+          sudo grep -q 'TGEEK_LAN_BYTES.*02:00:00:00:00:01' /var/run/tgeek-lan-bytes/snapshot
+          sudo ip netns pids gw | xargs -r sudo kill
