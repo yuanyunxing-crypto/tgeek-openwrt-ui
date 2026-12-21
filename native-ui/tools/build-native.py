@@ -22,6 +22,12 @@ def hook(name,remove=False):
   lines+=['if [ "$(uci -q get luci.main.mediaurlbase)" = /luci-static/tgeek ]; then',' uci set luci.main.mediaurlbase=/luci-static/bootstrap || exit 1','fi','uci -q delete luci.themes.TGEEK || :','uci commit luci || exit 1']
  elif not remove and name=="luci-theme-tgeek":
   lines+=['uci -q get luci.themes >/dev/null || exit 1','uci set luci.themes.TGEEK=/luci-static/tgeek || exit 1','uci commit luci || exit 1']
+ if name=="luci-app-tgeek-ui":
+  service='/etc/init.d/tgeek-lan-meter'
+  if remove:
+   lines+=[service+' stop || :',service+' disable || :']
+  else:
+   lines+=[service+' enable || :',service+' restart || :']
  lines+=['rm -f /tmp/luci-indexcache.*','rm -rf /tmp/luci-modulecache/','/etc/init.d/rpcd reload 2>/dev/null || :','exit 0']
  return "\n".join(lines)+"\n"
 def payload(name,dest):
@@ -33,6 +39,9 @@ def payload(name,dest):
  for sub,target in (("root","."),("htdocs","www"),("ucode","usr/share/ucode/luci")):
   if (src/sub).exists():
    shutil.copytree(src/sub,dest/target,symlinks=True,dirs_exist_ok=True)
+ if name=="luci-app-tgeek-ui":
+  from lan_meter_integration import attach
+  attach(dest)
  # Explicit post-install hook registers the theme; no duplicate boot-time script.
  (dest/"etc/uci-defaults/91_tgeek-theme").unlink(missing_ok=True)
  for f in dest.rglob("*.ut"):
@@ -100,7 +109,7 @@ def ipk(name,dest,out):
  control=f"Package: {name}\nVersion: {VERSION}-{RELEASE}\nArchitecture: all\nDepends: {', '.join(DEPS[name])}\nSection: luci\nDescription: {DESCRIPTION}\n"
  if name=="luci-app-tgeek-ui":control+="Conflicts: luci-app-tgeek-panel\n"
  entries=[("control",control.encode(),0o644),("postinst",hook(name).encode(),0o755),("prerm",hook(name,True).encode(),0o755)]
- if name=="luci-app-tgeek-ui":entries.append(("conffiles",b"/etc/tgeek-panel/access-points.json\n/etc/tgeek-panel/switches.json\n/etc/tgeek-panel/topology.json\n",0o644))
+ if name=="luci-app-tgeek-ui":entries.append(("conffiles",b"/etc/config/tgeek_meter\n/etc/tgeek-panel/access-points.json\n/etc/tgeek-panel/switches.json\n/etc/tgeek-panel/topology.json\n",0o644))
  path=out/f"{name}_{VERSION}-{RELEASE}_all.ipk"
  path.write_bytes(archive(entries=[("debian-binary",b"2.0\n",0o644),("control.tar.gz",archive(entries=entries),0o644),("data.tar.gz",archive(root=dest),0o644)]))
  with tarfile.open(path) as tf:
@@ -116,7 +125,7 @@ def apk_pkg(name,dest,out,apk,key,keys,tmp):
  listing=sorted("/"+str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file() or p.is_symlink())
  (metadata/(name+".list")).write_text("\n".join(listing)+"\n")
  if name=="luci-app-tgeek-ui":
-  cfgs=["/etc/tgeek-panel/"+x+".json" for x in ("access-points","switches","topology")]
+  cfgs=["/etc/config/tgeek_meter"]+["/etc/tgeek-panel/"+x+".json" for x in ("access-points","switches","topology")]
   (metadata/(name+".conffiles")).write_text("\n".join(cfgs)+"\n")
   (metadata/(name+".conffiles_static")).write_text("".join(p+" "+hashlib.sha256((dest/p.lstrip("/")).read_bytes()).hexdigest()+"\n" for p in cfgs))
  hooks=[]

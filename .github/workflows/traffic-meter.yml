@@ -36,3 +36,19 @@ jobs:
             sudo ip netns exec gw nft -n list table netdev tgeek_lan_bytes | tee table
             python3 native-ui/tests/lan-meter.py "$af" < table
           done
+      - name: Verify packaged r6 integration and unchanged presentation
+        run: |
+          sudo apt-get install -y lua5.1
+          curl -fsSL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel.tar.gz"
+          export TGEEK_PANEL_ROOT="$RUNNER_TEMP/panel"
+          python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel.tar.gz" "$TGEEK_PANEL_ROOT"
+          env TGEEK_UI_VERSION=1.3.5 TGEEK_UI_RELEASE=1 python3 native-ui/tools/build-native.py ipk --output /tmp/dist
+          mkdir /tmp/check
+          tar xOzf /tmp/dist/luci-app*.ipk ./data.tar.gz | tar xzf - -C /tmp/check
+          cd /tmp/check
+          sh -n usr/libexec/tgeek-panel-rates
+          sh -n etc/init.d/tgeek-lan-meter
+          node --check www/luci-static/resources/tgeek/panel.js
+          node "$GITHUB_WORKSPACE/native-ui/tests/device-warm-read.js" www/luci-static/resources/tgeek/panel.js usr/libexec/tgeek-panel-trafficd
+          test -x etc/init.d/tgeek-lan-meter
+          test -s usr/libexec/tgeek-lan-meter.py
