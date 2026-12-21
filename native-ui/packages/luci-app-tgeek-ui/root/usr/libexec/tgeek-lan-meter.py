@@ -85,7 +85,8 @@ def main(dev,cycle,day):
         raise RuntimeError('unsafe runtime directory')
     if Path('/etc/TZ').is_file():
         os.environ['TZ'] = Path('/etc/TZ').read_text().strip()
-        time.tzset()
+        if hasattr(time, "tzset"):
+            time.tzset()
     day = int(day)
     if not 1 <= day <= 28:
         raise ValueError('day must be 1..28')

@@ -1,4 +1,4 @@
-name: Diagnose OpenWrt Python timezone
+name: Test traffic service on official OpenWrt rootfs
 on:
   push:
     branches: [develop/v1.3.5-openwrt-timezone-fix]
@@ -8,16 +8,28 @@ jobs:
   openwrt:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: 25.12.6
+            file: openwrt-25.12.6-x86-64-generic-targz-rootfs.tar.gz
+            hash: d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f
+            manager: apk
+          - release: 24.10.8
+            file: openwrt-24.10.8-x86-64-rootfs.tar.gz
+            hash: 6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d
+            manager: opkg
     steps:
       - uses: actions/checkout@v4
-      - name: Test official OpenWrt 25.12.6 Python
+      - name: Run using OpenWrt Python and libc
         shell: bash
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/openwrt"
           mkdir -p "$root"
-          curl -fsSL --retry 3 https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-targz-rootfs.tar.gz -o "$RUNNER_TEMP/rootfs.tar.gz"
-          echo "d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f  $RUNNER_TEMP/rootfs.tar.gz" | sha256sum -c -
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/${{ matrix.release }}/targets/x86/64/${{ matrix.file }}" -o "$RUNNER_TEMP/rootfs.tar.gz"
+          echo "${{ matrix.hash }}  $RUNNER_TEMP/rootfs.tar.gz" | sha256sum -c -
           sudo tar -xzf "$RUNNER_TEMP/rootfs.tar.gz" -C "$root"
           sudo rm -f "$root/etc/resolv.conf"
           sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
@@ -25,5 +37,37 @@ jobs:
           sudo mount --bind /dev "$root/dev"
           sudo mount -t proc proc "$root/proc"
           trap 'sudo umount "$root/proc" "$root/dev"' EXIT
-          sudo chroot "$root" /bin/sh -c 'apk update && apk add python3'
-          sudo chroot "$root" /bin/sh -c 'echo CST-8 > /etc/TZ; python3 -c '"'"'import os,time; os.environ["TZ"]=open("/etc/TZ").read().strip(); print("has tzset",hasattr(time,"tzset"),flush=True); time.tzset(); print("local",time.strftime("%Y-%m-%d %H:%M:%S %Z"))'"'"
+          if [ "${{ matrix.manager }}" = apk ]; then
+            sudo chroot "$root" /bin/sh -c 'apk update && apk add python3'
+          else
+            sudo chroot "$root" /bin/sh -c 'opkg update && opkg install python3'
+          fi
+          sudo chroot "$root" /bin/sh -c 'echo CST-8 > /etc/TZ'
+          sudo cp native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-lan-meter.py "$root/tmp/tgeek-lan-meter.py"
+          sudo cp native-ui/tests/lan-meter-openwrt-timezone.py "$root/tmp/check-timezone.py"
+          sudo chroot "$root" python3 -B /tmp/check-timezone.py
+          sudo mkdir -p "$root/sys/class/net/lan-test"
+          echo 99 | sudo tee "$root/sys/class/net/lan-test/ifindex" > /dev/null
+          sudo mkdir -p "$root/usr/sbin"
+          cat > "$RUNNER_TEMP/nft" <<'SCRIPT'
+          #!/bin/sh
+          case "$*" in
+            'list tables') [ ! -e /tmp/table ] || echo 'table netdev tgeek_lan_bytes';;
+            '-f -') cat > /tmp/table;;
+            '-n list table netdev tgeek_lan_bytes')
+              printf 'set up { } set down { } up_hook down_hook update @up update @down\n';;
+            *) exit 1;;
+          esac
+          SCRIPT
+          sudo install -m 755 "$RUNNER_TEMP/nft" "$root/usr/sbin/nft"
+          sudo chroot "$root" python3 -B /tmp/tgeek-lan-meter.py lan-test month 1 > "$RUNNER_TEMP/meter.log" 2>&1 &
+          pid=$!
+          for n in 1 2 3 4 5; do
+            [ ! -s "$root/var/run/tgeek-lan-bytes/snapshot" ] || break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/meter.log"
+          test -s "$root/var/run/tgeek-lan-bytes/snapshot"
+          grep -q '^TGEEK_LAN_METER' "$root/var/run/tgeek-lan-bytes/snapshot"
+          sudo kill "$pid" || :
+          wait "$pid" || :

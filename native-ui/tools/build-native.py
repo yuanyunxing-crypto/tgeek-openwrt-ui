@@ -27,7 +27,12 @@ def hook(name,remove=False):
   if remove:
    lines+=[service+' stop || :',service+' disable || :']
   else:
-   lines+=[service+' enable || :',service+' restart || :']
+   lines+=[service+' enable || :',
+           'if '+service+' running >/dev/null 2>&1; then',
+           '  '+service+' restart || :',
+           'else',
+           '  '+service+' start || :',
+           'fi']
  lines+=['rm -f /tmp/luci-indexcache.*','rm -rf /tmp/luci-modulecache/','/etc/init.d/rpcd reload 2>/dev/null || :','exit 0']
  return "\n".join(lines)+"\n"
 def payload(name,dest):
