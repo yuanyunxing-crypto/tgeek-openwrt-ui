@@ -1,0 +1,29 @@
+name: Diagnose OpenWrt Python timezone
+on:
+  push:
+    branches: [develop/v1.3.5-openwrt-timezone-fix]
+permissions:
+  contents: read
+jobs:
+  openwrt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test official OpenWrt 25.12.6 Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/openwrt"
+          mkdir -p "$root"
+          curl -fsSL --retry 3 https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-targz-rootfs.tar.gz -o "$RUNNER_TEMP/rootfs.tar.gz"
+          echo "d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f  $RUNNER_TEMP/rootfs.tar.gz" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/rootfs.tar.gz" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mkdir -p "$root/dev" "$root/proc" "$root/tmp"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev"' EXIT
+          sudo chroot "$root" /bin/sh -c 'apk update && apk add python3'
+          sudo chroot "$root" /bin/sh -c 'echo CST-8 > /etc/TZ; python3 -c '"'"'import os,time; os.environ["TZ"]=open("/etc/TZ").read().strip(); print("has tzset",hasattr(time,"tzset"),flush=True); time.tzset(); print("local",time.strftime("%Y-%m-%d %H:%M:%S %Z"))'"'"
