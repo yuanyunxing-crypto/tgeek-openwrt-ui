@@ -61,4 +61,4 @@ jobs:
           done
           sudo ip netns exec traffic-router chroot "$root" nft -n list table netdev tgeek_lan_bytes
           sudo chroot "$root" cat /var/run/tgeek-lan-bytes/snapshot
-          sudo chroot "$root" /bin/sh -c "awk -F '\$(printf '\\t')' '\$1==\"TGEEK_LAN_BYTES\" && \$2==\"02:00:00:00:00:01\" && \$3>0 && \$4>0 {ok=1} END {exit !ok}' /var/run/tgeek-lan-bytes/snapshot"
+          sudo chroot "$root" awk '$1=="TGEEK_LAN_BYTES" && $2=="02:00:00:00:00:01" && $3>0 && $4>0 {ok=1} END {exit !ok}' /var/run/tgeek-lan-bytes/snapshot
