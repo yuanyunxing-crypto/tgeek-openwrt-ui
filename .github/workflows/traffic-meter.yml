@@ -1,0 +1,38 @@
+name: Test isolated dual-stack LAN accounting
+on:
+  push:
+    branches: [develop/v1.3.5-traffic]
+permissions:
+  contents: read
+jobs:
+  traffic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - name: LAN accounting in private network namespaces
+        run: |
+          if ! command -v nft; then sudo apt-get update -qq && sudo apt-get install -y nftables; fi
+          sudo ip netns add client
+          sudo ip netns add gw
+          sudo ip link add c type veth peer name g
+          sudo ip link set c netns client
+          sudo ip link set g netns gw
+          sudo ip -n gw link add br-lan type bridge
+          sudo ip -n gw link set g master br-lan
+          sudo ip -n gw link set g up
+          sudo ip -n client link set c address 02:00:00:00:00:01
+          for t in 'client c 1' 'gw br-lan 2'; do
+            set -- $t
+            sudo ip -n "$1" link set "$2" up
+            sudo ip -n "$1" addr add "192.0.2.$3/24" dev "$2"
+            sudo ip -n "$1" addr add "2001:db8::$3/64" dev "$2" nodad
+          done
+          python3 native-ui/tests/lan-meter.py rules | sudo ip netns exec gw nft -f -
+          for af in v4 dual; do
+            dst=192.0.2.2
+            if [ "$af" = dual ]; then dst=2001:db8::2; fi
+            sudo ip netns exec client ping -c 2 "$dst"
+            sudo ip netns exec gw nft -n list table netdev tgeek_lan_bytes | tee table
+            python3 native-ui/tests/lan-meter.py "$af" < table
+          done

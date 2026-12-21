@@ -1,0 +1,4 @@
+config meter 'main'
+    option enabled '1'
+    option cycle 'month'
+    option day '1'
