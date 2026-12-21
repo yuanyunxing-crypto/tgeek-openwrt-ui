@@ -1,0 +1,345 @@
+name: Build and publish TGEEK UI V1.3.5
+on:
+  push:
+    branches: [develop/v1.3.5-stable]
+permissions:
+  contents: read
+jobs:
+  runtime-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: 25.12.6
+            file: openwrt-25.12.6-x86-64-generic-targz-rootfs.tar.gz
+            hash: d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f
+            manager: apk
+          - release: 24.10.8
+            file: openwrt-24.10.8-x86-64-rootfs.tar.gz
+            hash: 6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d
+            manager: opkg
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run using OpenWrt Python and libc
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/openwrt"
+          mkdir -p "$root"
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/${{ matrix.release }}/targets/x86/64/${{ matrix.file }}" -o "$RUNNER_TEMP/rootfs.tar.gz"
+          echo "${{ matrix.hash }}  $RUNNER_TEMP/rootfs.tar.gz" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/rootfs.tar.gz" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mkdir -p "$root/dev" "$root/proc" "$root/tmp"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/lock /tmp/run /var/lock /var/run'
+          if [ "${{ matrix.manager }}" = apk ]; then
+            sudo chroot "$root" /bin/sh -c 'apk update && apk add python3'
+          else
+            sudo chroot "$root" /bin/sh -c 'opkg update && opkg install python3'
+          fi
+          sudo chroot "$root" /bin/sh -c 'echo CST-8 > /etc/TZ'
+          sudo cp native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-lan-meter.py "$root/tmp/tgeek-lan-meter.py"
+          sudo cp native-ui/tests/lan-meter-openwrt-timezone.py "$root/tmp/check-timezone.py"
+          sudo chroot "$root" python3 -B /tmp/check-timezone.py
+          sudo mkdir -p "$root/sys/class/net/lan-test"
+          echo 99 | sudo tee "$root/sys/class/net/lan-test/ifindex" > /dev/null
+          sudo mkdir -p "$root/usr/sbin"
+          cat > "$RUNNER_TEMP/nft" <<'SCRIPT'
+          #!/bin/sh
+          case "$*" in
+            'list tables') [ ! -e /tmp/table ] || echo 'table netdev tgeek_lan_bytes';;
+            '-f -') cat > /tmp/table;;
+            '-n list table netdev tgeek_lan_bytes')
+              printf 'set up { } set down { } up_hook down_hook update @up update @down\n';;
+            *) exit 1;;
+          esac
+          SCRIPT
+          sudo install -m 755 "$RUNNER_TEMP/nft" "$root/usr/sbin/nft"
+          sudo chroot "$root" python3 -B /tmp/tgeek-lan-meter.py lan-test month 1 > "$RUNNER_TEMP/meter.log" 2>&1 &
+          pid=$!
+          for n in 1 2 3 4 5; do
+            sudo chroot "$root" test -s /var/run/tgeek-lan-bytes/snapshot && break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/meter.log"
+          sudo chroot "$root" test -s /var/run/tgeek-lan-bytes/snapshot
+          sudo chroot "$root" grep -q '^TGEEK_LAN_METER' /var/run/tgeek-lan-bytes/snapshot
+          sudo chroot "$root" cat /var/run/tgeek-lan-bytes/status
+          sudo kill "$pid" || :
+          wait "$pid" || :
+  routed-traffic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: 25.12.6
+            file: openwrt-25.12.6-x86-64-generic-targz-rootfs.tar.gz
+            hash: d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f
+            manager: apk
+          - release: 24.10.8
+            file: openwrt-24.10.8-x86-64-rootfs.tar.gz
+            hash: 6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d
+            manager: opkg
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test IPv4 and IPv6 routed through LAN bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/openwrt"
+          mkdir -p "$root"
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/${{ matrix.release }}/targets/x86/64/${{ matrix.file }}" -o "$RUNNER_TEMP/rootfs.tar.gz"
+          echo "${{ matrix.hash }}  $RUNNER_TEMP/rootfs.tar.gz" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/rootfs.tar.gz" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mkdir -p "$root/dev" "$root/proc"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo ip netns pids traffic-router | xargs -r sudo kill; for n in traffic-router traffic-client traffic-server; do sudo ip netns del "$n" || :; done; sudo umount "$root/proc" "$root/dev"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock; echo CST-8 > /etc/TZ'
+          if [ "${{ matrix.manager }}" = apk ]; then
+            sudo chroot "$root" /bin/sh -c 'apk update && apk add python3 nftables-json'
+          else
+            sudo chroot "$root" /bin/sh -c 'opkg update && opkg install python3 nftables-json'
+          fi
+          for n in traffic-router traffic-client traffic-server; do sudo ip netns add "$n"; done
+          sudo ip link add c type veth peer name g
+          sudo ip link set c netns traffic-client
+          sudo ip link set g netns traffic-router
+          sudo ip link add w type veth peer name s
+          sudo ip link set w netns traffic-router
+          sudo ip link set s netns traffic-server
+          sudo ip netns exec traffic-router sysctl -q -w net.ipv4.ip_forward=1
+          sudo ip netns exec traffic-router sysctl -q -w net.ipv6.conf.all.forwarding=1
+          sudo ip -n traffic-router link add br-lan type bridge
+          sudo ip -n traffic-router link set g master br-lan
+          sudo ip -n traffic-router link set g up
+          sudo ip -n traffic-client link set c address 02:00:00:00:00:01
+          for n in traffic-client traffic-router traffic-server; do sudo ip -n "$n" link set lo up; done
+          sudo ip -n traffic-client link set c up
+          sudo ip -n traffic-router link set br-lan up
+          sudo ip -n traffic-router link set w up
+          sudo ip -n traffic-server link set s up
+          sudo ip -n traffic-client addr add 192.0.2.2/24 dev c
+          sudo ip -n traffic-router addr add 192.0.2.1/24 dev br-lan
+          sudo ip -n traffic-router addr add 198.51.100.1/24 dev w
+          sudo ip -n traffic-server addr add 198.51.100.2/24 dev s
+          sudo ip -n traffic-client addr add 2001:db8:1::2/64 dev c nodad
+          sudo ip -n traffic-router addr add 2001:db8:1::1/64 dev br-lan nodad
+          sudo ip -n traffic-router addr add 2001:db8:2::1/64 dev w nodad
+          sudo ip -n traffic-server addr add 2001:db8:2::2/64 dev s nodad
+          sudo ip -n traffic-client route add default via 192.0.2.1
+          sudo ip -n traffic-server route add default via 198.51.100.1
+          sudo ip -n traffic-client -6 route add default via 2001:db8:1::1
+          sudo ip -n traffic-server -6 route add default via 2001:db8:2::1
+          idx=$(sudo ip -n traffic-router -o link show br-lan | cut -d: -f1)
+          sudo mkdir -p "$root/sys/class/net/br-lan"
+          echo "$idx" | sudo tee "$root/sys/class/net/br-lan/ifindex" >/dev/null
+          sudo cp native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-lan-meter.py "$root/tmp/meter.py"
+          sudo ip netns exec traffic-router chroot "$root" python3 -B /tmp/meter.py br-lan month 1 > "$RUNNER_TEMP/meter.log" 2>&1 &
+          for i in 1 2 3 4 5; do
+            sudo chroot "$root" test -s /var/run/tgeek-lan-bytes/snapshot && break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/meter.log"
+          sudo chroot "$root" test -s /var/run/tgeek-lan-bytes/snapshot
+          sudo ip netns exec traffic-client ping -c 2 -W 1 198.51.100.2
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/tgeek-panel/traffic; touch /tmp/tgeek-panel/traffic/switch-reader-at'
+          for i in 1 2 3 4 5 6; do
+            sudo chroot "$root" grep -q '02:00:00:00:00:01' /var/run/tgeek-lan-bytes/snapshot && break
+            sleep 1
+          done
+          read -r rx4 tx4 < <(sudo chroot "$root" awk '$1=="TGEEK_LAN_BYTES" && $2=="02:00:00:00:00:01" {print $3,$4}' /var/run/tgeek-lan-bytes/snapshot)
+          test "$rx4" -gt 0
+          test "$tx4" -gt 0
+          sudo ip netns exec traffic-client ping -c 2 -W 1 2001:db8:2::2
+          sudo chroot "$root" touch /tmp/tgeek-panel/traffic/switch-reader-at
+          for i in 1 2 3 4 5 6; do
+            read -r rx6 tx6 < <(sudo chroot "$root" awk '$1=="TGEEK_LAN_BYTES" && $2=="02:00:00:00:00:01" {print $3,$4}' /var/run/tgeek-lan-bytes/snapshot)
+            if [ "$rx6" -gt "$rx4" ] && [ "$tx6" -gt "$tx4" ]; then break; fi
+            sleep 1
+          done
+          test "$rx6" -gt "$rx4"
+          test "$tx6" -gt "$tx4"
+          echo "IPv4 routed $rx4/$tx4; after IPv6 $rx6/$tx6"
+          sudo ip netns exec traffic-router chroot "$root" nft -n list table netdev tgeek_lan_bytes
+  build-and-release:
+    needs: [runtime-validation, routed-traffic]
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      TGEEK_UI_VERSION: '1.3.5'
+      TGEEK_UI_RELEASE: '3'
+      TGEEK_UI_CHANNEL: stable
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Verify source boundary and regression tests
+        run: |
+          git diff --exit-code v1.3.5-preview.2 -- native-ui/packages native-ui/wireless-engine native-ui/tools/build-native.py native-ui/tools/prepare-panel.py native-ui/tools/lan_meter_integration.py
+          python3 native-ui/tests/check.py
+          python3 native-ui/tests/app-updates.py
+          python3 native-ui/tests/custom-apps.py
+          python3 native-ui/tests/pve-settings.py
+          python3 native-ui/tests/pve-environment.py
+          python3 native-ui/tests/switch-rates.py
+          node native-ui/tests/app-launcher.js
+          node native-ui/tests/brand-reset.js
+          node native-ui/tests/guest-navigation.js
+          node native-ui/tests/connection-count.js
+      - name: LAN accounting in private network namespaces
+        run: |
+          if ! command -v nft; then sudo apt-get update -qq && sudo apt-get install -y nftables; fi
+          sudo ip netns add client
+          sudo ip netns add gw
+          sudo ip link add c type veth peer name g
+          sudo ip link set c netns client
+          sudo ip link set g netns gw
+          sudo ip -n gw link add br-lan type bridge
+          sudo ip -n gw link set g master br-lan
+          sudo ip -n gw link set g up
+          sudo ip -n client link set c address 02:00:00:00:00:01
+          for t in 'client c 1' 'gw br-lan 2'; do
+            set -- $t
+            sudo ip -n "$1" link set "$2" up
+            sudo ip -n "$1" addr add "192.0.2.$3/24" dev "$2"
+            sudo ip -n "$1" addr add "2001:db8::$3/64" dev "$2" nodad
+          done
+          python3 native-ui/tests/lan-meter.py rules | sudo ip netns exec gw nft -f -
+          for af in v4 dual; do
+            dst=192.0.2.2
+            if [ "$af" = dual ]; then dst=2001:db8::2; fi
+            sudo ip netns exec client ping -c 2 "$dst"
+            sudo ip netns exec gw nft -n list table netdev tgeek_lan_bytes | tee table
+            python3 native-ui/tests/lan-meter.py "$af" < table
+          done
+      - name: Verify packaged Preview 2 integration and unchanged presentation
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+          curl -fsSL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel.tar.gz"
+          export TGEEK_PANEL_ROOT="$RUNNER_TEMP/panel"
+          echo "TGEEK_PANEL_ROOT=$TGEEK_PANEL_ROOT" >> "$GITHUB_ENV"
+          python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel.tar.gz" "$TGEEK_PANEL_ROOT"
+          find native-ui/wireless-engine -name '*.lua' -exec luac5.1 -p {} \;
+          lua5.1 native-ui/tests/wireless-engine-v130.lua native-ui/wireless-engine
+          python3 native-ui/tests/wireless-engine-integration.py "$TGEEK_PANEL_ROOT"
+          node native-ui/tests/h3c-login.js
+          node native-ui/tests/guest-nic.js "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/panel.js"
+          env TGEEK_UI_VERSION=1.3.5 TGEEK_UI_RELEASE=3 python3 native-ui/tools/build-native.py ipk --output /tmp/dist
+          mkdir /tmp/check
+          tar xOzf /tmp/dist/luci-app*.ipk ./data.tar.gz | tar xzf - -C /tmp/check
+          cd /tmp/check
+          sh -n usr/libexec/tgeek-panel-rates
+          sh -n etc/init.d/tgeek-lan-meter
+          node --check www/luci-static/resources/tgeek/panel.js
+          node "$GITHUB_WORKSPACE/native-ui/tests/device-warm-read.js" www/luci-static/resources/tgeek/panel.js usr/libexec/tgeek-panel-trafficd
+          test -x etc/init.d/tgeek-lan-meter
+          test -s usr/libexec/tgeek-lan-meter.py
+          node <<'JS'
+          const fs=require('fs'),assert=require('assert/strict')
+          const src=fs.readFileSync('www/luci-static/resources/tgeek/panel.js','utf8')
+          const fn=src.slice(src.indexOf('function terminalMeter('),src.indexOf('function lanDevices('))
+          const meter=new Function('counterBytes',fn+';return terminalMeter')(BigInt)
+          const snap=fs.readFileSync(process.env.GITHUB_WORKSPACE+'/snapshot','utf8')
+          assert(meter(snap).totals.get('02:00:00:00:00:01').every(x=>x>0n))
+          assert.equal(meter(''),null)
+          assert.equal(meter('TGEEK_LAN_METER\t1700000000\t0\t0\n').totals.size,0)
+          JS
+          cd "$GITHUB_WORKSPACE"
+          sudo ip netns exec gw nft -f rollover.nft
+          sudo ip netns exec gw nft -n list table netdev tgeek_lan_bytes > reset
+          if grep -q '02:00:00:00:00:01' reset; then exit 1; fi
+          sudo ip netns exec gw python3 -B /tmp/check/usr/libexec/tgeek-lan-meter.py br-lan month 1 &
+          sleep 3
+          sudo ip netns exec client ping -c 1 192.0.2.2
+          sudo ip netns exec client ping -c 1 2001:db8::2
+          sleep 61
+          sudo cat /var/run/tgeek-lan-bytes/snapshot
+          sudo grep -q 'TGEEK_LAN_BYTES.*02:00:00:00:00:01' /var/run/tgeek-lan-bytes/snapshot
+          sudo ip netns pids gw | xargs -r sudo kill
+      - name: Obtain official OpenWrt APK tool
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fakeroot zstd
+          url=https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -fL --retry 3 "$url" -o "$RUNNER_TEMP/sdk.tar.zst"
+          echo "1864152619092e781fa36a401960c8e9ae42d6a364c44ee5f0b197ca5f3c0fcc  $RUNNER_TEMP/sdk.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$RUNNER_TEMP/sdk.tar.zst" -C "$RUNNER_TEMP/sdk" --strip-components=1
+          test -x "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk"
+          "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --version
+      - name: Build and verify signed OpenWrt 25 APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys" native-ui/dist/25.12
+          umask 077
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/tgeek-release-private.pem"
+          openssl pkey -in "$RUNNER_TEMP/tgeek-release-private.pem" -pubout -out "$RUNNER_TEMP/keys/tgeek-ui-v1.3.5.pem"
+          umask 022
+          sudo env TGEEK_PANEL_ROOT="$TGEEK_PANEL_ROOT" TGEEK_UI_VERSION="$TGEEK_UI_VERSION" TGEEK_UI_RELEASE="$TGEEK_UI_RELEASE" TGEEK_UI_CHANNEL="$TGEEK_UI_CHANNEL" python3 native-ui/tools/build-native.py apk --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --key "$RUNNER_TEMP/tgeek-release-private.pem" --keys "$RUNNER_TEMP/keys" --output native-ui/dist/25.12
+          sudo chown -R "$(id -u):$(id -g)" native-ui/dist/25.12
+          cp "$RUNNER_TEMP/keys/tgeek-ui-v1.3.5.pem" native-ui/dist/25.12/
+          cd native-ui/dist/25.12
+          sha256sum tgeek-ui-v1.3.5.pem >> SHA256SUMS
+          cd "$GITHUB_WORKSPACE"
+          rm -f "$RUNNER_TEMP/tgeek-release-private.pem"
+          cd native-ui/dist/25.12
+          sha256sum -c SHA256SUMS
+      - name: Verify downloads and publish stable branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v1.3.5
+          branch=release/$tag
+          dir=release/$tag
+          doc=TGEEK-UI-1.3.5-Install.md
+          if git ls-remote --exit-code --refs origin "refs/tags/$tag" >/dev/null 2>&1 || git ls-remote --exit-code --refs origin "refs/heads/$branch" >/dev/null 2>&1; then
+            echo "Stable tag or branch already exists. Refusing to overwrite."
+            exit 1
+          fi
+          mkdir -p "$dir"
+          cp /tmp/dist/*.ipk "$dir/"
+          cp native-ui/dist/25.12/*.{apk,pem} "$dir/"
+          cp /tmp/dist/SHA256SUMS "$dir/SHA256SUMS-IPK"
+          cp native-ui/dist/25.12/SHA256SUMS "$dir/SHA256SUMS-APK"
+          (cd "$dir"; sha256sum -c SHA256SUMS-IPK; sha256sum -c SHA256SUMS-APK)
+          for type in IPK APK; do
+            sum=$(sha256sum "$dir/SHA256SUMS-$type" | cut -d' ' -f1)
+            sed -i "s/@$type@/$sum/g" "$doc"
+          done
+          python3 - <<'PY'
+          import re,subprocess,pathlib
+          text=pathlib.Path('TGEEK-UI-1.3.5-Install.md').read_text()
+          assert '@IPK@' not in text and '@APK@' not in text
+          for block in re.findall('~~~sh\n(.*?)~~~',text,re.S):
+              subprocess.run(['sh','-n'],input=block,text=True,check=True)
+          for f in pathlib.Path('release/v1.3.5').iterdir():
+              assert f.name in text, f
+          PY
+          cp "$doc" "$dir/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dir" "$doc"
+          git commit -m "Publish TGEEK UI 1.3.5 Stable packages and pinned install guide"
+          git push origin "HEAD:refs/heads/$branch"
+          gh release create "$tag" --target "$(git rev-parse HEAD)" --latest=true --title "TGEEK UI V1.3.5 Stable" --notes-file README.md "$dir"/*
+          gh release view "$tag" --json isDraft,isPrerelease,assets --jq '{draft:.isDraft,preview:.isPrerelease,files:[.assets[].name]}'
+          gh release download "$tag" --dir "$RUNNER_TEMP/verify"
+          cd "$RUNNER_TEMP/verify"
+          sha256sum -c SHA256SUMS-IPK
+          sha256sum -c SHA256SUMS-APK
+          cmp "$doc" "$GITHUB_WORKSPACE/$doc"
+          "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --keys-dir "$RUNNER_TEMP/keys" verify ./*.apk
