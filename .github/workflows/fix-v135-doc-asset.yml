@@ -1,0 +1,34 @@
+name: Publish corrected V1.3.5 installer guide
+on:
+  push:
+    branches: [fix/v1.3.5-fresh-apk-deps]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  update-guide:
+    if: github.event.head_commit.message == 'docs: synchronize V1.3.5 release guide asset'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Update verified guide asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh run view 50966532011 --json conclusion --jq .conclusion)" = success
+          doc=TGEEK-UI-1.3.5-Install.md
+          tag=v1.3.5
+          git fetch origin release/v1.3.5
+          git show "FETCH_HEAD:$doc" | cmp - "$doc"
+          mkdir "$RUNNER_TEMP/old" "$RUNNER_TEMP/verify"
+          gh release download "$tag" --pattern "$doc" --dir "$RUNNER_TEMP/old"
+          restore=1
+          trap 'if [ "$restore" = 1 ]; then gh release upload "$tag" "$RUNNER_TEMP/old/$doc" --clobber || true; fi' EXIT
+          gh release upload "$tag" "$doc" --clobber
+          gh release download "$tag" --pattern "$doc" --dir "$RUNNER_TEMP/verify"
+          cmp "$doc" "$RUNNER_TEMP/verify/$doc"
+          restore=0
+          gh release view "$tag" --json isDraft,isPrerelease,assets --jq '{draft:.isDraft,preview:.isPrerelease,files:[.assets[].name]}'
