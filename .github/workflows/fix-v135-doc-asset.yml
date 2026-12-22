@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   update-guide:
-    if: github.event.head_commit.message == 'docs: synchronize V1.3.5 release guide asset'
+    if: "${{ github.event.head_commit.message == 'docs: synchronize V1.3.5 release guide asset' }}"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
