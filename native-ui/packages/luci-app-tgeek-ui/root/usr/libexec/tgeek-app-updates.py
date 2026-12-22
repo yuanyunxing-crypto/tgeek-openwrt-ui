@@ -12,6 +12,11 @@ def newer(pm,v,old):
  if not valid(v) or not valid(old) or v==old:return False
  if pm=='apk':return run('apk','version','-t',v,old).strip()=='>'
  return subprocess.call(['opkg','compare-versions',v,'>',old])==0
+def same_installed_version(key,actual,expected):
+ if actual==expected:return True
+ # Login Release filenames carry the upstream version, while SDK packages
+ # append the native package revision (e.g. 1.3.1-r1 or 1.3.1-1).
+ return key=='login' and isinstance(actual,str) and isinstance(expected,str) and bool(re.fullmatch(re.escape(expected)+r'-(?:r)?\d+',actual))
 def readfeed(pm):
  result={}
  if pm=='apk':
@@ -255,7 +260,7 @@ def main():
   return
  if op=='verify':
   key,token=args
-  if key not in data or token!=data[key]['token'] or any(installed.get(p)!=v for p,v in data[key]['changes'].items()):sys.exit('安装后版本与预期不一致，请刷新检查')
+  if key not in data or token!=data[key]['token'] or any(not same_installed_version(key,installed.get(p),v) for p,v in data[key]['changes'].items()):sys.exit('安装后版本与预期不一致，请刷新检查')
   return
  if not 0<=time.time()-stamp<1800:return
  if op=='show':

@@ -90,5 +90,6 @@ jobs:
           assert row[9]=="cf5fe3d58f2a188a28548e99508adc4e53ae084931b8dbb6d64aab7a2795b468"
           print("Login selected on 25.12.7:",version,row[7])
           PY'
+            sudo chroot "$root" /bin/sh -c 'apk query --allow-untrusted --from none --format json --fields name,version /tmp/tgeek/'"$login" || :
             sudo chroot "$root" /bin/sh -c 'apk add luci && apk add --allow-untrusted /tmp/tgeek/'"$login"' && apk list --installed --manifest luci-app-tgeek-login && test -x /usr/lib/tgeek-login/preflight.sh'
           fi

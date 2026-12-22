@@ -232,3 +232,25 @@ try:
  raise AssertionError('unvalidated Firewall Fix accepted')
 except ValueError:pass
 print('Kernel-bound Firewall Fix remains restricted')
+
+# The SDK appends a package revision that is absent in the Login asset filename.
+assert g['same_installed_version']('login','1.3.1-r1','1.3.1')
+assert g['same_installed_version']('login','1.3.1-1','1.3.1')
+assert not g['same_installed_version']('login','1.3.0-r1','1.3.1')
+assert not g['same_installed_version']('login','1.3.10-r1','1.3.1')
+assert not g['same_installed_version']('ddns','1.3.1-r1','1.3.1')
+print('Login native package revisions accepted only for the selected release')
+
+with tempfile.TemporaryDirectory() as folder:
+ g['CACHE']=Path(folder)/'plans'
+ token='a'*64
+ g['CACHE'].write_text(json.dumps([time.time(),{'login':{'token':token,'changes':{'luci-app-tgeek-login':'1.3.1'}}},{}]))
+ def verify_login(installed):
+  with patch.object(sys,'argv',['test','verify','apk','25.12.7','x86_64','x86_64','6.12.122','ok','login',token]),patch.object(sys,'stdin',io.StringIO('luci-app-tgeek-login '+installed+'\n')):
+   return g['main']()
+ verify_login('1.3.1-r1')
+ try:
+  verify_login('1.3.0-r1')
+  raise AssertionError('Wrong installed Login version accepted')
+ except SystemExit:pass
+print('Login update completion verifies installed upstream version')
