@@ -1,0 +1,65 @@
+name: Verify V1.3.5-r4 preview upgrade
+on:
+  push:
+    branches: [test/v1.3.5-r4-preview-upgrade]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Test clean OpenWrt 25.12.7 upgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/openwrt"
+          mkdir -p "$root" "$RUNNER_TEMP/pkg"
+          rootfs=openwrt-25.12.7-x86-64-generic-targz-rootfs.tar.gz
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.7/targets/x86/64/$rootfs" -o "$RUNNER_TEMP/$rootfs"
+          echo "21ed1d7965b5f0074c52a341bc6efc1087968178dee16bf18e1a1767e1fcd8fd  $RUNNER_TEMP/$rootfs" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/$rootfs" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mkdir -p "$root/dev" "$root/proc" "$root/tmp/tgeek" "$root/etc/apk/keys"
+          sudo mount --bind "$root" "$root"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock; apk update'
+          base=https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download
+          for f in luci-app-tgeek-ui-1.3.5-r3.apk luci-theme-tgeek-1.3.5-r3.apk tgeek-ui-v1.3.5.pem; do
+            curl -fsSL --retry 3 "$base/v1.3.5/$f" -o "$RUNNER_TEMP/pkg/$f"
+          done
+          for f in luci-app-tgeek-ui-1.3.5-r4.apk luci-theme-tgeek-1.3.5-r4.apk tgeek-ui-v1.3.5-r4-preview.1.pem; do
+            curl -fsSL --retry 3 "$base/v1.3.5-r4-preview.1/$f" -o "$RUNNER_TEMP/pkg/$f"
+          done
+          (cd "$RUNNER_TEMP/pkg"; sha256sum -c - <<'SUMS'
+          0fcda0099edcd7336b5d5fdd6581415a8ef57d9b9fa77de7a7ca3f0a3ea76535  luci-app-tgeek-ui-1.3.5-r3.apk
+          e34142f964c210a3738b35b0c67fc76d6dbbd0cf2112ca44cf1a3c4b6f9ce0b6  luci-theme-tgeek-1.3.5-r3.apk
+          d6a99e1749b29898f062b91cc4724258b7120266253637dc0519c463af437776  tgeek-ui-v1.3.5.pem
+          da35ff0d46f867e396e34a6e1f12e85382f54c05fccf50a9412dbc1a84b510e0  luci-app-tgeek-ui-1.3.5-r4.apk
+          3977608caf4ec5f307f7d6668514293cc9d49237b6fe16756be50ea77771dcc5  luci-theme-tgeek-1.3.5-r4.apk
+          af762e80ed4d6fe71fbbf2c4da992408ce69821de9693e01c99d59e00d8db473  tgeek-ui-v1.3.5-r4-preview.1.pem
+          SUMS
+          )
+          sudo cp "$RUNNER_TEMP/pkg/"*.apk "$root/tmp/tgeek/"
+          sudo install -m 644 "$RUNNER_TEMP/pkg/"*.pem "$root/etc/apk/keys/"
+          sudo chroot "$root" /bin/sh -c 'cd /tmp/tgeek; apk verify ./luci-theme-tgeek-1.3.5-r3.apk ./luci-app-tgeek-ui-1.3.5-r3.apk && apk add ./luci-theme-tgeek-1.3.5-r3.apk ./luci-app-tgeek-ui-1.3.5-r3.apk'
+          sudo chroot "$root" /bin/sh -c 'uci set luci.main.mediaurlbase=/luci-static/tgeek; uci commit luci'
+          printf '%s\n' '[{"name":"user-test","host":"192.0.2.42"}]' | sudo tee "$root/etc/tgeek-panel/access-points.json" >/dev/null
+          sudo chmod 600 "$root/etc/tgeek-panel/access-points.json"
+          sudo cp "$root/etc/tgeek-panel/access-points.json" "$RUNNER_TEMP/access-points.before"
+          sudo chroot "$root" /bin/sh -c 'cd /tmp/tgeek; apk verify ./luci-theme-tgeek-1.3.5-r4.apk ./luci-app-tgeek-ui-1.3.5-r4.apk && apk add ./luci-theme-tgeek-1.3.5-r4.apk ./luci-app-tgeek-ui-1.3.5-r4.apk'
+          sudo cmp "$root/etc/tgeek-panel/access-points.json" "$RUNNER_TEMP/access-points.before"
+          sudo chroot "$root" /bin/sh -c 'test "$(uci -q get luci.main.mediaurlbase)" = /luci-static/tgeek; test "$(apk list --installed --manifest | grep -Ec "^luci-(app-tgeek-ui|theme-tgeek) 1.3.5-r4$")" = 2'
+          sudo chroot "$root" /usr/libexec/tgeek-ui-apps start check terminal
+          for i in $(seq 1 40); do
+            output=$(sudo chroot "$root" /usr/libexec/tgeek-ui-apps job)
+            state=$(printf '%s\n' "$output" | head -n 1)
+            case "$state" in finished|failed|interrupted) break;; esac
+            sleep 2
+          done
+          printf '%s\n' "$output"
+          test "$state" = finished
+          sudo chroot "$root" /usr/libexec/tgeek-ui-apps status | grep '^report|terminal|最新版本 luci-app-ttyd='
