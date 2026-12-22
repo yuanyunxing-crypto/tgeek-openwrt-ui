@@ -1,0 +1,58 @@
+name: Verify fresh OpenWrt APK installation
+on:
+  push:
+    branches: [fix/v1.3.5-fresh-apk-deps]
+permissions:
+  contents: read
+jobs:
+  fresh-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check installer documentation
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, subprocess
+          s=pathlib.Path('TGEEK-UI-1.3.5-Install.md').read_text()
+          assert s.count('  apk update\n  apk add "./$THEME" "./$APP"')==2
+          assert 'apk add --no-network ./luci-theme-tgeek-1.3.5-r3.apk' in s
+          assert 'a43ea4477f85694246e28cc6cf5ba627c9d59719c768301149cba57fab7f2be3' in s
+          for script in re.findall(r'~~~sh\n(.*?)~~~',s,re.S):
+              subprocess.run(['sh','-n'],input=script,text=True,check=True)
+          PY
+      - name: Install release on official 25.12.6 userland
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/openwrt"
+          mkdir -p "$root"
+          curl -fsSL --retry 3 https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-25.12.6-x86-64-generic-targz-rootfs.tar.gz -o "$RUNNER_TEMP/rootfs.tar.gz"
+          echo "d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f  $RUNNER_TEMP/rootfs.tar.gz" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/rootfs.tar.gz" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mkdir -p "$root/dev" "$root/proc" "$root/tmp/tgeek-install" "$root/etc/apk/keys"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
+          base=https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5
+          for file in luci-theme-tgeek-1.3.5-r3.apk luci-app-tgeek-ui-1.3.5-r3.apk tgeek-ui-v1.3.5.pem; do
+            curl -fsSL --retry 3 "$base/$file" -o "$RUNNER_TEMP/$file"
+          done
+          (cd "$RUNNER_TEMP"; echo "e34142f964c210a3738b35b0c67fc76d6dbbd0cf2112ca44cf1a3c4b6f9ce0b6  luci-theme-tgeek-1.3.5-r3.apk" | sha256sum -c -; echo "0fcda0099edcd7336b5d5fdd6581415a8ef57d9b9fa77de7a7ca3f0a3ea76535  luci-app-tgeek-ui-1.3.5-r3.apk" | sha256sum -c -; echo "d6a99e1749b29898f062b91cc4724258b7120266253637dc0519c463af437776  tgeek-ui-v1.3.5.pem" | sha256sum -c -)
+          sudo cp "$RUNNER_TEMP/"*.apk "$root/tmp/tgeek-install/"
+          sudo install -m 644 "$RUNNER_TEMP/tgeek-ui-v1.3.5.pem" "$root/etc/apk/keys/"
+          sudo chroot "$root" /bin/sh -c 'apk update && apk add luci'
+          sudo chroot "$root" /bin/sh -c 'cd /tmp/tgeek-install; apk verify ./luci-theme-tgeek-1.3.5-r3.apk ./luci-app-tgeek-ui-1.3.5-r3.apk'
+          if sudo chroot "$root" /bin/sh -c 'cd /tmp/tgeek-install; apk add --no-network ./luci-theme-tgeek-1.3.5-r3.apk ./luci-app-tgeek-ui-1.3.5-r3.apk' > "$RUNNER_TEMP/masked.log" 2>&1; then
+            echo 'Unexpectedly already has every dependency'
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/masked.log"
+          grep -q 'masked in: --no-network' "$RUNNER_TEMP/masked.log"
+          sudo chroot "$root" /bin/sh -c 'cd /tmp/tgeek-install; apk update && apk add ./luci-theme-tgeek-1.3.5-r3.apk ./luci-app-tgeek-ui-1.3.5-r3.apk'
+          sudo chroot "$root" /bin/sh -c "apk info -v | grep -E '^luci-(theme-tgeek|app-tgeek-ui)-1.3.5-r3$'"
+          sudo chroot "$root" /bin/sh -c 'for cmd in curl flock nft; do command -v "$cmd"; done'
+          sudo chroot "$root" /bin/sh -c 'uci -q get luci.themes.TGEEK && test -d /www/luci-static/tgeek'

@@ -48,7 +48,7 @@ uci -q changes luci
 <a id="online"></a>
 ## 三、在线安装 / 升级（自动识别 24.10 / 25.12）
 
-本节脚本会自动识别 OpenWrt 版本、下载对应 IPK 或 APK、校验 SHA256、备份 TGEEK 配置、安装应用和主题，并在安装成功后**自动应用 TGEEK 主题**。25.12 还会安装本次 Release 的 APK 公钥并验证 APK 签名。下载或校验失败会停止，不会继续安装。
+本节脚本会自动识别 OpenWrt 版本、下载对应 IPK 或 APK、校验 SHA256、备份 TGEEK 配置、安装应用和主题，并在安装成功后**自动应用 TGEEK 主题**。25.12 还会安装本次 Release 的 APK 公钥并验证 APK 签名，然后更新软件源并自动安装缺少的依赖。下载、校验或软件源更新失败会停止，不会继续安装。
 
 ~~~sh
 (
@@ -116,7 +116,8 @@ if [ "$PM" = apk ]; then
   cp "$KEY" /etc/apk/keys/
   chmod 644 "/etc/apk/keys/$KEY"
   apk verify "./$THEME" "./$APP"
-  apk add --no-network "./$THEME" "./$APP"
+  apk update
+  apk add "./$THEME" "./$APP"
 else
   opkg install "./$THEME" "./$APP"
 fi
@@ -145,7 +146,7 @@ echo "配置备份：$BACKUP"
 <a id="proxy"></a>
 ## 四、代理加速安装
 
-当 GitHub 直连下载超时或连接失败时，使用本节替代第三节。代理只改变下载入口，**SHA256 校验、APK 签名验证、备份、安装和自动应用主题流程完全相同**。
+当 GitHub 直连下载超时或连接失败时，使用本节替代第三节。代理只改变 TGEEK 安装包的下载入口，**SHA256 校验、APK 签名验证、依赖安装、备份和自动应用主题流程与直连相同**。OpenWrt 25.12 的缺失依赖仍从设备配置的软件源下载，需确保这些软件源可访问。
 
 下面使用 gh-proxy.com 示例。第三方代理的可用性由其服务方决定；如不可用，可替换为自己信任且支持 GitHub Release 下载的 HTTPS 代理。不要关闭证书校验，不要跳过 SHA256 或 APK 签名验证。
 
@@ -210,7 +211,8 @@ if [ "$PM" = apk ]; then
   cp "$KEY" /etc/apk/keys/
   chmod 644 "/etc/apk/keys/$KEY"
   apk verify "./$THEME" "./$APP"
-  apk add --no-network "./$THEME" "./$APP"
+  apk update
+  apk add "./$THEME" "./$APP"
 else
   opkg install "./$THEME" "./$APP"
 fi
@@ -235,6 +237,8 @@ echo "安装完成。配置备份：$BACKUP"
 
 <a id="offline"></a>
 ## 五、离线安装
+
+**离线前提：** 两个 TGEEK 包不包含系统软件依赖。请提前在目标设备安装齐全依赖；OpenWrt 25.12 的离线命令保留 `--no-network`，缺依赖时不会自动下载。如果设备的软件源可联网，建议使用第三或第四节自动补齐依赖。
 
 在电脑浏览器打开 [V1.3.5 GitHub Release](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.5)，按系统下载同一 Release 的全部必需文件：
 
