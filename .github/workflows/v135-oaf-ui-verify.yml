@@ -1,0 +1,124 @@
+name: Verify OAF app-center installation
+on:
+  push:
+    branches: [develop/v1.3.5-r4-repo-support]
+permissions:
+  contents: read
+jobs:
+  unit:
+    if: contains(github.event.head_commit.message, '[test-oaf-ui]')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          python3 native-ui/tests/app-updates.py > /tmp/tests.log 2>&1 || { tail -80 /tmp/tests.log; exit 1; }
+          tail -16 /tmp/tests.log
+          python3 native-ui/tests/check.py
+          sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-ui-apps
+  openwrt:
+    if: contains(github.event.head_commit.message, '[test-oaf-ui]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: 25.12.6
+            kernel: 6.12.112
+            abi: b4125196ecec75391093e1e2edeba490
+            hash: d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f
+          - release: 25.12.7
+            kernel: 6.12.122
+            abi: 4ccadfe0a10b67abfe7925d582844108
+            hash: 21ed1d7965b5f0074c52a341bc6efc1087968178dee16bf18e1a1767e1fcd8fd
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install exact-ABI OAF packages without running hooks
+        shell: bash
+        run: |
+          set -euo pipefail
+          rel="${{ matrix.release }}"
+          root="$RUNNER_TEMP/openwrt"
+          file="openwrt-$rel-x86-64-generic-targz-rootfs.tar.gz"
+          mkdir -p "$root"
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/$rel/targets/x86/64/$file" -o "$RUNNER_TEMP/$file"
+          echo "${{ matrix.hash }}  $RUNNER_TEMP/$file" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/$file" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mount --bind "$root" "$root"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
+          ui=luci-app-tgeek-ui-1.3.5-r6.apk
+          theme=luci-theme-tgeek-1.3.5-r6.apk
+          key=tgeek-ui-v1.3.5-r6-preview.1.pem
+          base=https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5-r6-preview.1
+          for f in "$ui" "$theme" "$key"; do curl -fsSL --retry 3 "$base/$f" -o "$RUNNER_TEMP/$f"; done
+          echo "531d756b0eb0aaada1e346d7f6fb97602d0ce351a50731c2962d89e2bb3e3340  $RUNNER_TEMP/$ui" | sha256sum -c -
+          echo "037e405916d6c14769fd409dc8aaeaf06d2a683bf62d8f5bc7f69c40566117ff  $RUNNER_TEMP/$theme" | sha256sum -c -
+          echo "4581309ddcb4eb470ef3fd89265e95a6a4066d0fa738588db025fa9eb9cfb597  $RUNNER_TEMP/$key" | sha256sum -c -
+          sudo cp "$RUNNER_TEMP/$ui" "$RUNNER_TEMP/$theme" "$root/tmp/"
+          sudo cp "$RUNNER_TEMP/$key" "$root/etc/apk/keys/"
+          sudo chroot "$root" apk update
+          sudo chroot "$root" apk add "/tmp/$ui" "/tmp/$theme"
+          app=native-ui/packages/luci-app-tgeek-ui/root
+          sudo install -m 644 "$app/usr/libexec/tgeek-app-updates.py" "$root/usr/libexec/tgeek-app-updates.py"
+          sudo install -m 755 "$app/usr/libexec/tgeek-ui-apps" "$root/usr/libexec/tgeek-ui-apps"
+          sudo install -m 644 "$app/usr/libexec/tgeek-ui-unpack.py" "$root/usr/libexec/tgeek-ui-unpack.py"
+          sudo cp "$app/usr/share/tgeek-ui/"{catalog.tsv,assets.tsv} "$root/usr/share/tgeek-ui/"
+          # The runner's real kernel is not the router's kernel. Simulate only
+          # uname -r; the installed kernel package and ABI are unmodified.
+          sudo rm -f "$root/bin/uname"
+          printf '#!/bin/sh\n[ "${1:-}" != -r ] || { echo %s; exit 0; }\nexec /bin/busybox uname "$@"\n' "${{ matrix.kernel }}" | sudo tee "$root/bin/uname" >/dev/null
+          sudo chmod 755 "$root/bin/uname"
+          # Do not run package hooks or load any kernel module on the runner.
+          sudo mv "$root/usr/bin/apk" "$root/usr/bin/apk.real"
+          sudo tee "$root/usr/bin/apk" >/dev/null <<'APKWRAP'
+          #!/bin/sh
+          add=0
+          for arg do
+            [ "$arg" != --allow-untrusted ] || { echo 'unexpected signature exception' >&2; exit 99; }
+            [ "$arg" != add ] || add=1
+          done
+          if [ "$add" = 1 ]; then exec /usr/bin/apk.real --no-scripts "$@"; fi
+          exec /usr/bin/apk.real "$@"
+          APKWRAP
+          sudo chmod 755 "$root/usr/bin/apk"
+          # Preserve backup behavior while avoiding access to host services.
+          sudo rm -f "$root/sbin/sysupgrade"
+          sudo tee "$root/sbin/sysupgrade" >/dev/null <<'BACKUP'
+          #!/bin/sh
+          [ "$1" = -b ] || exit 1
+          tar -czf "$2" -C /etc config
+          BACKUP
+          sudo chmod 755 "$root/sbin/sysupgrade"
+          # Force API failure; exact-ABI pinned download must still work.
+          sudo mv "$root/usr/bin/curl" "$root/usr/bin/curl.real"
+          sudo tee "$root/usr/bin/curl" >/dev/null <<'CURLWRAP'
+          #!/bin/sh
+          for arg do
+            case "$arg" in
+              https://api.github.com/repos/yuanyunxing-crypto/tgeek-openwrt-ui/releases*) exit 22 ;;
+            esac
+          done
+          exec /usr/bin/curl.real "$@"
+          CURLWRAP
+          sudo chmod 755 "$root/usr/bin/curl"
+          expected='${{ matrix.kernel }}~${{ matrix.abi }}-r1'
+          actual=$(sudo chroot "$root" apk list --installed --manifest kernel | awk '$1=="kernel"{print $2}')
+          test "$actual" = "$expected"
+          sudo chroot "$root" /usr/libexec/tgeek-ui-apps start zh-cn oaf
+          state=''
+          for i in $(seq 1 90); do
+            output=$(sudo chroot "$root" /usr/libexec/tgeek-ui-apps job)
+            state=$(printf '%s\n' "$output" | head -n 1)
+            case "$state" in finished|failed|interrupted) break;; esac
+            sleep 2
+          done
+          printf '%s\n' "$output"
+          test "$state" = finished
+          printf '%s\n' "$output" | grep -F "OAF kernel ABI verified: $expected"
+          sudo chroot "$root" /bin/sh -c 'apk info -e kmod-oaf && apk info -e appfilter && apk info -e luci-app-oaf && apk info -e luci-i18n-oaf-zh-cn'

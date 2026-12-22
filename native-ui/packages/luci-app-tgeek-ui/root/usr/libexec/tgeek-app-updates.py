@@ -144,6 +144,53 @@ def rules_asset(pm,release,arch,target):
   return ver,[RULES,release.rsplit('.',1)[0],release,arch,target,'*','package',name,base+name,sums[0]]
  raise ValueError('没有找到匹配的正式版或开发预览版 MosDNS Rules 安装包')
 
+OAF_REPO='yuanyunxing-crypto/tgeek-openwrt-ui'
+def oaf_assets(pm,release,arch,target,kernel,installed):
+ if pm!='apk' or arch!='x86_64' or target!='x86_64' or not re.fullmatch(r'25[.]12[.]\d+',release):
+  raise ValueError('当前系统需要使用对应架构和包管理器的 OAF 安装包')
+ current=installed.get('kernel','')
+ match=re.fullmatch(r'([0-9]+[.][0-9]+[.][0-9]+)~([0-9a-f]{32})-r([0-9]+)',current)
+ if not match or match[1]!=kernel:
+  raise ValueError('运行内核与已安装 kernel ABI 不一致或无法读取')
+ abi=match[2]
+ tagpattern=(r'oaf-v[0-9]+[.][0-9]+[.][0-9]+-ow'+re.escape(release)+'-'+
+             re.escape(target)+'-k'+re.escape(kernel)+'-a'+abi+
+             ('' if match[3]=='1' else '-kr'+match[3]))
+ def selected(rows):
+  if len(rows)!=5:return False
+  names=[r[7] for r in rows]
+  return (len(set(names))==5 and sum(r[6]=='key' for r in rows)==1 and
+          sum(bool(re.fullmatch(r'kmod-oaf-'+re.escape(kernel)+r'-r[0-9]+[.]apk',n)) for n in names)==1 and
+          sum(bool(re.fullmatch(r'appfilter-[0-9A-Za-z._+-]+[.]apk',n)) for n in names)==1 and
+          sum(bool(re.fullmatch(r'luci-app-oaf-[0-9A-Za-z._+-]+[.]apk',n)) for n in names)==1 and
+          names.count('luci-i18n-oaf-zh-cn.apk')==1 and
+          names.count('tgeek-oaf-'+release+'.pem')==1 and
+          all(r[6]==('key' if r[7].endswith('.pem') else 'package') and re.fullmatch(r'[0-9a-f]{64}',r[9]) for r in rows))
+ try: releases=github_releases(OAF_REPO)
+ except (ValueError,OSError,subprocess.SubprocessError):releases=[]
+ for meta in releases:
+  tag=meta.get('tag_name','')
+  if not re.fullmatch(tagpattern,tag):continue
+  base='https://github.com/'+OAF_REPO+'/releases/download/'+tag+'/'
+  rows0=[]
+  for a in meta.get('assets',[]):
+   name=a.get('name',''); digest=a.get('digest') or ''
+   if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest):continue
+   if not (re.fullmatch(r'(?:kmod-oaf|appfilter|luci-app-oaf)-[0-9A-Za-z._+-]+[.]apk',name)
+           or name=='luci-i18n-oaf-zh-cn.apk' or name=='tgeek-oaf-'+release+'.pem'):continue
+   kind='key' if name.endswith('.pem') else 'package'
+   rows0.append(['oaf','25.12',release,arch,target,kernel,kind,name,base+name,digest[7:]])
+  if selected(rows0):return rows0
+ # For network/API failure, use only packages pinned in the installed UI
+ # whose release tag embeds this exact kernel ABI.
+ fallback=[row for row in rows(ROOT/'assets.tsv') if len(row)==10 and row[0]=='oaf'
+           and row[6] in ('package','key') and all(a in ('*',b) for a,b in
+           zip(row[1:6],['25.12',release,arch,target,kernel]))
+           and re.fullmatch(tagpattern,row[8].split('/releases/download/')[-1].split('/')[0])]
+ tags={row[8].split('/releases/download/')[-1].split('/')[0] for row in fallback}
+ if len(tags)==1 and selected(fallback):return fallback
+ raise ValueError('暂无匹配 '+release+' / '+target+' / 内核 ABI '+current+' 的 OAF 包')
+
 
 firewall_pinned_used=False
 def firewall_asset(pm,release,arch,target,kernel):
@@ -202,6 +249,10 @@ def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
    elif key=='firewall-fix':
     row=firewall_asset(pm,release,arch,target,kernel)
     reports[key]=('仓库固定版本 ' if firewall_pinned_used else '最新版本 ')+row[7]+' · '+('下载时校验，维护窗口内确认执行' if row[6]=='script' else '下载时校验，仅暂存不自动执行')
+    continue
+   elif key=='oaf' and pm=='apk' and arch=='x86_64' and target=='x86_64':
+    assetrows=oaf_assets(pm,release,arch,target,kernel,installed)
+    if reports is not None:reports[key]='仓库安装包 · 已匹配内核 ABI '+installed['kernel']+' · 安装时验证签名'
     continue
    elif key in RELEASES:
     v,asset=github_asset(key,pm,release,arch,target)
@@ -266,6 +317,11 @@ def main():
   return
  if op=='firewall-assets':
   print('|'.join(firewall_asset(pm,release,arch,target,kernel)))
+  return
+ if op=='oaf-assets':
+  try: result=oaf_assets(pm,release,arch,target,kernel,installed)
+  except (ValueError,OSError,subprocess.SubprocessError) as exc:sys.exit('无法确定 OAF 安装包：'+str(exc))
+  for row in result:print('|'.join(row))
   return
  if op=='rules':
   ver,row=rules_asset(pm,release,arch,target)

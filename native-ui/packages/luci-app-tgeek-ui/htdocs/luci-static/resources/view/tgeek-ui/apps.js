@@ -79,7 +79,7 @@ return view.extend({
    ui.showModal('更新 '+a.label,[...(a.id==='mosdns-rules'?[E('p',{},'从规则仓库下载正式版，核对发布者 SHA256 并补齐依赖。')]:[]),E('p',{},a.update.details),E('p',{},'仅更新该应用及必要依赖。将备份系统配置，服务可能短暂中断。第三方固定包校验 SHA256，未签名 APK 仅本次允许安装。'),E('button',{class:'btn',click:ui.hideModal},'取消'),E('button',{class:'btn cbi-button-action',click:()=>{ui.hideModal();submit(['update',a.id,a.update.token])}},'确认更新')]);
   }
   const check=E('button',{type:'button',class:'btn',title:'刷新软件源并检查内置应用，结果有效 30 分钟',click:()=>submit(['check','all'])},tr('检查更新','Check updates'));
-  function eligible(a){return writable&&(a.state==='ready'||(a.id==='device-routing'&&a.state==='requires'&&data.apps.some(x=>x.id==='nikki'&&(x.state==='ready'||x.state==='installed'))))}
+  function eligible(a){return writable&&!(a.id==='oaf'&&a.report?.startsWith('检查失败'))&&(a.state==='ready'||(a.id==='device-routing'&&a.state==='requires'&&data.apps.some(x=>x.id==='nikki'&&(x.state==='ready'||x.state==='installed'))))}
   function sync(){
    const enabled=controls.filter(c=>eligible(c.app)&&c.app.id!=='mosdns-rules'&&c.app.mode!=='stage'&&c.app.mode!=='script');
    controls.forEach(c=>{c.box.disabled=busy||!eligible(c.app);c.box.checked=checked.has(c.app.id)&&eligible(c.app);if(!eligible(c.app))checked.delete(c.app.id)});

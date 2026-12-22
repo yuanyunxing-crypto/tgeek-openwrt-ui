@@ -268,3 +268,50 @@ with tempfile.TemporaryDirectory() as folder:
   raise AssertionError('Wrong installed Login version accepted')
  except SystemExit:pass
 print('Login update completion verifies installed upstream version')
+
+# OAF selection follows the full installed kernel ABI, including future
+# version releases, and requires all packages and the release signing key.
+oldroot=g['ROOT']; oldreleases=g['github_releases']
+with tempfile.TemporaryDirectory() as folder:
+ g['ROOT']=Path(folder)
+ (g['ROOT']/'assets.tsv').write_text('')
+ for rel,kver,abi in [
+  ('25.12.6','6.12.112','b4125196ecec75391093e1e2edeba490'),
+  ('25.12.7','6.12.122','4ccadfe0a10b67abfe7925d582844108'),
+  ('25.12.8','6.12.130','a'*32)
+ ]:
+  tag='oaf-v7.0.2-ow'+rel+'-x86_64-k'+kver+'-a'+abi
+  names=['kmod-oaf-'+kver+'-r1.apk','appfilter-7.0.2-r1.apk',
+         'luci-app-oaf-7.0-r2.apk','luci-i18n-oaf-zh-cn.apk','tgeek-oaf-'+rel+'.pem']
+  assets=[{'name':n,'digest':'sha256:'+'d'*64} for n in names]
+  g['github_releases']=lambda repo,t=tag,a=assets:[{'tag_name':t,'assets':a,'draft':False}]
+  current={'kernel':kver+'~'+abi+'-r1'}
+  result=g['oaf_assets']('apk',rel,'x86_64','x86_64',kver,current)
+  assert {r[7] for r in result}==set(names) and sum(r[6]=='key' for r in result)==1
+  for bad in ({'kernel':kver+'~'+'f'*32+'-r1'},{'kernel':kver+'~'+abi+'-r2'},{'kernel':'9.9.9~'+abi+'-r1'},{}):
+   try:g['oaf_assets']('apk',rel,'x86_64','x86_64',kver,bad);raise AssertionError('wrong kernel ABI accepted')
+   except ValueError:pass
+  g['github_releases']=lambda repo,t=tag,a=assets[:-1]:[{'tag_name':t,'assets':a,'draft':False}]
+  try:g['oaf_assets']('apk',rel,'x86_64','x86_64',kver,current);raise AssertionError('missing signing key accepted')
+  except ValueError:pass
+ # A future kernel package revision needs an explicitly corresponding tag.
+ g['github_releases']=lambda repo,t=tag,a=assets:[{'tag_name':t+'-kr2','assets':a,'draft':False}]
+ assert len(g['oaf_assets']('apk',rel,'x86_64','x86_64',kver,{'kernel':kver+'~'+abi+'-r2'}))==5
+ g['ROOT']=oldroot
+g['github_releases']=oldreleases
+print('OAF matching requires exact platform, kernel ABI and signed release assets')
+
+# A temporary GitHub API failure falls back only to published assets whose
+# release tag includes the current full kernel ABI.
+g['github_releases']=lambda repo:(_ for _ in ()).throw(subprocess.CalledProcessError(22,['curl']))
+for rel,kver,abi in [
+ ('25.12.6','6.12.112','b4125196ecec75391093e1e2edeba490'),
+ ('25.12.7','6.12.122','4ccadfe0a10b67abfe7925d582844108')
+]:
+ result=g['oaf_assets']('apk',rel,'x86_64','x86_64',kver,{'kernel':kver+'~'+abi+'-r1'})
+ assert len(result)==5 and all('-a'+abi+'/' in r[8] for r in result)
+ assert sum(r[6]=='key' for r in result)==1
+ try:g['oaf_assets']('apk',rel,'x86_64','x86_64',kver,{'kernel':kver+'~'+'f'*32+'-r1'});raise AssertionError('wrong ABI fallback accepted')
+ except ValueError:pass
+g['github_releases']=oldreleases
+print('OAF API fallback preserves exact kernel ABI')

@@ -72,6 +72,11 @@ classify() {
   if [ "$arch/$target" != x86_64/x86_64 ] || ! printf '%s' "$release" | grep -Eq '^(24[.]10|25[.]12)[.][0-9]+$'; then state=unsupported; fi
   return
  fi
+ if [ "$id" = oaf ] && [ "$pm" = apk ] && [ "$arch/$target" = x86_64/x86_64 ]; then
+  mode=package
+  [ "$present" -eq 0 ] || state=partial
+  return
+ fi
  if [ "$mode" != official ]; then
   matches=$(matching "$id")
   if [ -z "$matches" ]; then state=unsupported; return; fi
@@ -194,6 +199,17 @@ prepare_routing_keys() {
  cp "$trusted_key" "$trusted_dir/tgeek-nikki-25.pem" || return 1
  chmod 644 "$trusted_dir/tgeek-nikki-25.pem" || return 1
 }
+prepare_oaf_keys() {
+ [ -n "$oaf_key" ] && [ -r "$oaf_key" ] || { echo "OAF signing key is missing"; return 1; }
+ oaf_trusted_dir="$job/oaf-keys"
+ mkdir -m 700 "$oaf_trusted_dir" || return 1
+ for oaf_trusted_file in /etc/apk/keys/*; do
+  [ -f "$oaf_trusted_file" ] || continue
+  cp -L "$oaf_trusted_file" "$oaf_trusted_dir/" || return 1
+ done
+ cp "$oaf_key" "$oaf_trusted_dir/tgeek-oaf.pem" || return 1
+ chmod 644 "$oaf_trusted_dir/tgeek-oaf.pem" || return 1
+}
 safe_install() {
  if [ "$1" = dns-engine ]; then
   (
@@ -301,6 +317,8 @@ worker() {
  selection_ids="$*"
  : >"$job/thirdparty.args" || return 1
  : >"$job/routing.args" || return 1
+ : >"$job/oaf.args" || return 1
+ oaf_key=
  for selected in "$@"; do
   classify "$(getrow "$selected")"
   [ "$state" = ready ] || { echo "Cannot process $id: $state"; return 1; }
@@ -318,11 +336,17 @@ worker() {
    continue
   fi
   dir="$job/$id"; mkdir "$dir" || return 1
+  oaf_signed=0
   case "$id" in
    login|ddns|wan-guard|device-routing)
     plan release-asset ok >"$dir/assets.tsv" || { echo "No verified GitHub Release package for $id"; return 1; } ;;
    firewall-fix)
     plan firewall-assets ok >"$dir/assets.tsv" || { echo "No verified Firewall Fix archive for this target"; return 1; } ;;
+   oaf)
+    if [ "$pm" = apk ] && [ "$arch/$target" = x86_64/x86_64 ]; then
+     plan oaf-assets ok >"$dir/assets.tsv" || { echo "No matching signed OAF package for this kernel ABI"; return 1; }
+     oaf_signed=1; oaf_dir="$dir"
+    else matching "$id" >"$dir/assets.tsv" || return 1; fi ;;
    *) matching "$id" >"$dir/assets.tsv" || return 1 ;;
   esac
   [ -s "$dir/assets.tsv" ] || return 1
@@ -339,9 +363,14 @@ worker() {
     case "$fname" in luci-i18n-*) [ "$locale" = zh-cn ] || continue;; esac
     if [ "$id" = device-routing ] && [ "$pm" = apk ]; then
      printf '%s\n' "$dir/$fname" >>"$job/routing.args"
+    elif [ "$id" = oaf ] && [ "$oaf_signed" = 1 ]; then
+     printf '%s\n' "$dir/$fname" >>"$job/oaf.args"
     else
      printf '%s\n' "$dir/$fname" >>"$job/thirdparty.args"
     fi
+   elif [ "$kind" = key ]; then
+    [ "$id" = oaf ] && [ "$oaf_signed" = 1 ] && [ -z "$oaf_key" ] || return 1
+    oaf_key="$dir/$fname"
    elif [ "$kind" = script ]; then
     [ "$id" = firewall-fix ] && [ "$#" -eq 1 ] || { echo "Select Firewall Fix alone in a LAN maintenance window"; return 1; }
     overlay_space || return 1
@@ -350,6 +379,12 @@ worker() {
    fi
   done <"$dir/assets.tsv"
   if [ "$id" = oaf ]; then
+   if [ "$oaf_signed" = 1 ]; then
+    prepare_oaf_keys || return 1
+    while IFS= read -r arg; do
+     apk --keys-dir "$oaf_trusted_dir" verify "$arg" || { echo "OAF signature verification failed"; return 1; }
+    done <"$job/oaf.args"
+   fi
    # Native dependency metadata must match the currently installed kernel ABI.
    # Do not allow the solver to upgrade the kernel to satisfy this package.
    python3 /usr/libexec/tgeek-ui-unpack.py --kernel "$pm" "$kernel" "$dir" || return 1
@@ -361,7 +396,7 @@ worker() {
   /usr/libexec/tgeek-nikki-feed "$job/nikki" || { echo "Nikki feed installation failed"; return 1; }
   load_installed
  fi
- if [ -s "$job/thirdparty.args" ] || [ -s "$job/official.args" ] || [ -s "$job/routing.args" ]; then
+ if [ -s "$job/thirdparty.args" ] || [ -s "$job/official.args" ] || [ -s "$job/routing.args" ] || [ -s "$job/oaf.args" ]; then
   echo "Refresh native package indexes"
   native update || { echo "Package index update failed"; return 1; }
   while IFS= read -r pkg; do
@@ -412,12 +447,22 @@ worker() {
    apk --keys-dir "$trusted_dir" add --simulate "$@" || { echo "Device Routing dependency preflight failed"; return 1; }
    apk --keys-dir "$trusted_dir" add "$@" || { echo "Device Routing installation failed"; return 1; }
   fi
+  if [ -s "$job/oaf.args" ]; then
+   python3 /usr/libexec/tgeek-ui-unpack.py --kernel "$pm" "$kernel" "$oaf_dir" || return 1
+   set --
+   while IFS= read -r arg; do set -- "$@" "$arg"; done <"$job/oaf.args"
+   apk --keys-dir "$oaf_trusted_dir" add --simulate "$@" >"$job/oaf-preflight" 2>&1 || { cat "$job/oaf-preflight"; return 1; }
+   cat "$job/oaf-preflight"
+   if grep -Ei '(downgrad|removing|purging|upgrading (kernel|kmod-))' "$job/oaf-preflight"; then return 1; fi
+   safe_install oaf || return 1
+   apk --keys-dir "$oaf_trusted_dir" add "$@" || { echo "OAF installation failed"; return 1; }
+  fi
   # Only remove successful, task-owned direct package downloads.
   while IFS= read -r dir; do
    case "$dir" in "$job/"*) rm -rf "$dir";; esac
   done <"$job/package.dirs"
  fi
- rm -f "$job/install.args" "$job/official.args" "$job/i18n.args" "$job/package.dirs" "$job/thirdparty.args" "$job/routing.args"
+ rm -f "$job/install.args" "$job/official.args" "$job/i18n.args" "$job/package.dirs" "$job/thirdparty.args" "$job/routing.args" "$job/oaf.args"
  if [ -s "$job/nikki-feed.args" ]; then rm -rf "$job/nikki"; rm -f "$job/nikki-feed.args"; fi
  echo "Finished. Staged assets, if any, remain under $job until reboot or manual removal."
  return 0

@@ -44,7 +44,11 @@ class StaticChecks(unittest.TestCase):
             self.assertIn(mode, ("package", "stage", "key", "bundle", "script"))
             if mode == "key":
                 self.assertEqual(branch, "25.12")
-                self.assertEqual(digest, "74a0f487ddc9d387a2ef4c6ab211ecdd6efb23d5fd3537115f15fdf2bb249a37")
+                if app == "oaf":
+                    self.assertIn(digest, ("60b1e0b8420a4533127982955c525e17bb37b03a34628b4574c57ae80a74b1e4",
+                                           "5516b120195ce07584760d12119d84d3b18570511748359c65db429d724eb0dd"))
+                else:
+                    self.assertEqual(digest, "74a0f487ddc9d387a2ef4c6ab211ecdd6efb23d5fd3537115f15fdf2bb249a37")
             self.assertRegex(name, r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
             self.assertRegex(url, r"^https://(?:github\.com|raw\.githubusercontent\.com)/")
             self.assertRegex(digest, r"^[a-f0-9]{64}$")
@@ -52,7 +56,7 @@ class StaticChecks(unittest.TestCase):
                 self.assertTrue(name.endswith(".ipk" if branch == "24.10" else ".apk"))
             if app == "oaf":
                 self.assertNotIn("*", (release, target, kernel))
-                self.assertIn(mode, ("bundle", "package"))
+                self.assertIn(mode, ("bundle", "package", "key"))
 
     def test_home_and_ports_routing(self):
         menu = json.loads((APP / "root/usr/share/luci/menu.d/luci-app-tgeek-ui.json").read_text())
