@@ -1,0 +1,58 @@
+name: Validate repository support
+on:
+  push:
+    branches: [develop/v1.3.5-r4-repo-support]
+permissions:
+  contents: read
+jobs:
+  routing-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check existing signed Nikki package on OpenWrt 25.12.7
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://downloads.openwrt.org/releases/25.12.7/targets/x86/64
+          file=openwrt-25.12.7-x86-64-generic-targz-rootfs.tar.gz
+          curl -fsSL --retry 3 "$base/$file" -o "$RUNNER_TEMP/$file"
+          echo "21ed1d7965b5f0074c52a341bc6efc1087968178dee16bf18e1a1767e1fcd8fd  $RUNNER_TEMP/$file" | sha256sum -c -
+          root="$RUNNER_TEMP/rootfs"
+          mkdir -p "$root"
+          sudo tar -xzf "$RUNNER_TEMP/$file" -C "$root"
+          base=https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-nikki-device-routing/b18ec0c34d26ced40a975b3217cf205bea5c9e9d/release
+          for f in luci-app-tgeek-nikki-0.1.8-r1.apk tgeek-nikki-25.pub; do curl -fsSL --retry 3 "$base/$f" -o "$RUNNER_TEMP/$f"; done
+          echo "7e5e1f431df8d1b35fa81268abaaa931cc76aaa1b67c01780d4ba4c7d33efb39  $RUNNER_TEMP/luci-app-tgeek-nikki-0.1.8-r1.apk" | sha256sum -c -
+          echo "a6d99712bf95fc273f8536db31090454c9ecec4c379f0156f39521ee4a110274  $RUNNER_TEMP/tgeek-nikki-25.pub" | sha256sum -c -
+          sudo mkdir -p "$root/tmp/test-keys" "$root/tmp/test-package"
+          sudo cp "$RUNNER_TEMP/luci-app-tgeek-nikki-0.1.8-r1.apk" "$root/tmp/test-package/"
+          sudo cp "$RUNNER_TEMP/tgeek-nikki-25.pub" "$root/tmp/test-keys/tgeek-nikki.pem"
+          sudo chroot "$root" apk --keys-dir /tmp/test-keys verify /tmp/test-package/luci-app-tgeek-nikki-0.1.8-r1.apk
+          sudo chroot "$root" apk adbdump /tmp/test-package/luci-app-tgeek-nikki-0.1.8-r1.apk > "$RUNNER_TEMP/package.txt"
+          grep -E '^(  )?(name|version|architecture|depends):' "$RUNNER_TEMP/package.txt" | head -n 30
+  oaf-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Prepare OpenWrt 25.12.7 SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential clang flex bison gawk gettext libncurses-dev libssl-dev rsync unzip zlib1g-dev zstd
+          sdk=openwrt-sdk-25.12.7-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.7/targets/x86/64/$sdk" -o "$RUNNER_TEMP/$sdk"
+          echo "361302a2b1b006e4391155ad604f14f394f6e2d7ce6e196a959c786158e5dde7  $RUNNER_TEMP/$sdk" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$RUNNER_TEMP/$sdk" -C "$RUNNER_TEMP/sdk" --strip-components=1
+          cd "$RUNNER_TEMP/sdk"
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          git clone --filter=blob:none https://github.com/destan19/OpenAppFilter.git package/OpenAppFilter
+          git -C package/OpenAppFilter checkout --detach 0814b87f57181ef238b9a21604c999e98de73cf2
+          printf '%s\n' CONFIG_PACKAGE_kmod-oaf=m CONFIG_PACKAGE_appfilter=m CONFIG_PACKAGE_luci-app-oaf=m >> .config
+          make defconfig
+          make package/OpenAppFilter/oaf/compile -j2 V=s
+          make package/OpenAppFilter/open-app-filter/compile -j2 V=s
+          make package/OpenAppFilter/luci-app-oaf/compile -j2 V=s
+          find bin/packages -type f \( -name '*oaf*.apk' -o -name 'appfilter*.apk' \) -print
