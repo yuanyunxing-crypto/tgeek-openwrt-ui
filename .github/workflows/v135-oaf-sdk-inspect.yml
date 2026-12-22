@@ -5,6 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
+  supersede:
+    if: contains(github.event.head_commit.message, '[supersede-r5]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Mark earlier preview as superseded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=yuanyunxing-crypto/tgeek-openwrt-ui
+          gh release view v1.3.5-r5-preview.1 -R "$repo" --json body --jq .body > "$RUNNER_TEMP/r5-notes"
+          if ! grep -Fq 'V1.3.5-r6 Preview 1' "$RUNNER_TEMP/r5-notes"; then
+            printf '\n\n> 此预览版已由 [V1.3.5-r6 Preview 1](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.5-r6-preview.1) 取代。r6 修复了 GitHub API 限流时 Docker Firewall Fix 不能暂存的问题。\n' >> "$RUNNER_TEMP/r5-notes"
+            gh release edit v1.3.5-r5-preview.1 -R "$repo" --notes-file "$RUNNER_TEMP/r5-notes"
+          fi
   inspect:
     if: contains(github.event.head_commit.message, '[inspect-oaf-sdk]')
     runs-on: ubuntu-24.04
