@@ -34,6 +34,9 @@ jobs:
           sudo chroot "$root" /bin/sh -c "apk query --from repositories --all-matches --format json --fields name,version luci-app-ttyd luci-app-sqm" || :
           echo "===== apk query JSON including nonexistent name ====="
           sudo chroot "$root" /bin/sh -c "apk query --from repositories --all-matches --format json --fields name,version luci-app-ttyd tgeek-nonexistent" || :
+          echo "===== query missing-name exit code ====="
+          if sudo chroot "$root" /bin/sh -c "apk query --from repositories --all-matches --format json --fields name,version luci-app-ttyd tgeek-nonexistent" > "$RUNNER_TEMP/partial.json"; then echo QUERY_EXIT=0; else echo QUERY_EXIT=$?; fi
+          cat "$RUNNER_TEMP/partial.json"
           echo "===== apk query JSON pattern ====="
           sudo chroot "$root" /bin/sh -c "apk query --from repositories --all-matches --format json --fields name,version '*'" > "$RUNNER_TEMP/query.json"
           python3 -c 'import json,os; p=os.environ["RUNNER_TEMP"]+"/query.json"; d=json.load(open(p)); print("type",type(d).__name__,"size",os.stat(p).st_size,"count",len(d)); print("first",str(d)[:600])'
