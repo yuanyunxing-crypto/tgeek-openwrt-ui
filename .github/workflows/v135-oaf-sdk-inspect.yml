@@ -1,0 +1,24 @@
+name: Inspect OpenWrt OAF build prerequisites
+on:
+  push:
+    branches: [develop/v1.3.5-r4-repo-support]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: contains(github.event.head_commit.message, '[inspect-oaf-sdk]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Inspect official 25.12.7 SDK kernel inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zstd
+          sdk=openwrt-sdk-25.12.7-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.7/targets/x86/64/$sdk" -o "$RUNNER_TEMP/$sdk"
+          echo "361302a2b1b006e4391155ad604f14f394f6e2d7ce6e196a959c786158e5dde7  $RUNNER_TEMP/$sdk" | sha256sum -c -
+          tar --zstd -tf "$RUNNER_TEMP/$sdk" > "$RUNNER_TEMP/sdk-files.txt"
+          grep -E 'linux-6[.]12[.]122/(Makefile|[.]config|Module[.]symvers|include/generated|include/config)|kernel[.]version|feeds[.]conf[.]default' "$RUNNER_TEMP/sdk-files.txt" | head -50 || true
+          grep -E 'staging_dir/(host/bin/apk|toolchain[^/]*/bin/[^/]*gcc)' "$RUNNER_TEMP/sdk-files.txt" | head -20 || true
