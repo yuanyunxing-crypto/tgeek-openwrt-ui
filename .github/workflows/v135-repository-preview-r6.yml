@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq fakeroot zstd
-          curl -fsSL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r60/TGEEK-Panel-1.9.66-r60-Source.tar.gz -o "$RUNNER_TEMP/panel.tar.gz"
+          curl -fsSL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel.tar.gz"
           export TGEEK_PANEL_ROOT="$RUNNER_TEMP/panel"
           echo "TGEEK_PANEL_ROOT=$TGEEK_PANEL_ROOT" >> "$GITHUB_ENV"
           python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel.tar.gz" "$TGEEK_PANEL_ROOT"
