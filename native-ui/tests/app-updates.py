@@ -4,8 +4,18 @@ from unittest.mock import patch
 root=Path(__file__).resolve().parents[1]/'packages/luci-app-tgeek-ui/root'
 g=runpy.run_path(str(root/'usr/libexec/tgeek-app-updates.py'))['main'].__globals__
 g['ROOT']=root/'usr/share/tgeek-ui'
-with patch.dict(g,run=lambda *args:{('apk','list','--manifest'):'sqm 1.0-r3',('opkg','list'):'sqm - 1.0-r3 - test'}[args]):
- for manager in ('apk','opkg'):assert g['readfeed'](manager)=={'sqm':['1.0-r3']}
+def feed_query(*args):
+ if args==('opkg','list'):return 'sqm - 1.0-r3 - test'
+ assert args[:9]==('apk','query','--from','repositories','--all-matches','--format','json','--fields','name,version'),args
+ assert 'luci-app-sqm' in args and 'luci-app-ttyd' in args
+ return json.dumps([{'name':'luci-app-sqm','version':'1.0-r3'},
+                    {'name':'luci-app-sqm','version':'1.0-r4'},
+                    {'name':'luci-app-ttyd','version':'26.354.63118~5387366'},
+                    {'name':'not-in-catalog','version':'1.0-r1'},
+                    {'name':'luci-app-sqm','version':'invalid version'}])
+with patch.dict(g,run=feed_query):
+ assert g['readfeed']('apk')=={'luci-app-sqm':['1.0-r3','1.0-r4'],'luci-app-ttyd':['26.354.63118~5387366']}
+ assert g['readfeed']('opkg')=={'sqm':['1.0-r3']}
 g['download']=lambda url:'{}'
 g['newer']=lambda pm,a,b: int(a.split('r')[-1])>int(b.split('r')[-1])
 for pm,rel in [('apk','25.12.6'),('opkg','24.10.8')]:
@@ -177,3 +187,48 @@ with tempfile.TemporaryDirectory() as folder:
  assert '检查失败' in reports['device-routing'] and '0.3.3-r1' in reports['ddns']
  g['ROOT']=oldroot;g['download']=olddownload;g['newer']=oldnewer
 print('Independent plugin failure isolation tests passed')
+
+
+# Login release SDK filenames may target another patch in the same supported
+# 24.10/25.12 series, but never another series or architecture.
+def login_meta(assets):
+ return {'tag_name':'v1.3.1','draft':False,'prerelease':False,
+         'assets':[{'name':name,'digest':'sha256:'+'c'*64} for name in assets]}
+apk6='luci-app-tgeek-login_1.3.1_openwrt-25.12.6_x86_64.apk'
+apk7='luci-app-tgeek-login_1.3.1_openwrt-25.12.7_x86_64.apk'
+arm='luci-app-tgeek-login_1.3.1_openwrt-25.12.6_aarch64_cortex-a53.apk'
+other='luci-app-tgeek-login_1.3.1_openwrt-25.13.0_x86_64.apk'
+g['download']=lambda _:json.dumps([login_meta([apk6])])
+ver,row=g['github_asset']('login','apk','25.12.7','x86_64','x86_64')
+assert ver=='1.3.1' and row[7]==apk6
+g['download']=lambda _:json.dumps([login_meta([apk6,apk7,arm])])
+ver,row=g['github_asset']('login','apk','25.12.7','x86_64','x86_64')
+assert row[7]==apk7
+for names,arch in [([arm],'x86_64'),([other],'x86_64'),([apk6],'aarch64_cortex-a53'),([apk6,apk7],'x86_64')]:
+ g['download']=lambda _,n=names:json.dumps([login_meta(n)])
+ try:
+  g['github_asset']('login','apk','25.12.8',arch,arch)
+  raise AssertionError('incompatible or ambiguous Login asset accepted')
+ except ValueError:pass
+g['download']=lambda _:json.dumps([login_meta([apk6])])
+buf=io.StringIO()
+with patch.object(sys,'argv',['test','release-asset','apk','25.12.7','x86_64','x86_64','6.12.122','skip','login','none']),patch.object(sys,'stdin',io.StringIO()),contextlib.redirect_stdout(buf):
+ g['main']()
+assert apk6 in buf.getvalue() and ('c'*64) in buf.getvalue()
+print('Login same-series, architecture, exact-match and dynamic install tests passed')
+
+# Uninstalled bundle-based applications are not incorrectly described as
+# absent when their supported verified installation path exists.
+g['ROOT']=root/'usr/share/tgeek-ui'
+for app,expected in [('nikki','安装时配置官方订阅'),('mosdns-base','内置安装包')]:
+ reports={}
+ g['plans']('apk','25.12.7','x86_64','x86_64','6.12.122',{}, {},only=app,reports=reports)
+ assert expected in reports[app] and not reports[app].startswith('检查失败'),reports
+print('Uninstalled bundle availability reporting tests passed')
+
+# Keep kernel-bound integrations on their validated targets.
+try:
+ g['firewall_asset']('apk','25.12.7','x86_64','x86_64','6.12.122')
+ raise AssertionError('unvalidated Firewall Fix accepted')
+except ValueError:pass
+print('Kernel-bound Firewall Fix remains restricted')

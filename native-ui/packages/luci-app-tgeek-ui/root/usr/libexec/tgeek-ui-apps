@@ -296,7 +296,11 @@ worker() {
    continue
   fi
   dir="$job/$id"; mkdir "$dir" || return 1
-  matching "$id" >"$dir/assets.tsv" || return 1
+  case "$id" in
+   login|ddns|wan-guard|device-routing)
+    plan release-asset ok >"$dir/assets.tsv" || { echo "No verified GitHub Release package for $id"; return 1; } ;;
+   *) matching "$id" >"$dir/assets.tsv" || return 1 ;;
+  esac
   [ -s "$dir/assets.tsv" ] || return 1
   while IFS='|' read -r ai ab ar aa at ak kind fname url sha; do
    fetch_asset "$fname" "$url" "$sha" "$dir" || return 1

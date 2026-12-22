@@ -1,0 +1,93 @@
+name: Validate V1.3.5 application catalog repair
+on:
+  push:
+    branches: [develop/v1.3.5-r4-apps]
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run application and repository regressions
+        run: |
+          set -e
+          python3 native-ui/tests/app-updates.py > /tmp/app-tests.log 2>&1 || { cat /tmp/app-tests.log; exit 1; }
+          tail -n 12 /tmp/app-tests.log
+          python3 native-ui/tests/check.py
+          python3 native-ui/tests/custom-apps.py
+          sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-ui-apps
+          node native-ui/tests/app-launcher.js
+  openwrt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: 25.12.7
+            file: openwrt-25.12.7-x86-64-generic-targz-rootfs.tar.gz
+            pm: apk
+          - release: 24.10.8
+            file: openwrt-24.10.8-x86-64-rootfs.tar.gz
+            pm: opkg
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate available packages against official OpenWrt userland
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/openwrt"
+          base="https://downloads.openwrt.org/releases/${{ matrix.release }}/targets/x86/64"
+          mkdir -p "$root" "$RUNNER_TEMP/download"
+          curl -fsSL --retry 3 "$base/sha256sums" -o "$RUNNER_TEMP/download/sha256sums"
+          curl -fsSL --retry 3 "$base/${{ matrix.file }}" -o "$RUNNER_TEMP/download/${{ matrix.file }}"
+          (cd "$RUNNER_TEMP/download"; grep -F "  ${{ matrix.file }}" sha256sums | sha256sum -c -)
+          sudo tar -xzf "$RUNNER_TEMP/download/${{ matrix.file }}" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mkdir -p "$root/dev" "$root/proc" "$root/usr/share/tgeek-ui" "$root/tmp/tgeek"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
+          if [ "${{ matrix.pm }}" = apk ]; then
+            sudo chroot "$root" /bin/sh -c 'apk update && apk add python3 curl'
+          else
+            sudo chroot "$root" /bin/sh -c 'opkg update && opkg install python3 curl'
+          fi
+          app=native-ui/packages/luci-app-tgeek-ui/root
+          sudo cp "$app/usr/libexec/tgeek-app-updates.py" "$root/tmp/tgeek/updates.py"
+          sudo cp "$app/usr/share/tgeek-ui/"{catalog.tsv,assets.tsv} "$root/usr/share/tgeek-ui/"
+          sudo chroot "$root" /bin/sh -c 'python3 - "${{ matrix.pm }}" "${{ matrix.release }}" <<'"'"'PY'"'"'
+          import runpy,sys
+          g=runpy.run_path("/tmp/tgeek/updates.py")["main"].__globals__
+          pm,rel=sys.argv[1:]
+          f=g["readfeed"](pm)
+          assert "luci-app-ttyd" in f, "TTYD exists in the source but the app catalog did not find it"
+          assert "luci-app-sqm" in f, "SQM missing from catalog"
+          notes={}
+          g["plans"](pm,rel,"x86_64","x86_64","6.12.122",f,{},only="terminal",reports=notes)
+          assert notes["terminal"].startswith("最新版本 luci-app-ttyd="),notes
+          print("source ttyd:",f["luci-app-ttyd"])
+          print("source sqm:",f["luci-app-sqm"])
+          print("UI terminal report:",notes["terminal"])
+          PY'
+          if [ "${{ matrix.pm }}" = apk ]; then
+            login=luci-app-tgeek-login_1.3.1_openwrt-25.12.6_x86_64.apk
+            curl -fsSL --retry 3 "https://github.com/yuanyunxing-crypto/luci-app-tgeek-login/releases/download/v1.3.1/$login" -o "$RUNNER_TEMP/$login"
+            echo "cf5fe3d58f2a188a28548e99508adc4e53ae084931b8dbb6d64aab7a2795b468  $RUNNER_TEMP/$login" | sha256sum -c -
+            curl -fsSL --retry 3 'https://api.github.com/repos/yuanyunxing-crypto/luci-app-tgeek-login/releases?per_page=100' -o "$RUNNER_TEMP/login-releases.json"
+            sudo cp "$RUNNER_TEMP/$login" "$root/tmp/tgeek/$login"
+            sudo cp "$RUNNER_TEMP/login-releases.json" "$root/tmp/tgeek/releases.json"
+            sudo chroot "$root" /bin/sh -c 'python3 - <<'"'"'PY'"'"'
+          import runpy
+          g=runpy.run_path("/tmp/tgeek/updates.py")["main"].__globals__
+          g["download"]=lambda _:open("/tmp/tgeek/releases.json").read()
+          version,row=g["github_asset"]("login","apk","25.12.7","x86_64","x86_64")
+          assert version=="1.3.1" and row[7].endswith("_openwrt-25.12.6_x86_64.apk"),(version,row)
+          assert row[9]=="cf5fe3d58f2a188a28548e99508adc4e53ae084931b8dbb6d64aab7a2795b468"
+          print("Login selected on 25.12.7:",version,row[7])
+          PY'
+            sudo chroot "$root" /bin/sh -c 'apk add luci && apk add --allow-untrusted /tmp/tgeek/'"$login"' && apk list --installed --manifest luci-app-tgeek-login && test -x /usr/lib/tgeek-login/preflight.sh'
+          fi

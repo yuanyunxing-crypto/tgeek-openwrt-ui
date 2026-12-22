@@ -15,9 +15,22 @@ def newer(pm,v,old):
 def readfeed(pm):
  result={}
  if pm=='apk':
-  for line in run('apk','list','--manifest').splitlines():
-   p=line.split()
-   if len(p)>=2 and valid(p[1]):result.setdefault(p[0],[]).append(p[1])
+  # --manifest lists installed packages; query the repository, not the installed DB.
+  wanted=set()
+  for key,mode,pkgs,lang,req,label in rows(ROOT/'catalog.tsv'):
+   if mode=='official' or key in ('nikki','mosdns-base','oaf'):
+    wanted.update(p for p in pkgs.split() if p!='-' and not p.startswith('kmod-'))
+    if lang!='-':wanted.add(lang)
+    if key in ('nikki','mosdns-base'):wanted.add('luci-i18n-'+key.split('-')[0]+'-zh-cn')
+  if not wanted:return result
+  raw=run('apk','query','--from','repositories','--all-matches','--format','json','--fields','name,version',*sorted(wanted))
+  entries=json.loads(raw)
+  if not isinstance(entries,list):raise ValueError('软件源查询结果格式无效')
+  for item in entries:
+   if not isinstance(item,dict):continue
+   name,v=item.get('name'),item.get('version')
+   if isinstance(name,str) and name in wanted and isinstance(v,str) and valid(v):
+    result.setdefault(name,[]).append(v)
  else:
   for line in run('opkg','list').splitlines():
    p=line.split(' - ')
@@ -52,10 +65,14 @@ def github_asset(key,pm,release,arch,target):
    name=a.get('name','')
    if name.endswith('-unsigned.apk'):continue
    ver=None
+   exact=False
    if key=='login':
-    suffix='_openwrt-'+release+'_'+arch+('.apk' if pm=='apk' else '.ipk')
-    prefix=pkg+'_'
-    if name.startswith(prefix) and name.endswith(suffix):ver=name[len(prefix):-len(suffix)]
+    # Login publishes SDK build baselines; its project supports the whole
+    # matching OpenWrt stable series on the same architecture.
+    ext=r'\.apk' if pm=='apk' else r'\.ipk'
+    match=re.fullmatch(re.escape(pkg)+r'_(.+)_openwrt-(\d+\.\d+\.\d+)_'+re.escape(arch)+ext,name)
+    if match and re.fullmatch(r'(24\.10|25\.12)\.\d+',release) and match[2].rsplit('.',1)[0]==release.rsplit('.',1)[0]:
+     ver=match[1];exact=match[2]==release
    elif pm=='apk':
     prefix=pkg+'-';suffix='.apk'
     if name.startswith(prefix) and name.endswith(suffix):ver=name[len(prefix):-len(suffix)]
@@ -64,9 +81,11 @@ def github_asset(key,pm,release,arch,target):
     if name.startswith(prefix) and name.endswith(suffix):ver=name[len(prefix):-len(suffix)]
    digest=a.get('digest') or ''
    if ver and valid(ver) and re.fullmatch(r'sha256:[0-9a-f]{64}',digest):
-    candidates.append((name,ver,digest[7:]))
+    candidates.append((name,ver,digest[7:],exact))
+  if key=='login' and any(c[3] for c in candidates):
+   candidates=[c for c in candidates if c[3]]
   if len(candidates)==1:
-   name,ver,sha=candidates[0]
+   name,ver,sha,_=candidates[0]
    base='https://github.com/'+repo+'/releases/download/'+tag+'/'
    return ver,[key,release.split('.')[0]+'.'+release.split('.')[1],release,arch,target,'*','package',name,base+name,sha]
  raise ValueError('没有找到匹配当前系统的正式版或开发预览版安装包（需要唯一资产及 SHA256）')
@@ -157,6 +176,11 @@ def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
      m=re.fullmatch(re.escape(p)+pattern,row[7])
      if m and valid(m[1]) and (p not in latest or newer(pm,m[1],latest[p])):latest[p]=m[1];asset=row
    else:continue
+   if not latest and not complete and key in ('nikki','mosdns-base') and reports is not None:
+    bundles=[r for r in rows(ROOT/'assets.tsv') if len(r)==10 and r[0]==key and r[6]=='bundle' and all(a in ('*',b) for a,b in zip(r[1:6],['.'.join(release.split('.')[:2]),release,arch,target,kernel]))]
+    if len(bundles)==1:
+     reports[key]=('可安装 · 安装时配置官方订阅' if key=='nikki' else '内置安装包 '+bundles[0][7]+' · 下载时校验 SHA256')
+     continue
    if not latest:raise ValueError('当前软件源或内置清单无匹配包')
    if complete and key!='oaf':
     changes={p:v for p,v in latest.items() if newer(pm,v,installed[p])}
@@ -185,6 +209,13 @@ def main():
  proxy=source.endswith("+proxy")
  source=source.split("+")[0]
  installed=dict(x.split()[:2] for x in sys.stdin if len(x.split())>=2)
+ if op=='release-asset':
+  key=args[0] if args else ''
+  if key not in RELEASES:sys.exit('不支持此 Release 软件包')
+  try:ver,row=github_asset(key,pm,release,arch,target)
+  except (ValueError,OSError,subprocess.SubprocessError) as exc:sys.exit('无法确定安装包：'+str(exc))
+  print('|'.join(row))
+  return
  if op=='firewall-assets':
   print('|'.join(firewall_asset(pm,release,arch,target,kernel)))
   return
@@ -203,7 +234,7 @@ def main():
   feed=None
   if source!='skip':
    try:feed=readfeed(pm)
-   except (OSError,subprocess.SubprocessError) as exc:print('读取软件源失败',exc,file=sys.stderr)
+   except (ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:print('读取软件源失败',exc,file=sys.stderr)
   notes={}
   fresh=plans(pm,release,arch,target,kernel,feed,installed,only,notes)
   now=time.time()
@@ -237,7 +268,7 @@ def main():
    print('update',key,item['token'],', '.join(p+' '+installed[p]+' → '+v for p,v in item['changes'].items()),sep='|')
   elif args==[key,item['token']]:
    try:feed=None if item['asset'] else readfeed(pm)
-   except (OSError,subprocess.SubprocessError) as exc:sys.exit('读取软件源失败 '+str(exc))
+   except (ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:sys.exit('读取软件源失败 '+str(exc))
    if plans(pm,release,arch,target,kernel,feed,installed,key).get(key)!=item:sys.exit('版本已变化，请重新检查')
    if item['asset']:print('|'.join(item['asset']))
    else:
