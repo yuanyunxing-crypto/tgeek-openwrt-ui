@@ -30,6 +30,13 @@ jobs:
             echo "===== apk $args ====="
             sudo chroot "$root" /bin/sh -c "apk $args" || :
           done
+          echo "===== apk query JSON for exact catalog names ====="
+          sudo chroot "$root" /bin/sh -c "apk query --from repositories --all-matches --format json --fields name,version luci-app-ttyd luci-app-sqm" || :
+          echo "===== apk query JSON including nonexistent name ====="
+          sudo chroot "$root" /bin/sh -c "apk query --from repositories --all-matches --format json --fields name,version luci-app-ttyd tgeek-nonexistent" || :
+          echo "===== apk query JSON pattern ====="
+          sudo chroot "$root" /bin/sh -c "apk query --from repositories --all-matches --format json --fields name,version '*'" > "$RUNNER_TEMP/query.json"
+          python3 -c 'import json,os; p=os.environ["RUNNER_TEMP"]+"/query.json"; d=json.load(open(p)); print("type",type(d).__name__,"size",os.stat(p).st_size,"count",len(d)); print("first",str(d)[:600])'
           sudo mkdir -p "$root/tmp/tgeek"
           sudo cp native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-app-updates.py "$root/tmp/tgeek/"
           sudo chroot "$root" /bin/sh -c 'python3 -c "import runpy; m=runpy.run_path(\"/tmp/tgeek/tgeek-app-updates.py\"); f=m[\"readfeed\"](\"apk\"); print(\"readfeed matched luci-app-ttyd:\",f.get(\"luci-app-ttyd\")); print(\"readfeed rows:\",len(f))"'
