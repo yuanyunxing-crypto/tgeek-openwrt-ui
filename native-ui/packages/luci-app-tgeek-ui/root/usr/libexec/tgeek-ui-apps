@@ -180,6 +180,20 @@ eligible_job() {
 plan() {
  printf '%s\n' "$installed" | python3 /usr/libexec/tgeek-app-updates.py "$1" "$pm" "$release" "$arch" "$target" "$kernel" "$2$route" "${id:-}" "$proof"
 }
+prepare_routing_keys() {
+ trusted_dir="$job/routing-keys"
+ trusted_key=/usr/share/tgeek-ui/keys/tgeek-nikki-25.pem
+ [ -r "$trusted_key" ] || { echo "Device Routing signing key is missing"; return 1; }
+ trusted_sha=$(sha256sum "$trusted_key" | awk '{print $1}')
+ [ "$trusted_sha" = a6d99712bf95fc273f8536db31090454c9ecec4c379f0156f39521ee4a110274 ] || { echo "Device Routing signing key fingerprint mismatch"; return 1; }
+ mkdir -m 700 "$trusted_dir" || return 1
+ for trusted_file in /etc/apk/keys/*; do
+  [ -f "$trusted_file" ] || continue
+  cp -L "$trusted_file" "$trusted_dir/" || return 1
+ done
+ cp "$trusted_key" "$trusted_dir/tgeek-nikki-25.pem" || return 1
+ chmod 644 "$trusted_dir/tgeek-nikki-25.pem" || return 1
+}
 safe_install() {
  if [ "$1" = dns-engine ]; then
   (
@@ -229,6 +243,7 @@ rules_install() {
 upgrade_one() {
  id=$1
  op=install
+ routing_signed=0
  plan apply ok >"$job/plan" && [ -s "$job/plan" ] || { echo "检查结果失效，请重新检查"; return 1; }
  overlay_space || return 1
  if [ "$id" = mosdns-rules ]; then safe_install "$id" && rules_deps || return 1; fi
@@ -237,7 +252,11 @@ upgrade_one() {
   IFS='|' read -r ai ab ar aa at ak kind fname url sha <"$job/plan" || return 1
   fetch_asset "$fname" "$url" "$sha" "$job" || return 1
   set -- "$job/$fname"
-  if [ "$pm" = apk ]; then set -- --no-network --allow-untrusted "$@"; fi
+  if [ "$pm" = apk ] && [ "$id" = device-routing ]; then
+   prepare_routing_keys || return 1
+   apk --keys-dir "$trusted_dir" verify "$job/$fname" || { echo "Device Routing signature verification failed"; return 1; }
+   routing_signed=1
+  elif [ "$pm" = apk ]; then set -- --no-network --allow-untrusted "$@"; fi
  else
   op=upgrade
   while IFS= read -r spec; do
@@ -245,14 +264,16 @@ upgrade_one() {
   done <"$job/plan"
  fi
  [ "$#" -gt 0 ] || return 1
- if [ "$pm" = apk ]; then apk add --simulate "$@" >"$job/preflight" 2>&1 || { cat "$job/preflight"; return 1; }
+ if [ "$pm" = apk ] && [ "$routing_signed" = 1 ]; then apk --keys-dir "$trusted_dir" add --simulate "$@" >"$job/preflight" 2>&1 || { cat "$job/preflight"; return 1; }
+ elif [ "$pm" = apk ]; then apk add --simulate "$@" >"$job/preflight" 2>&1 || { cat "$job/preflight"; return 1; }
  else opkg --noaction "$op" "$@" >"$job/preflight" 2>&1 || { cat "$job/preflight"; return 1; }; fi
  cat "$job/preflight"
  if grep -Ei '(downgrad|removing|purging|upgrading (kernel|kmod-))' "$job/preflight"; then return 1; fi
  [ "$id" = mosdns-rules ] || safe_install "$id" || return 1
  load_installed
  plan apply ok >"$job/recheck" && cmp -s "$job/plan" "$job/recheck" || return 1
- if [ "$pm" = apk ]; then apk add "$@" || return 1
+ if [ "$pm" = apk ] && [ "$routing_signed" = 1 ]; then apk --keys-dir "$trusted_dir" add "$@" || return 1
+ elif [ "$pm" = apk ]; then apk add "$@" || return 1
  else opkg "$op" "$@" || return 1; fi
  load_installed
  plan verify ok || return 1
@@ -279,6 +300,7 @@ worker() {
  : >"$job/package.dirs" || return 1
  selection_ids="$*"
  : >"$job/thirdparty.args" || return 1
+ : >"$job/routing.args" || return 1
  for selected in "$@"; do
   classify "$(getrow "$selected")"
   [ "$state" = ready ] || { echo "Cannot process $id: $state"; return 1; }
@@ -299,6 +321,8 @@ worker() {
   case "$id" in
    login|ddns|wan-guard|device-routing)
     plan release-asset ok >"$dir/assets.tsv" || { echo "No verified GitHub Release package for $id"; return 1; } ;;
+   firewall-fix)
+    plan firewall-assets ok >"$dir/assets.tsv" || { echo "No verified Firewall Fix archive for this target"; return 1; } ;;
    *) matching "$id" >"$dir/assets.tsv" || return 1 ;;
   esac
   [ -s "$dir/assets.tsv" ] || return 1
@@ -313,7 +337,11 @@ worker() {
    elif [ "$kind" = package ]; then
     case "$fname" in *."$ext") ;; *) echo "Wrong package format"; return 1;; esac
     case "$fname" in luci-i18n-*) [ "$locale" = zh-cn ] || continue;; esac
-    printf '%s\n' "$dir/$fname" >>"$job/thirdparty.args"
+    if [ "$id" = device-routing ] && [ "$pm" = apk ]; then
+     printf '%s\n' "$dir/$fname" >>"$job/routing.args"
+    else
+     printf '%s\n' "$dir/$fname" >>"$job/thirdparty.args"
+    fi
    elif [ "$kind" = script ]; then
     [ "$id" = firewall-fix ] && [ "$#" -eq 1 ] || { echo "Select Firewall Fix alone in a LAN maintenance window"; return 1; }
     overlay_space || return 1
@@ -333,7 +361,7 @@ worker() {
   /usr/libexec/tgeek-nikki-feed "$job/nikki" || { echo "Nikki feed installation failed"; return 1; }
   load_installed
  fi
- if [ -s "$job/thirdparty.args" ] || [ -s "$job/official.args" ]; then
+ if [ -s "$job/thirdparty.args" ] || [ -s "$job/official.args" ] || [ -s "$job/routing.args" ]; then
   echo "Refresh native package indexes"
   native update || { echo "Package index update failed"; return 1; }
   while IFS= read -r pkg; do
@@ -374,12 +402,22 @@ worker() {
     opkg install "$@" || return 1
    fi
   fi
+  if [ -s "$job/routing.args" ]; then
+   prepare_routing_keys || return 1
+   set --
+   while IFS= read -r arg; do
+    apk --keys-dir "$trusted_dir" verify "$arg" || { echo "Device Routing signature verification failed"; return 1; }
+    set -- "$@" "$arg"
+   done <"$job/routing.args"
+   apk --keys-dir "$trusted_dir" add --simulate "$@" || { echo "Device Routing dependency preflight failed"; return 1; }
+   apk --keys-dir "$trusted_dir" add "$@" || { echo "Device Routing installation failed"; return 1; }
+  fi
   # Only remove successful, task-owned direct package downloads.
   while IFS= read -r dir; do
    case "$dir" in "$job/"*) rm -rf "$dir";; esac
   done <"$job/package.dirs"
  fi
- rm -f "$job/install.args" "$job/official.args" "$job/i18n.args" "$job/package.dirs" "$job/thirdparty.args"
+ rm -f "$job/install.args" "$job/official.args" "$job/i18n.args" "$job/package.dirs" "$job/thirdparty.args" "$job/routing.args"
  if [ -s "$job/nikki-feed.args" ]; then rm -rf "$job/nikki"; rm -f "$job/nikki-feed.args"; fi
  echo "Finished. Staged assets, if any, remain under $job until reboot or manual removal."
  return 0

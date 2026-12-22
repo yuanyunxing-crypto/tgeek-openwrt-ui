@@ -103,10 +103,16 @@ for key,pm,rel,pkg,name,version in [
  except ValueError:pass
 print('Dynamic TGEEK Release asset tests passed')
 
-# Device Routing must not silently fall back to stale static assets when its Release is absent.
+# If no Release exists, only the explicitly pinned repository package is used.
 g['download']=lambda url: (_ for _ in ()).throw(subprocess.CalledProcessError(22,['curl'])) if '/releases?' in url else '{}'
-try:g['github_asset']('device-routing','apk','25.12.6','x86_64','x86_64');raise AssertionError('missing Release accepted')
-except (ValueError,subprocess.CalledProcessError):pass
+ver,row=g['github_asset']('device-routing','apk','25.12.7','x86_64','x86_64')
+assert ver=='0.1.8-r1' and row[7]=='luci-app-tgeek-nikki-0.1.8-r1.apk'
+assert row[9]=='7e5e1f431df8d1b35fa81268abaaa931cc76aaa1b67c01780d4ba4c7d33efb39'
+assert '/b18ec0c34d26ced40a975b3217cf205bea5c9e9d/' in row[8]
+ver,row=g['github_asset']('device-routing','opkg','24.10.8','x86_64','x86_64')
+assert ver=='0.1.8-1' and row[7]=='luci-app-tgeek-nikki_0.1.8-1_all.ipk'
+try:g['github_asset']('device-routing','apk','25.12.7','aarch64_generic','x86_64');raise AssertionError('unvalidated architecture accepted')
+except ValueError:pass
 
 # Unsigned APKs are never selected when a signed asset is available.
 g['download']=lambda url:json.dumps([{'tag_name':'v0.1.8','draft':False,'prerelease':True,'assets':[
@@ -154,7 +160,8 @@ print('Real repository asset naming tests passed')
 # Firewall Fix must resolve the right branch-specific Release asset and remain staged/scripted.
 for pm,rel,arch,target,kernel,tag,name,kind in [
  ('opkg','24.10.8','x86_64','x86_64','6.6.119','V1.4.8','TGEEK-Firewall-Fix-V1.4.8.tar.gz','stage'),
- ('apk','25.12.6','x86_64','x86_64','6.12.112','TGEEK-Docker-Firewall-Fix-V1.1.3','TGEEK-Docker-Firewall-Fix-V1.1.3.tar.gz','script')
+ ('apk','25.12.6','x86_64','x86_64','6.12.112','TGEEK-Docker-Firewall-Fix-V1.1.3','TGEEK-Docker-Firewall-Fix-V1.1.3.tar.gz','script'),
+ ('apk','25.12.7','x86_64','x86_64','6.12.122','TGEEK-Docker-Firewall-Fix-V1.1.3','TGEEK-Docker-Firewall-Fix-V1.1.3.tar.gz','stage')
 ]:
  meta={'tag_name':tag,'draft':False,'prerelease':False,'assets':[{'name':name,'digest':'sha256:'+'9'*64}]}
  g['download']=lambda url,m=meta:json.dumps([m])
@@ -165,7 +172,7 @@ except ValueError:pass
 print('Firewall Fix Release detection tests passed')
 
 
-# A missing Nikki Release must not block another application's update plan.
+# The pinned Nikki fallback must not block another application's update plan.
 with tempfile.TemporaryDirectory() as folder:
  folder=Path(folder)
  (folder/'catalog.tsv').write_text(
@@ -184,7 +191,7 @@ with tempfile.TemporaryDirectory() as folder:
  result=g['plans']('apk','25.12.6','x86_64','x86_64','6.12.112',None,
   {'luci-app-tgeek-nikki':'0.1.8-r1','luci-app-tgeekddns':'0.3.2-r4'},reports=reports)
  assert 'ddns' in result and 'device-routing' not in result
- assert '检查失败' in reports['device-routing'] and '0.3.3-r1' in reports['ddns']
+ assert reports['device-routing'].startswith('仓库固定版本 ') and '0.3.3-r1' in reports['ddns']
  g['ROOT']=oldroot;g['download']=olddownload;g['newer']=oldnewer
 print('Independent plugin failure isolation tests passed')
 

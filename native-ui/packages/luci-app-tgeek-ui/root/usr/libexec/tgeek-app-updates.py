@@ -53,6 +53,23 @@ RELEASES={
  'wan-guard':('yuanyunxing-crypto/TGEEK-WAN-Guard','luci-app-tgeek-wan-guard'),
  'device-routing':('yuanyunxing-crypto/tgeek-nikki-device-routing','luci-app-tgeek-nikki'),
 }
+# The source project has not published a Release yet. Its 0.1.8 files are
+# pinned to an immutable commit and must never be reported as the latest.
+# APK installation additionally verifies the package with the bundled key.
+def routing_pinned(pm,release,arch,target):
+ if arch!='x86_64' or target!='x86_64' or not re.fullmatch(r'(24\.10|25\.12)\.\d+',release):
+  raise ValueError('设备分流固定包尚未验证当前系统或架构')
+ if pm=='apk' and release.startswith('25.12.'):
+  name='luci-app-tgeek-nikki-0.1.8-r1.apk'; ver='0.1.8-r1'
+  sha='7e5e1f431df8d1b35fa81268abaaa931cc76aaa1b67c01780d4ba4c7d33efb39'
+ elif pm=='opkg' and release.startswith('24.10.'):
+  name='luci-app-tgeek-nikki_0.1.8-1_all.ipk'; ver='0.1.8-1'
+  sha='343a068e62ce1ffeac221847bfac16fb0676642696551804ee9a63d304a813a0'
+ else:raise ValueError('包管理器与 OpenWrt 版本不匹配')
+ url=('https://github.com/yuanyunxing-crypto/tgeek-nikki-device-routing/raw/'
+      'b18ec0c34d26ced40a975b3217cf205bea5c9e9d/release/'+name)
+ return ver,['device-routing',release.rsplit('.',1)[0],release,arch,target,'*','package',name,url,sha]
+
 def github_releases(repo):
  releases=json.loads(download('https://api.github.com/repos/'+repo+'/releases?per_page=100'))
  if not isinstance(releases,list):raise ValueError('GitHub Release 列表格式无效')
@@ -62,7 +79,11 @@ def github_asset(key,pm,release,arch,target):
  if key=='wan-guard' and pm=='opkg':pkg='tgeek-wan-guard'
  if pm!=('apk' if release.startswith('25.') else 'opkg'):
   raise ValueError('包管理器与 OpenWrt 版本不匹配')
- for meta in github_releases(repo):
+ try: releases=github_releases(repo)
+ except (ValueError,OSError,subprocess.SubprocessError):
+  if key=='device-routing':return routing_pinned(pm,release,arch,target)
+  raise
+ for meta in releases:
   tag=meta.get('tag_name','')
   if not tag or meta.get('draft') is not False:continue
   candidates=[]
@@ -93,6 +114,7 @@ def github_asset(key,pm,release,arch,target):
    name,ver,sha,_=candidates[0]
    base='https://github.com/'+repo+'/releases/download/'+tag+'/'
    return ver,[key,release.split('.')[0]+'.'+release.split('.')[1],release,arch,target,'*','package',name,base+name,sha]
+ if key=='device-routing':return routing_pinned(pm,release,arch,target)
  raise ValueError('没有找到匹配当前系统的正式版或开发预览版安装包（需要唯一资产及 SHA256）')
 
 def download(url):
@@ -129,6 +151,10 @@ def firewall_asset(pm,release,arch,target,kernel):
   prefix='TGEEK-Firewall-Fix-V'; kind='stage'
  elif release=='25.12.6' and arch=='x86_64' and target=='x86_64' and kernel=='6.12.112':
   prefix='TGEEK-Docker-Firewall-Fix-V'; kind='script'
+ elif release=='25.12.7' and arch=='x86_64' and target=='x86_64' and kernel=='6.12.122':
+  # Package can be downloaded for inspection, not automatically applied to
+  # a version for which the upstream project does not yet claim validation.
+  prefix='TGEEK-Docker-Firewall-Fix-V'; kind='stage'
  else:raise ValueError('当前系统没有经过验证的 Firewall Fix 资产')
  repo='yuanyunxing-crypto/TGEEK-Firewall-Fix'
  for meta in github_releases(repo):
@@ -186,11 +212,15 @@ def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
     if len(bundles)==1:
      reports[key]=('安装时配置官方订阅 · 需软件源可访问' if key=='nikki' else '内置安装包 '+bundles[0][7]+' · 下载时校验 SHA256')
      continue
-   if not latest:raise ValueError('当前软件源或内置清单无匹配包')
+   if not latest:
+    if key=='oaf':
+     raise ValueError('当前软件源无 OAF；内置清单暂无匹配 '+release+' / '+target+' / 内核 '+kernel+' 的安装包')
+    raise ValueError('当前软件源或内置清单无匹配包')
    if complete and key!='oaf':
     changes={p:v for p,v in latest.items() if newer(pm,v,installed[p])}
    if reports is not None:
-    prefix='清单版本 ' if asset and key!=RULES else '最新版本 '
+    prefix=('仓库固定版本 ' if key=='device-routing' and asset and '/raw/' in asset[8]
+            else '清单版本 ' if asset and key!=RULES else '最新版本 ')
     missing=[p for p in pkgs if p not in latest and not p.startswith('kmod-')]
     reports[key]=prefix+', '.join(p+'='+v for p,v in latest.items())+(' · 缺少 '+', '.join(missing) if missing else '')+(' · 手动维护' if key=='oaf' else '')
   except (ValueError,KeyError,TypeError,AttributeError,OSError,subprocess.SubprocessError) as exc:

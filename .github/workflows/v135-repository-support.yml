@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
       - name: Check existing signed Nikki package on OpenWrt 25.12.7
         shell: bash
         run: |
@@ -30,6 +31,41 @@ jobs:
           sudo chroot "$root" apk --keys-dir /tmp/test-keys verify /tmp/test-package/luci-app-tgeek-nikki-0.1.8-r1.apk
           sudo chroot "$root" apk adbdump /tmp/test-package/luci-app-tgeek-nikki-0.1.8-r1.apk > "$RUNNER_TEMP/package.txt"
           grep -E '^(  )?(name|version|architecture|depends):' "$RUNNER_TEMP/package.txt" | head -n 30
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mount --bind "$root" "$root"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+          ui=luci-app-tgeek-ui-1.3.5-r3.apk
+          theme=luci-theme-tgeek-1.3.5-r3.apk
+          key=tgeek-ui-v1.3.5.pem
+          base_ui=https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5
+          for f in "$ui" "$theme" "$key"; do curl -fsSL --retry 3 "$base_ui/$f" -o "$RUNNER_TEMP/$f"; done
+          echo "0fcda0099edcd7336b5d5fdd6581415a8ef57d9b9fa77de7a7ca3f0a3ea76535  $RUNNER_TEMP/$ui" | sha256sum -c -
+          echo "e34142f964c210a3738b35b0c67fc76d6dbbd0cf2112ca44cf1a3c4b6f9ce0b6  $RUNNER_TEMP/$theme" | sha256sum -c -
+          echo "d6a99e1749b29898f062b91cc4724258b7120266253637dc0519c463af437776  $RUNNER_TEMP/$key" | sha256sum -c -
+          sudo cp "$RUNNER_TEMP/$ui" "$RUNNER_TEMP/$theme" "$root/tmp/test-package/"
+          sudo install -m 644 "$RUNNER_TEMP/$key" "$root/etc/apk/keys/$key"
+          sudo chroot "$root" apk update
+          sudo chroot "$root" apk add /tmp/test-package/"$ui" /tmp/test-package/"$theme"
+          app=native-ui/packages/luci-app-tgeek-ui/root
+          sudo install -m 644 "$app/usr/libexec/tgeek-app-updates.py" "$root/usr/libexec/tgeek-app-updates.py"
+          sudo install -m 755 "$app/usr/libexec/tgeek-ui-apps" "$root/usr/libexec/tgeek-ui-apps"
+          sudo cp "$app/usr/share/tgeek-ui/"{catalog.tsv,assets.tsv} "$root/usr/share/tgeek-ui/"
+          sudo mkdir -p "$root/usr/share/tgeek-ui/keys"
+          sudo install -m 644 "$app/usr/share/tgeek-ui/keys/tgeek-nikki-25.pem" "$root/usr/share/tgeek-ui/keys/"
+          sudo chroot "$root" /usr/libexec/tgeek-ui-apps start no-i18n device-routing
+          state=''
+          for i in $(seq 1 90); do
+            output=$(sudo chroot "$root" /usr/libexec/tgeek-ui-apps job)
+            state=$(printf '%s\n' "$output" | head -n 1)
+            case "$state" in finished|failed|interrupted) break;; esac
+            sleep 2
+          done
+          printf '%s\n' "$output"
+          test "$state" = finished
+          sudo chroot "$root" /bin/sh -c 'apk info -e luci-app-nikki && apk list --installed --manifest luci-app-tgeek-nikki | grep "^luci-app-tgeek-nikki 0.1.8-r1$"'
   oaf-build:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
@@ -55,4 +91,25 @@ jobs:
           make package/OpenAppFilter/oaf/compile -j2 V=s
           make package/OpenAppFilter/open-app-filter/compile -j2 V=s
           make package/OpenAppFilter/luci-app-oaf/compile -j2 V=s
-          find bin/packages -type f \( -name '*oaf*.apk' -o -name 'appfilter*.apk' \) -print
+          mkdir -p "$RUNNER_TEMP/oaf-out"
+          find bin -type f \( -name '*oaf*.apk' -o -name 'appfilter*.apk' \) -exec cp -v {} "$RUNNER_TEMP/oaf-out/" \;
+          test -n "$(find "$RUNNER_TEMP/oaf-out" -name 'kmod-oaf*.apk' -print -quit)"
+          test -n "$(find "$RUNNER_TEMP/oaf-out" -name 'appfilter*.apk' -print -quit)"
+          test -n "$(find "$RUNNER_TEMP/oaf-out" -name 'luci-app-oaf*.apk' -print -quit)"
+          for f in "$RUNNER_TEMP/oaf-out/"*.apk; do staging_dir/host/bin/apk adbdump "$f" > "$RUNNER_TEMP/oaf-out/$(basename "$f").metadata.txt"; done
+          grep -E 'kernel[= ]+6[.]12[.]122' "$RUNNER_TEMP/oaf-out"/kmod-oaf*.metadata.txt
+          mkdir "$RUNNER_TEMP/oaf-keys"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$RUNNER_TEMP/oaf-signing-key.pem"
+          openssl pkey -in "$RUNNER_TEMP/oaf-signing-key.pem" -pubout -out "$RUNNER_TEMP/oaf-keys/tgeek-oaf-25.12.7.pem"
+          for f in "$RUNNER_TEMP/oaf-out/"*.apk; do
+            staging_dir/host/bin/apk --allow-untrusted adbsign --sign-key "$RUNNER_TEMP/oaf-signing-key.pem" "$f"
+            staging_dir/host/bin/apk --keys-dir "$RUNNER_TEMP/oaf-keys" verify "$f"
+          done
+          rm -f "$RUNNER_TEMP/oaf-signing-key.pem"
+          cp "$RUNNER_TEMP/oaf-keys/tgeek-oaf-25.12.7.pem" "$RUNNER_TEMP/oaf-out/"
+          (cd "$RUNNER_TEMP/oaf-out" && sha256sum *.apk *.pem > SHA256SUMS)
+      - name: Save compiled packages and metadata for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: oaf-25.12.7-x86_64-test-build
+          path: ${{ runner.temp }}/oaf-out/
