@@ -5,6 +5,20 @@ on:
 permissions:
   contents: read
 jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check application selection and shell scripts
+        run: |
+          set -e
+          python3 native-ui/tests/app-updates.py > /tmp/app-updates.log 2>&1 || { tail -100 /tmp/app-updates.log; exit 1; }
+          tail -n 16 /tmp/app-updates.log
+          python3 native-ui/tests/check.py
+          python3 native-ui/tests/custom-apps.py
+          sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-ui-apps
+          sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-nikki-feed
+          node native-ui/tests/app-launcher.js
   routing-package:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -52,6 +66,7 @@ jobs:
           app=native-ui/packages/luci-app-tgeek-ui/root
           sudo install -m 644 "$app/usr/libexec/tgeek-app-updates.py" "$root/usr/libexec/tgeek-app-updates.py"
           sudo install -m 755 "$app/usr/libexec/tgeek-ui-apps" "$root/usr/libexec/tgeek-ui-apps"
+          sudo install -m 755 "$app/usr/libexec/tgeek-nikki-feed" "$root/usr/libexec/tgeek-nikki-feed"
           sudo cp "$app/usr/share/tgeek-ui/"{catalog.tsv,assets.tsv} "$root/usr/share/tgeek-ui/"
           sudo mkdir -p "$root/usr/share/tgeek-ui/keys"
           sudo install -m 644 "$app/usr/share/tgeek-ui/keys/tgeek-nikki-25.pem" "$root/usr/share/tgeek-ui/keys/"
@@ -88,9 +103,9 @@ jobs:
           git -C package/OpenAppFilter checkout --detach 0814b87f57181ef238b9a21604c999e98de73cf2
           printf '%s\n' CONFIG_PACKAGE_kmod-oaf=m CONFIG_PACKAGE_appfilter=m CONFIG_PACKAGE_luci-app-oaf=m >> .config
           make defconfig
-          make package/OpenAppFilter/oaf/compile -j2 V=s
-          make package/OpenAppFilter/open-app-filter/compile -j2 V=s
-          make package/OpenAppFilter/luci-app-oaf/compile -j2 V=s
+          make package/OpenAppFilter/oaf/compile -j2 V=s >"$RUNNER_TEMP/oaf-kmod.log" 2>&1 || { tail -100 "$RUNNER_TEMP/oaf-kmod.log"; exit 1; }
+          make package/OpenAppFilter/open-app-filter/compile -j2 V=s >"$RUNNER_TEMP/oaf-service.log" 2>&1 || { tail -100 "$RUNNER_TEMP/oaf-service.log"; exit 1; }
+          make package/OpenAppFilter/luci-app-oaf/compile -j2 V=s >"$RUNNER_TEMP/oaf-luci.log" 2>&1 || { tail -100 "$RUNNER_TEMP/oaf-luci.log"; exit 1; }
           mkdir -p "$RUNNER_TEMP/oaf-out"
           find bin -type f \( -name '*oaf*.apk' -o -name 'appfilter*.apk' \) -exec cp -v {} "$RUNNER_TEMP/oaf-out/" \;
           test -n "$(find "$RUNNER_TEMP/oaf-out" -name 'kmod-oaf*.apk' -print -quit)"

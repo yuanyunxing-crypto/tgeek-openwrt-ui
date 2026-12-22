@@ -22,7 +22,10 @@ if [ "$branch" = openwrt-25.12 ]; then
         printf '%s\n' "$entry" > "$dest.new"
         chmod 644 "$dest.new"; mv "$dest.new" "$dest"
     fi
-    install -m 644 "$work/nikki.pem" /etc/apk/keys/nikki.pem
+    # BusyBox installations may not provide the standalone install command.
+    cp "$work/nikki.pem" /etc/apk/keys/nikki.pem.new
+    chmod 644 /etc/apk/keys/nikki.pem.new
+    mv /etc/apk/keys/nikki.pem.new /etc/apk/keys/nikki.pem
     apk update
     if apk info -e luci-app-nikki >/dev/null 2>&1 && apk info -e nikki >/dev/null 2>&1; then
         apk add --simulate luci-i18n-nikki-zh-cn
