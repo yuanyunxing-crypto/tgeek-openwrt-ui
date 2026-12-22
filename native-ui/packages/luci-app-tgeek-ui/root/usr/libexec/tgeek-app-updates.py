@@ -184,7 +184,7 @@ def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
    if not latest and not complete and key in ('nikki','mosdns-base') and reports is not None:
     bundles=[r for r in rows(ROOT/'assets.tsv') if len(r)==10 and r[0]==key and r[6]=='bundle' and all(a in ('*',b) for a,b in zip(r[1:6],['.'.join(release.split('.')[:2]),release,arch,target,kernel]))]
     if len(bundles)==1:
-     reports[key]=('可安装 · 安装时配置官方订阅' if key=='nikki' else '内置安装包 '+bundles[0][7]+' · 下载时校验 SHA256')
+     reports[key]=('安装时配置官方订阅 · 需软件源可访问' if key=='nikki' else '内置安装包 '+bundles[0][7]+' · 下载时校验 SHA256')
      continue
    if not latest:raise ValueError('当前软件源或内置清单无匹配包')
    if complete and key!='oaf':
