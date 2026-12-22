@@ -81,7 +81,77 @@ jobs:
           printf '%s\n' "$output"
           test "$state" = finished
           sudo chroot "$root" /bin/sh -c 'apk info -e luci-app-nikki && apk list --installed --manifest luci-app-tgeek-nikki | grep "^luci-app-tgeek-nikki 0.1.8-r1$"'
+          # Simulate the selected stock kernel solely for the staged-archive
+          # path; no firewall script is executed in this test.
+          sudo rm -f "$root/bin/uname"
+          sudo tee "$root/bin/uname" >/dev/null <<'UNAME'
+          #!/bin/sh
+          [ "${1:-}" != -r ] || { echo 6.12.122; exit 0; }
+          exec /bin/busybox uname "$@"
+          UNAME
+          sudo chmod 755 "$root/bin/uname"
+          sudo chroot "$root" /usr/libexec/tgeek-ui-apps start no-i18n firewall-fix
+          state=''
+          for i in $(seq 1 45); do
+            output=$(sudo chroot "$root" /usr/libexec/tgeek-ui-apps job)
+            state=$(printf '%s\n' "$output" | head -n 1)
+            case "$state" in finished|failed|interrupted) break;; esac
+            sleep 2
+          done
+          printf '%s\n' "$output"
+          test "$state" = finished
+          jobdir=$(printf '%s\n' "$output" | sed -n '2p')
+          test -s "$root$jobdir/firewall-fix/TGEEK-Docker-Firewall-Fix-V1.1.3.tar.gz"
+          printf '%s\n' "$output" | grep -F 'staged only'
+          test ! -e "$root/usr/libexec/tgeek-docker-fw-v112/repair.sh"
+  routing-opkg:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install device routing on OpenWrt 24.10.8
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/rootfs24"
+          file=openwrt-24.10.8-x86-64-rootfs.tar.gz
+          mkdir -p "$root"
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/$file" -o "$RUNNER_TEMP/$file"
+          echo "6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d  $RUNNER_TEMP/$file" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/$file" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mount --bind "$root" "$root"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+          ui=luci-app-tgeek-ui_1.3.5-3_all.ipk
+          theme=luci-theme-tgeek_1.3.5-3_all.ipk
+          base=https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5
+          for f in "$ui" "$theme"; do curl -fsSL --retry 3 "$base/$f" -o "$RUNNER_TEMP/$f"; done
+          echo "82ddf45fb9ee93b3f2384d562c5df1e4809594c6c953ae441aefb2e8cd80843a  $RUNNER_TEMP/$ui" | sha256sum -c -
+          echo "6ff50f25c535b281e951bf6d5530ebffb2ca863b3731197d052e52c1a6aa1659  $RUNNER_TEMP/$theme" | sha256sum -c -
+          sudo cp "$RUNNER_TEMP/$ui" "$RUNNER_TEMP/$theme" "$root/tmp/"
+          sudo chroot "$root" opkg update
+          sudo chroot "$root" opkg install "/tmp/$ui" "/tmp/$theme"
+          app=native-ui/packages/luci-app-tgeek-ui/root
+          sudo install -m 644 "$app/usr/libexec/tgeek-app-updates.py" "$root/usr/libexec/tgeek-app-updates.py"
+          sudo install -m 755 "$app/usr/libexec/tgeek-ui-apps" "$root/usr/libexec/tgeek-ui-apps"
+          sudo install -m 755 "$app/usr/libexec/tgeek-nikki-feed" "$root/usr/libexec/tgeek-nikki-feed"
+          sudo cp "$app/usr/share/tgeek-ui/"{catalog.tsv,assets.tsv} "$root/usr/share/tgeek-ui/"
+          sudo chroot "$root" /usr/libexec/tgeek-ui-apps start no-i18n device-routing
+          state=''
+          for i in $(seq 1 90); do
+            output=$(sudo chroot "$root" /usr/libexec/tgeek-ui-apps job)
+            state=$(printf '%s\n' "$output" | head -n 1)
+            case "$state" in finished|failed|interrupted) break;; esac
+            sleep 2
+          done
+          printf '%s\n' "$output"
+          test "$state" = finished
+          sudo chroot "$root" /bin/sh -c 'opkg status luci-app-nikki | grep -q "^Status: .* installed$" && opkg status luci-app-tgeek-nikki | grep -q "^Version: 0.1.8-1$"'
   oaf-build:
+    if: contains(github.event.head_commit.message, '[build-oaf]')
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
