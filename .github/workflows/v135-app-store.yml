@@ -90,6 +90,35 @@ jobs:
           assert row[9]=="cf5fe3d58f2a188a28548e99508adc4e53ae084931b8dbb6d64aab7a2795b468"
           print("Login selected on 25.12.7:",version,row[7])
           PY'
-            sudo chroot "$root" /bin/sh -c 'apk query --allow-untrusted --from none --format json --fields name,version /tmp/tgeek/'"$login" || :
-            sudo chroot "$root" /bin/sh -c 'apk add luci && apk add --allow-untrusted /tmp/tgeek/'"$login"' && apk list --installed --manifest luci-app-tgeek-login && test -x /usr/lib/tgeek-login/preflight.sh'
+            ui=luci-app-tgeek-ui-1.3.5-r3.apk
+            theme=luci-theme-tgeek-1.3.5-r3.apk
+            key=tgeek-ui-v1.3.5.pem
+            base_ui=https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5
+            for f in "$ui" "$theme" "$key"; do curl -fsSL --retry 3 "$base_ui/$f" -o "$RUNNER_TEMP/$f"; done
+            echo "0fcda0099edcd7336b5d5fdd6581415a8ef57d9b9fa77de7a7ca3f0a3ea76535  $RUNNER_TEMP/$ui" | sha256sum -c -
+            echo "e34142f964c210a3738b35b0c67fc76d6dbbd0cf2112ca44cf1a3c4b6f9ce0b6  $RUNNER_TEMP/$theme" | sha256sum -c -
+            echo "d6a99e1749b29898f062b91cc4724258b7120266253637dc0519c463af437776  $RUNNER_TEMP/$key" | sha256sum -c -
+            sudo cp "$RUNNER_TEMP/$ui" "$RUNNER_TEMP/$theme" "$root/tmp/tgeek/"
+            sudo install -m 644 "$RUNNER_TEMP/$key" "$root/etc/apk/keys/$key"
+            sudo chroot "$root" /bin/sh -c 'apk add /tmp/tgeek/'"$ui"' /tmp/tgeek/'"$theme"
+            sudo install -m 644 "$app/usr/libexec/tgeek-app-updates.py" "$root/usr/libexec/tgeek-app-updates.py"
+            sudo install -m 755 "$app/usr/libexec/tgeek-ui-apps" "$root/usr/libexec/tgeek-ui-apps"
+            run_store_job() {
+              sudo chroot "$root" /usr/libexec/tgeek-ui-apps start "$@"
+              local output state
+              for i in $(seq 1 45); do
+                output=$(sudo chroot "$root" /usr/libexec/tgeek-ui-apps job)
+                state=$(printf '%s\n' "$output" | head -n 1)
+                case "$state" in finished|failed|interrupted) break;; esac
+                sleep 2
+              done
+              printf '%s\n' "$output"
+              test "$state" = finished
+            }
+            run_store_job check terminal
+            sudo chroot "$root" /usr/libexec/tgeek-ui-apps status | grep '^report|terminal|最新版本 luci-app-ttyd='
+            run_store_job no-i18n terminal
+            sudo chroot "$root" /bin/sh -c 'apk list --installed --manifest luci-app-ttyd | grep "^luci-app-ttyd "'
+            run_store_job no-i18n login
+            sudo chroot "$root" /bin/sh -c 'apk list --installed --manifest luci-app-tgeek-login | grep "^luci-app-tgeek-login 1.3.1-r1$" && test -x /usr/lib/tgeek-login/preflight.sh'
           fi
