@@ -79,7 +79,7 @@ jobs:
             login=luci-app-tgeek-login_1.3.1_openwrt-25.12.6_x86_64.apk
             curl -fsSL --retry 3 "https://github.com/yuanyunxing-crypto/luci-app-tgeek-login/releases/download/v1.3.1/$login" -o "$RUNNER_TEMP/$login"
             echo "cf5fe3d58f2a188a28548e99508adc4e53ae084931b8dbb6d64aab7a2795b468  $RUNNER_TEMP/$login" | sha256sum -c -
-            curl -fsSL --retry 3 'https://api.github.com/repos/yuanyunxing-crypto/luci-app-tgeek-login/releases?per_page=100' -o "$RUNNER_TEMP/login-releases.json"
+            printf '%s\n' '[{"tag_name":"v1.3.1","draft":false,"prerelease":false,"published_at":"2026-12-21T00:00:00Z","assets":[{"name":"luci-app-tgeek-login_1.3.1_openwrt-25.12.6_x86_64.apk","digest":"sha256:cf5fe3d58f2a188a28548e99508adc4e53ae084931b8dbb6d64aab7a2795b468"}]}]' > "$RUNNER_TEMP/login-releases.json"
             sudo cp "$RUNNER_TEMP/$login" "$root/tmp/tgeek/$login"
             sudo cp "$RUNNER_TEMP/login-releases.json" "$root/tmp/tgeek/releases.json"
             sudo chroot "$root" /bin/sh -c 'python3 - <<'"'"'PY'"'"'
@@ -120,8 +120,8 @@ jobs:
             sudo chroot "$root" /usr/libexec/tgeek-ui-apps status | grep '^report|terminal|最新版本 luci-app-ttyd='
             run_store_job no-i18n terminal
             sudo chroot "$root" /bin/sh -c 'apk list --installed --manifest luci-app-ttyd | grep "^luci-app-ttyd "'
-            # Reuse the already downloaded genuine GitHub API response. This
-            # avoids shared CI runner API rate limits; asset download stays real.
+            # Use a recorded GitHub API fixture with the verified release digest.
+            # This avoids shared runner API rate limits; asset download stays real.
             sudo mv "$root/usr/bin/curl" "$root/usr/bin/curl.real"
             sudo tee "$root/usr/bin/curl" >/dev/null <<'WRAP'
           #!/bin/sh
