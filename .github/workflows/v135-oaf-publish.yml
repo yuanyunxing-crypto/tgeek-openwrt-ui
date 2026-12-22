@@ -1,0 +1,63 @@
+name: Publish verified OAF preview packages
+on:
+  push:
+    branches: [develop/v1.3.5-r4-repo-support]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: contains(github.event.head_commit.message, '[publish-oaf]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Obtain previously verified packages
+        uses: actions/download-artifact@v4
+        with:
+          name: oaf-25.12.6-and-25.12.7-verified
+          run-id: 51017388278
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/oaf
+      - name: Publish distinct kernel-bound preview releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=yuanyunxing-crypto/tgeek-openwrt-ui
+          for rel in 25.12.6 25.12.7; do
+            cd "$RUNNER_TEMP/oaf/$rel"
+            sha256sum -c SHA256SUMS
+            if [ "$rel" = 25.12.6 ]; then
+              kernel=6.12.112
+              abi=b4125196ecec75391093e1e2edeba490
+              origin='Upstream OpenAppFilter v7.0.2 binaries; upstream SHA256 checked, then signed for this preview.'
+            else
+              kernel=6.12.122
+              abi=4ccadfe0a10b67abfe7925d582844108
+              origin='Built from OpenAppFilter v7.0.2 source with the OpenWrt 25.12.7 SDK.'
+              mv luci-i18n-oaf-zh-cn-*.apk luci-i18n-oaf-zh-cn.apk
+            fi
+            tag="oaf-v7.0.2-ow$rel-x86_64-k$kernel-a$abi"
+            if gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
+              echo "Release already exists: $tag"; exit 1
+            fi
+            sha256sum *.apk *.pem > SHA256SUMS
+            sha256sum -c SHA256SUMS
+            curl -fsSL --retry 3 https://raw.githubusercontent.com/destan19/OpenAppFilter/0814b87f57181ef238b9a21604c999e98de73cf2/LICENSE -o LICENSE
+            cat > "$RUNNER_TEMP/oaf-notes.txt" <<EOF
+          # OAF v7.0.2 preview for OpenWrt $rel / x86_64
+
+          $origin
+
+          Kernel package dependency: $kernel~$abi-r1. Select only when the installed kernel package ABI matches exactly.
+
+          Package signatures and dependency resolution were checked in the corresponding stock OpenWrt userland without running installation scripts. Real kernel loading, traffic filtering, reboot behavior and interaction with offloading have not been tested.
+
+          Source: https://github.com/destan19/OpenAppFilter/tree/0814b87f57181ef238b9a21604c999e98de73cf2
+          EOF
+            gh release create "$tag" -R "$repo" --target "$GITHUB_SHA" --prerelease --latest=false --title "OAF v7.0.2 · OpenWrt $rel x86_64 preview" --notes-file "$RUNNER_TEMP/oaf-notes.txt" ./*.apk ./*.pem ./SHA256SUMS ./LICENSE
+            mkdir "$RUNNER_TEMP/check-$rel"
+            gh release download "$tag" -R "$repo" --dir "$RUNNER_TEMP/check-$rel"
+            (cd "$RUNNER_TEMP/check-$rel"; sha256sum -c SHA256SUMS)
+          done
