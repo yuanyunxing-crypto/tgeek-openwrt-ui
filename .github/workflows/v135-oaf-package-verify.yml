@@ -1,0 +1,104 @@
+name: Verify OAF packages against stock OpenWrt kernels
+on:
+  push:
+    branches: [develop/v1.3.5-r4-repo-support]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: contains(github.event.head_commit.message, '[verify-oaf]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the source-built 25.12.7 packages
+        uses: actions/download-artifact@v4
+        with:
+          name: oaf-25.12.7-x86_64-test-build
+          run-id: 51012255938
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/oaf/25.12.7
+      - name: Verify package sources and sign the 25.12.6 build
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zstd
+          cd "$RUNNER_TEMP/oaf/25.12.7"
+          echo "0922e8bdc4d6e74cef31c4b2c32469c6d50e7e2993ee28244bb9429576792a12  SHA256SUMS" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          mkdir -p "$RUNNER_TEMP/oaf/25.12.6" "$RUNNER_TEMP/sdk"
+          sdk=openwrt-sdk-25.12.7-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.7/targets/x86/64/$sdk" -o "$RUNNER_TEMP/$sdk"
+          echo "361302a2b1b006e4391155ad604f14f394f6e2d7ce6e196a959c786158e5dde7  $RUNNER_TEMP/$sdk" | sha256sum -c -
+          tar --zstd -xf "$RUNNER_TEMP/$sdk" -C "$RUNNER_TEMP/sdk" --strip-components=1
+          apk="$RUNNER_TEMP/sdk/staging_dir/host/bin/apk"
+          cd "$RUNNER_TEMP/oaf/25.12.6"
+          base=https://github.com/destan19/OpenAppFilter/releases/download/v7.0.2
+          bundle=openwrt25.12.6-oaf_v7.0.2-x86_64-kernel_6.12.112.tar.gz
+          for f in "$bundle" luci-app-oaf-7.0-r2.apk luci-i18n-oaf-zh-cn.apk; do curl -fsSL --retry 3 "$base/$f" -o "$f"; done
+          echo "d75110425fb744633f4f9b04c3dca1cf7cee76ac8f748211c579d6a8d9f27829  $bundle" | sha256sum -c -
+          echo "6c47ac5810c37ed3ffddf3e13684178aa5c0a4535cbca6858977ac90ce9703cf  luci-app-oaf-7.0-r2.apk" | sha256sum -c -
+          echo "d8a7bf3521d9d1de10cd788598753bcaf7f56db48d8ebca672259a17d44bc438  luci-i18n-oaf-zh-cn.apk" | sha256sum -c -
+          python3 "$GITHUB_WORKSPACE/native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-ui-unpack.py" "$bundle" "$PWD" oaf apk zh-cn
+          rm -f "$bundle"
+          umask 077
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/oaf-25126-private.pem"
+          mkdir -p "$RUNNER_TEMP/oaf-keys"
+          openssl pkey -in "$RUNNER_TEMP/oaf-25126-private.pem" -pubout -out "$RUNNER_TEMP/oaf-keys/tgeek-oaf-25.12.6.pem"
+          umask 022
+          for f in ./*.apk; do
+            "$apk" --allow-untrusted adbsign --sign-key "$RUNNER_TEMP/oaf-25126-private.pem" "$f"
+            "$apk" --keys-dir "$RUNNER_TEMP/oaf-keys" verify "$f"
+          done
+          rm -f "$RUNNER_TEMP/oaf-25126-private.pem"
+          cp "$RUNNER_TEMP/oaf-keys/tgeek-oaf-25.12.6.pem" .
+          "$apk" adbdump kmod-oaf*.apk > kmod-metadata.txt
+          grep -F 'kernel=6.12.112~b4125196ecec75391093e1e2edeba490-r1' kmod-metadata.txt
+          sha256sum *.apk *.pem > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Check package signatures, dependencies and ABI in official userlands
+        shell: bash
+        run: |
+          set -euo pipefail
+          for rel in 25.12.6 25.12.7; do
+            root="$RUNNER_TEMP/root-$rel"
+            mkdir -p "$root"
+            file="openwrt-$rel-x86-64-generic-targz-rootfs.tar.gz"
+            if [ "$rel" = 25.12.6 ]; then
+              sha=d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f
+              kernel='6.12.112~b4125196ecec75391093e1e2edeba490-r1'
+            else
+              sha=21ed1d7965b5f0074c52a341bc6efc1087968178dee16bf18e1a1767e1fcd8fd
+              kernel='6.12.122~4ccadfe0a10b67abfe7925d582844108-r1'
+            fi
+            curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/$rel/targets/x86/64/$file" -o "$RUNNER_TEMP/$file"
+            echo "$sha  $RUNNER_TEMP/$file" | sha256sum -c -
+            sudo tar -xzf "$RUNNER_TEMP/$file" -C "$root"
+            sudo rm -f "$root/etc/resolv.conf"
+            sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+            sudo mount --bind "$root" "$root"
+            sudo mount --bind /dev "$root/dev"
+            sudo mount -t proc proc "$root/proc"
+            trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+            sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock /tmp/oaf'
+            sudo cp "$RUNNER_TEMP/oaf/$rel/"*.apk "$root/tmp/oaf/"
+            sudo cp "$RUNNER_TEMP/oaf/$rel/"*.pem "$root/etc/apk/keys/"
+            actual=$(sudo chroot "$root" apk list --installed --manifest kernel | awk '$1=="kernel"{print $2}')
+            test "$actual" = "$kernel"
+            sudo chroot "$root" /bin/sh -c 'apk verify /tmp/oaf/*.apk'
+            sudo chroot "$root" apk update
+            sudo chroot "$root" /bin/sh -c 'apk add --simulate /tmp/oaf/*.apk' | tee "$RUNNER_TEMP/oaf-plan-$rel.txt"
+            if grep -Ei '(upgrading|downgrading|removing).*(kernel|kmod-)' "$RUNNER_TEMP/oaf-plan-$rel.txt"; then exit 1; fi
+            # In a chroot, never start services or load kernel modules.
+            sudo chroot "$root" /bin/sh -c 'apk --no-scripts add /tmp/oaf/*.apk'
+            sudo chroot "$root" /bin/sh -c 'apk info -e kmod-oaf && apk info -e appfilter && apk info -e luci-app-oaf'
+            sudo umount "$root/proc" "$root/dev" "$root"
+            trap - EXIT
+          done
+      - name: Save ABI-checked packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: oaf-25.12.6-and-25.12.7-verified
+          path: ${{ runner.temp }}/oaf/
