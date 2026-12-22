@@ -51,6 +51,7 @@ jobs:
           sudo mount --bind /dev "$root/dev"
           sudo mount -t proc proc "$root/proc"
           trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
           ui=luci-app-tgeek-ui-1.3.5-r3.apk
           theme=luci-theme-tgeek-1.3.5-r3.apk
           key=tgeek-ui-v1.3.5.pem
@@ -101,7 +102,7 @@ jobs:
           printf '%s\n' "$output"
           test "$state" = finished
           jobdir=$(printf '%s\n' "$output" | sed -n '2p')
-          test -s "$root$jobdir/firewall-fix/TGEEK-Docker-Firewall-Fix-V1.1.3.tar.gz"
+          sudo test -s "$root$jobdir/firewall-fix/TGEEK-Docker-Firewall-Fix-V1.1.3.tar.gz"
           printf '%s\n' "$output" | grep -F 'staged only'
           test ! -e "$root/usr/libexec/tgeek-docker-fw-v112/repair.sh"
   routing-opkg:
@@ -125,6 +126,7 @@ jobs:
           sudo mount --bind /dev "$root/dev"
           sudo mount -t proc proc "$root/proc"
           trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
           ui=luci-app-tgeek-ui_1.3.5-3_all.ipk
           theme=luci-theme-tgeek_1.3.5-3_all.ipk
           base=https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.5
