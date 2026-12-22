@@ -169,6 +169,13 @@ for pm,rel,arch,target,kernel,tag,name,kind in [
  assert row[6]==kind and row[7]==name and row[9]=='9'*64
 try:g['firewall_asset']('apk','25.12.6','aarch64_generic','aarch64_generic','6.12.112');raise AssertionError('unsupported Firewall target accepted')
 except ValueError:pass
+g['download']=lambda url:(_ for _ in ()).throw(subprocess.CalledProcessError(22,['curl']))
+row=g['firewall_asset']('apk','25.12.7','x86_64','x86_64','6.12.122')
+assert g['firewall_pinned_used'] and row[6]=='stage' and row[7]=='TGEEK-Docker-Firewall-Fix-V1.1.3.tar.gz'
+assert row[9]=='cb1fc1c017591863e652a0cecd89a05441a5a69aa026d0bd2e9a4b131ffab28b'
+report={}
+g['plans']('apk','25.12.7','x86_64','x86_64','6.12.122',None,{},only='firewall-fix',reports=report)
+assert report['firewall-fix'].startswith('仓库固定版本 ') and '仅暂存' in report['firewall-fix']
 print('Firewall Fix Release detection tests passed')
 
 
@@ -233,10 +240,10 @@ for app,expected in [('nikki','安装时配置官方订阅'),('mosdns-base','内
  assert expected in reports[app] and not reports[app].startswith('检查失败'),reports
 print('Uninstalled bundle availability reporting tests passed')
 
-# Keep kernel-bound integrations on their validated targets.
-try:
- g['firewall_asset']('apk','25.12.7','x86_64','x86_64','6.12.122')
- raise AssertionError('unvalidated Firewall Fix accepted')
+# An unvalidated patch release may only be staged, not auto-applied.
+row=g['firewall_asset']('apk','25.12.7','x86_64','x86_64','6.12.122')
+assert row[6]=='stage'
+try:g['firewall_asset']('apk','25.12.8','x86_64','x86_64','6.12.122');raise AssertionError('unlisted Firewall Fix target accepted')
 except ValueError:pass
 print('Kernel-bound Firewall Fix remains restricted')
 

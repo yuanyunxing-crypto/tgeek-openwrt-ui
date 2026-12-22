@@ -91,6 +91,18 @@ jobs:
           exec /bin/busybox uname "$@"
           UNAME
           sudo chmod 755 "$root/bin/uname"
+          # Reproduce GitHub API 403/rate limits while keeping asset downloads live.
+          sudo mv "$root/usr/bin/curl" "$root/usr/bin/curl.real"
+          sudo tee "$root/usr/bin/curl" >/dev/null <<'CURLWRAP'
+          #!/bin/sh
+          for arg do
+            case "$arg" in
+              https://api.github.com/repos/yuanyunxing-crypto/TGEEK-Firewall-Fix/releases*) echo 'simulated GitHub API 403' >&2; exit 22 ;;
+            esac
+          done
+          exec /usr/bin/curl.real "$@"
+          CURLWRAP
+          sudo chmod 755 "$root/usr/bin/curl"
           sudo chroot "$root" /usr/libexec/tgeek-ui-apps start no-i18n firewall-fix
           state=''
           for i in $(seq 1 45); do

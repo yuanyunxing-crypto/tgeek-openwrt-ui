@@ -145,7 +145,10 @@ def rules_asset(pm,release,arch,target):
  raise ValueError('没有找到匹配的正式版或开发预览版 MosDNS Rules 安装包')
 
 
+firewall_pinned_used=False
 def firewall_asset(pm,release,arch,target,kernel):
+ global firewall_pinned_used
+ firewall_pinned_used=False
  if pm!=('apk' if release.startswith('25.') else 'opkg'):raise ValueError('包管理器不匹配')
  if release.startswith('24.10.'):
   prefix='TGEEK-Firewall-Fix-V'; kind='stage'
@@ -157,7 +160,9 @@ def firewall_asset(pm,release,arch,target,kernel):
   prefix='TGEEK-Docker-Firewall-Fix-V'; kind='stage'
  else:raise ValueError('当前系统没有经过验证的 Firewall Fix 资产')
  repo='yuanyunxing-crypto/TGEEK-Firewall-Fix'
- for meta in github_releases(repo):
+ try: releases=github_releases(repo)
+ except (ValueError,OSError,subprocess.SubprocessError):releases=[]
+ for meta in releases:
   for a in meta.get('assets',[]):
    name=a.get('name','')
    if not name.startswith(prefix) or not name.endswith('.tar.gz'):continue
@@ -168,7 +173,15 @@ def firewall_asset(pm,release,arch,target,kernel):
    tag=meta.get('tag_name','')
    url='https://github.com/'+repo+'/releases/download/'+tag+'/'+name
    return [ 'firewall-fix',release.split('.')[0]+'.'+release.split('.')[1],release,arch,target,kernel,kind,name,url,digest[7:] ]
- raise ValueError('GitHub Release 没有匹配的 Firewall Fix 脚本及 SHA256')
+ # If GitHub's unauthenticated API is temporarily unavailable or rate
+ # limited, use only the exact system-matched, digest-pinned catalog entry.
+ matches=[r for r in rows(ROOT/'assets.tsv') if len(r)==10 and r[0]=='firewall-fix'
+          and r[6]==kind and all(a in ('*',b) for a,b in zip(r[1:6],
+          [release.rsplit('.',1)[0],release,arch,target,kernel]))]
+ if len(matches)==1:
+  firewall_pinned_used=True
+  return matches[0]
+ raise ValueError('GitHub Release 和固定清单中没有匹配的 Firewall Fix 脚本及 SHA256')
 
 def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
  result={}
@@ -188,7 +201,7 @@ def plans(pm,release,arch,target,kernel,feed,installed,only=None,reports=None):
     latest[PACKAGE]=v
    elif key=='firewall-fix':
     row=firewall_asset(pm,release,arch,target,kernel)
-    reports[key]='最新版本 '+row[7]+' · '+('已校验，维护窗口内手动执行' if row[6]=='script' else '已校验，仅暂存不自动执行')
+    reports[key]=('仓库固定版本 ' if firewall_pinned_used else '最新版本 ')+row[7]+' · '+('下载时校验，维护窗口内确认执行' if row[6]=='script' else '下载时校验，仅暂存不自动执行')
     continue
    elif key in RELEASES:
     v,asset=github_asset(key,pm,release,arch,target)
