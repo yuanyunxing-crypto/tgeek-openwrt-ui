@@ -48,9 +48,10 @@ jobs:
           sudo rm -f "$root/etc/resolv.conf"
           sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
           sudo mkdir -p "$root/dev" "$root/proc" "$root/usr/share/tgeek-ui" "$root/tmp/tgeek"
+          sudo mount --bind "$root" "$root"
           sudo mount --bind /dev "$root/dev"
           sudo mount -t proc proc "$root/proc"
-          trap 'sudo umount "$root/proc" "$root/dev"' EXIT
+          trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
           sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
           if [ "${{ matrix.pm }}" = apk ]; then
             sudo chroot "$root" /bin/sh -c 'apk update && apk add python3 curl'
