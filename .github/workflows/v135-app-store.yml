@@ -28,9 +28,11 @@ jobs:
           - release: 25.12.7
             file: openwrt-25.12.7-x86-64-generic-targz-rootfs.tar.gz
             pm: apk
+            hash: 21ed1d7965b5f0074c52a341bc6efc1087968178dee16bf18e1a1767e1fcd8fd
           - release: 24.10.8
             file: openwrt-24.10.8-x86-64-rootfs.tar.gz
             pm: opkg
+            hash: 6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d
     steps:
       - uses: actions/checkout@v4
       - name: Validate available packages against official OpenWrt userland
@@ -40,9 +42,8 @@ jobs:
           root="$RUNNER_TEMP/openwrt"
           base="https://downloads.openwrt.org/releases/${{ matrix.release }}/targets/x86/64"
           mkdir -p "$root" "$RUNNER_TEMP/download"
-          curl -fsSL --retry 3 "$base/sha256sums" -o "$RUNNER_TEMP/download/sha256sums"
           curl -fsSL --retry 3 "$base/${{ matrix.file }}" -o "$RUNNER_TEMP/download/${{ matrix.file }}"
-          (cd "$RUNNER_TEMP/download"; grep -F "  ${{ matrix.file }}" sha256sums | sha256sum -c -)
+          echo "${{ matrix.hash }}  $RUNNER_TEMP/download/${{ matrix.file }}" | sha256sum -c -
           sudo tar -xzf "$RUNNER_TEMP/download/${{ matrix.file }}" -C "$root"
           sudo rm -f "$root/etc/resolv.conf"
           sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
