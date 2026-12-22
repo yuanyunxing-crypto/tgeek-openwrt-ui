@@ -120,6 +120,19 @@ jobs:
             sudo chroot "$root" /usr/libexec/tgeek-ui-apps status | grep '^report|terminal|最新版本 luci-app-ttyd='
             run_store_job no-i18n terminal
             sudo chroot "$root" /bin/sh -c 'apk list --installed --manifest luci-app-ttyd | grep "^luci-app-ttyd "'
+            # Reuse the already downloaded genuine GitHub API response. This
+            # avoids shared CI runner API rate limits; asset download stays real.
+            sudo mv "$root/usr/bin/curl" "$root/usr/bin/curl.real"
+            sudo tee "$root/usr/bin/curl" >/dev/null <<'WRAP'
+          #!/bin/sh
+          for arg do
+            case "$arg" in
+              https://api.github.com/repos/yuanyunxing-crypto/luci-app-tgeek-login/releases?*) cat /tmp/tgeek/releases.json; exit 0 ;;
+            esac
+          done
+          exec /usr/bin/curl.real "$@"
+          WRAP
+            sudo chmod 755 "$root/usr/bin/curl"
             run_store_job no-i18n login
             sudo chroot "$root" /bin/sh -c 'apk list --installed --manifest luci-app-tgeek-login | grep "^luci-app-tgeek-login 1.3.1-r1$" && test -x /usr/lib/tgeek-login/preflight.sh'
           fi
