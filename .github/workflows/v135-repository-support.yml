@@ -169,8 +169,9 @@ jobs:
           mkdir "$RUNNER_TEMP/sdk"
           tar --zstd -xf "$RUNNER_TEMP/$sdk" -C "$RUNNER_TEMP/sdk" --strip-components=1
           cd "$RUNNER_TEMP/sdk"
-          ./scripts/feeds update -a
-          ./scripts/feeds install -a
+          # Keep the SDK package graph limited to OAF's required feeds.
+          ./scripts/feeds update packages luci
+          ./scripts/feeds install curl sqlite3 luci-compat luci-lib-jsonc
           git clone --filter=blob:none https://github.com/destan19/OpenAppFilter.git package/OpenAppFilter
           git -C package/OpenAppFilter checkout --detach 0814b87f57181ef238b9a21604c999e98de73cf2
           printf '%s\n' CONFIG_PACKAGE_kmod-oaf=m CONFIG_PACKAGE_appfilter=m CONFIG_PACKAGE_luci-app-oaf=m >> .config
