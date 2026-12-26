@@ -1,0 +1,107 @@
+name: Retire TGEEK UI versions before 1.3.0
+on:
+  push:
+    branches: [develop/v1.3.6-retirement]
+permissions:
+  contents: write
+jobs:
+  retire:
+    if: contains(github.event.head_commit.message, '[retire-before-1.3.0]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify the new stable release and protected versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view v1.3.6 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets --jq '(.isDraft == false) and (.isPrerelease == false) and ([.assets[].name] | index("SHA256SUMS-APK") != null)' | grep -Fx true
+          gh release view v1.3.0 --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release view v1.3.5 --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release view oaf-v7.0.2-ow25.12.6-x86_64-k6.12.112-ab4125196ecec75391093e1e2edeba490 --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release view oaf-v7.0.2-ow25.12.7-x86_64-k6.12.122-a4ccadfe0a10b67abfe7925d582844108 --repo "$GITHUB_REPOSITORY" >/dev/null
+          git fetch origin main:refs/remotes/origin/main
+          git fetch origin refs/tags/v1.3.6:refs/tags/v1.3.6
+          git merge-base --is-ancestor refs/tags/v1.3.6 refs/remotes/origin/main
+          git ls-tree -r --name-only refs/remotes/origin/main > "$RUNNER_TEMP/main-files"
+          if grep -E '^(release/v1\.[012]\.|TGEEK-UI-(V)?1\.[012]\.|native-ui/(APP-INSTALL|UI-FIX|UI-FEATURE)-1\.[012]\.|\.github/workflows/publish-preview-1\.[012]\.)' "$RUNNER_TEMP/main-files"; then
+            echo 'Retired UI files remain on main; stop before deleting remote releases.'
+            exit 1
+          fi
+      - name: Produce the exact retirement manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/all-releases"
+          git ls-remote --refs origin > "$RUNNER_TEMP/all-refs"
+          python3 - <<'PY'
+          import os,pathlib,re
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          version=re.compile(r'^v([0-9]+)\.([0-9]+)\.([0-9]+)(?:[-.][0-9A-Za-z._-]+)?$')
+          def old(v):
+              m=version.fullmatch(v)
+              return bool(m and tuple(map(int,m.groups())) < (1,3,0))
+          releases=sorted(v for v in (root/'all-releases').read_text().splitlines() if old(v))
+          tags=[];heads=[]
+          for row in (root/'all-refs').read_text().splitlines():
+              _,ref=row.split('\t',1)
+              if ref.startswith('refs/tags/') and old(ref.removeprefix('refs/tags/')):
+                  tags.append(ref)
+              elif ref.startswith('refs/heads/'):
+                  branch=ref.removeprefix('refs/heads/')
+                  parts=branch.split('/',1)
+                  if len(parts)==2 and parts[0] in ('release','develop','test','fix','investigate') and old(parts[1]):
+                      heads.append(ref)
+          for name,values in [('retired-releases',releases),('retired-tags',sorted(tags)),('retired-branches',sorted(heads))]:
+              (root/name).write_text(''.join(x+'\n' for x in values))
+              print(name+': '+str(len(values)))
+              for x in values:print('  '+x)
+          PY
+      - name: Remove only the retired UI releases and refs
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+          done < "$RUNNER_TEMP/retired-releases"
+          while IFS= read -r ref; do
+            [ -n "$ref" ] || continue
+            git push origin ":$ref"
+          done < "$RUNNER_TEMP/retired-tags"
+          while IFS= read -r ref; do
+            [ -n "$ref" ] || continue
+            git push origin ":$ref"
+          done < "$RUNNER_TEMP/retired-branches"
+      - name: Verify retained releases and removed references
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view v1.3.6 --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release view v1.3.0 --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release view v1.3.5 --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release view oaf-v7.0.2-ow25.12.6-x86_64-k6.12.112-ab4125196ecec75391093e1e2edeba490 --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release view oaf-v7.0.2-ow25.12.7-x86_64-k6.12.122-a4ccadfe0a10b67abfe7925d582844108 --repo "$GITHUB_REPOSITORY" >/dev/null
+          git ls-remote --refs origin > "$RUNNER_TEMP/remaining-refs"
+          while IFS= read -r ref; do
+            [ -n "$ref" ] || continue
+            if awk -v ref="$ref" '$2==ref {found=1} END {exit !found}' "$RUNNER_TEMP/remaining-refs"; then echo "Ref still exists: $ref"; exit 1; fi
+          done < <(cat "$RUNNER_TEMP/retired-tags" "$RUNNER_TEMP/retired-branches")
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release still exists: $tag"; exit 1; fi
+          done < "$RUNNER_TEMP/retired-releases"
+      - name: Preserve the retirement manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retired-ui-version-manifest
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/retired-releases
+            ${{ runner.temp }}/retired-tags
+            ${{ runner.temp }}/retired-branches
