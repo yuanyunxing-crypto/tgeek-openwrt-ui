@@ -189,3 +189,10 @@ OpenWrt 24 使用 opkg list-installed 替代 apk list。新安装默认不启用
 ## 5. 定位记忆与现场验收
 
 新增 /etc/tgeek-panel/location-memory.json，按 MAC 保存最后有效位置，不按时间过期，容量最多512条，拓扑仍受原有安全容量限制。位置变化或定期检查点写盘。重新上线优先采用新有效定位，否则恢复历史位置；离线且租约过期的普通终端隐藏，静态绑定例外。保持原有实时在线判断，不增加 Ping 或 AP 登录频率。升级前备份包含该文件的 /etc/tgeek-panel。保留 V1.3.1 的 PVE、交换机、Linksys、ASUS 分类逻辑。专项自动化回归已通过，V1.3.2 实机尚待验证。
+
+
+启用主题
+```sh
+uci set luci.main.mediaurlbase='/luci-static/tgeek'
+uci commit luci
+```

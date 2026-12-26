@@ -1,8 +1,0 @@
-# V1.2.28 wireless recovery (development)
-
-- Shared AP merge: fresh cached association at the same timestamp and parent stays current; new observations use the selected medium timestamp, valid wireless records mark associated. Failed vendor-cache TTL reduced to 10 seconds; request scheduling remains unchanged.
-- Root-only bounded association history in /etc/tgeek-panel/wireless-history-v1.json (MAC, AP identity and original timestamp only; max 96, 24h, atomic writes, 5-minute change/1-hour unchanged write limits). Restores only an existing client with unique existing AP identity and no contradictory physical/explicit wired, manual or PVE evidence. Historical record cannot establish online status. No additional network probe, OpenWrt network changes, or new vendor API assumptions.
-- New tests for shared vendor merge, cached samples, reboot history, roaming and boundaries. Actual hardware and cold-start without saved associations remain unverified. Linksys stale Station records are not promoted to live without reliable evidence; unsupported vendor APIs remain unsupported.
-- Rollback: retain release/v1.2.27 unchanged; install both original signed APK or IPK packages using its fixed installation guide and verified checksums. Back up /etc/tgeek-panel and UI config first; new wireless-history-v1.json is ignored by older version. No factory reset or network restart.
-
-既有 V1.2.28 回滚脚本仍保留，见根目录 TGEEK-UI-1.2.28-Rollback.sh。

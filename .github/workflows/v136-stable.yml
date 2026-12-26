@@ -1,0 +1,209 @@
+name: Build and publish TGEEK UI V1.3.6
+on:
+  push:
+    branches: [develop/v1.3.6-stable]
+permissions:
+  contents: read
+jobs:
+  build:
+    if: contains(github.event.head_commit.message, '[build-v1.3.6]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TGEEK_UI_VERSION: '1.3.6'
+      TGEEK_UI_RELEASE: '1'
+      TGEEK_UI_CHANNEL: stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run application regressions
+        run: |
+          set -e
+          python3 native-ui/tests/app-updates.py >/tmp/app-tests.log 2>&1 || { tail -100 /tmp/app-tests.log; exit 1; }
+          tail -16 /tmp/app-tests.log
+          python3 native-ui/tests/check.py
+          python3 native-ui/tests/custom-apps.py
+          sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-ui-apps
+          sh -n native-ui/packages/luci-app-tgeek-ui/root/usr/libexec/tgeek-nikki-feed
+          node native-ui/tests/app-launcher.js
+      - name: Obtain verified build inputs
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fakeroot zstd
+          curl -fsSL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel.tar.gz"
+          export TGEEK_PANEL_ROOT="$RUNNER_TEMP/panel"
+          echo "TGEEK_PANEL_ROOT=$TGEEK_PANEL_ROOT" >> "$GITHUB_ENV"
+          python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel.tar.gz" "$TGEEK_PANEL_ROOT"
+          sdk=openwrt-sdk-25.12.7-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.7/targets/x86/64/$sdk" -o "$RUNNER_TEMP/$sdk"
+          echo "361302a2b1b006e4391155ad604f14f394f6e2d7ce6e196a959c786158e5dde7  $RUNNER_TEMP/$sdk" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$RUNNER_TEMP/$sdk" -C "$RUNNER_TEMP/sdk" --strip-components=1
+      - name: Build IPK and signed APK packages
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/keys" "$RUNNER_TEMP/ipk" "$RUNNER_TEMP/apk"
+          python3 native-ui/tools/build-native.py ipk --output "$RUNNER_TEMP/ipk"
+          umask 077
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/ui-private.pem"
+          openssl pkey -in "$RUNNER_TEMP/ui-private.pem" -pubout -out "$RUNNER_TEMP/keys/tgeek-ui-v1.3.6.pem"
+          umask 022
+          sudo env TGEEK_PANEL_ROOT="$TGEEK_PANEL_ROOT" TGEEK_UI_VERSION="$TGEEK_UI_VERSION" TGEEK_UI_RELEASE="$TGEEK_UI_RELEASE" TGEEK_UI_CHANNEL="$TGEEK_UI_CHANNEL" python3 native-ui/tools/build-native.py apk --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --key "$RUNNER_TEMP/ui-private.pem" --keys "$RUNNER_TEMP/keys" --output "$RUNNER_TEMP/apk"
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/apk"
+          rm -f "$RUNNER_TEMP/ui-private.pem"
+          cp "$RUNNER_TEMP/keys/tgeek-ui-v1.3.6.pem" "$RUNNER_TEMP/apk/"
+          (cd "$RUNNER_TEMP/apk"; sha256sum tgeek-ui-v1.3.6.pem >>SHA256SUMS; sha256sum -c SHA256SUMS)
+          (cd "$RUNNER_TEMP/ipk"; sha256sum -c SHA256SUMS)
+          "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --keys-dir "$RUNNER_TEMP/keys" verify "$RUNNER_TEMP"/apk/*.apk
+      - name: Install generated packages into clean OpenWrt userlands
+        shell: bash
+        run: |
+          set -euo pipefail
+          for rel in 24.10.8 25.12.6 25.12.7; do
+            root="$RUNNER_TEMP/check-$rel"
+            mkdir -p "$root"
+            if [ "$rel" = 24.10.8 ]; then
+              image=openwrt-24.10.8-x86-64-rootfs.tar.gz
+              sum=6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d
+            elif [ "$rel" = 25.12.6 ]; then
+              image=openwrt-25.12.6-x86-64-generic-targz-rootfs.tar.gz
+              sum=d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f
+            else
+              image=openwrt-25.12.7-x86-64-generic-targz-rootfs.tar.gz
+              sum=21ed1d7965b5f0074c52a341bc6efc1087968178dee16bf18e1a1767e1fcd8fd
+            fi
+            curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/$rel/targets/x86/64/$image" -o "$RUNNER_TEMP/$image"
+            echo "$sum  $RUNNER_TEMP/$image" | sha256sum -c -
+            sudo tar -xzf "$RUNNER_TEMP/$image" -C "$root"
+            sudo rm -f "$root/etc/resolv.conf"
+            sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+            sudo mount --bind "$root" "$root"
+            sudo mount --bind /dev "$root/dev"
+            sudo mount -t proc proc "$root/proc"
+            trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+            sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
+            if [ "$rel" = 24.10.8 ]; then
+              sudo cp "$RUNNER_TEMP"/ipk/*.ipk "$root/tmp/"
+              sudo chroot "$root" opkg update
+              sudo chroot "$root" opkg install /tmp/luci-theme-tgeek_1.3.6-1_all.ipk /tmp/luci-app-tgeek-ui_1.3.6-1_all.ipk
+              sudo chroot "$root" /bin/sh -c 'opkg status luci-app-tgeek-ui | grep -q "^Version: 1.3.6-1$"'
+            else
+              sudo cp "$RUNNER_TEMP"/apk/*.apk "$root/tmp/"
+              sudo cp "$RUNNER_TEMP/keys/tgeek-ui-v1.3.6.pem" "$root/etc/apk/keys/"
+              sudo chroot "$root" apk update
+              sudo chroot "$root" apk verify /tmp/luci-theme-tgeek-1.3.6-r1.apk /tmp/luci-app-tgeek-ui-1.3.6-r1.apk
+              sudo chroot "$root" apk add /tmp/luci-theme-tgeek-1.3.6-r1.apk /tmp/luci-app-tgeek-ui-1.3.6-r1.apk
+              sudo chroot "$root" /bin/sh -c 'apk list --installed --manifest luci-app-tgeek-ui | grep -q "^luci-app-tgeek-ui 1.3.6-r1$"'
+            fi
+            sudo test -s "$root/usr/share/tgeek-ui/keys/tgeek-nikki-25.pem"
+            if [ "$rel" != 24.10.8 ]; then
+              if [ "$rel" = 25.12.6 ]; then
+                kernel=6.12.112
+                abi=b4125196ecec75391093e1e2edeba490
+              else
+                kernel=6.12.122
+                abi=4ccadfe0a10b67abfe7925d582844108
+              fi
+              expected="$kernel~$abi-r1"
+              actual=$(sudo chroot "$root" apk list --installed --manifest kernel | awk '$1=="kernel"{print $2}')
+              test "$actual" = "$expected"
+              # The host kernel is not the router kernel; simulate uname only.
+              sudo rm -f "$root/bin/uname"
+              printf '#!/bin/sh\n[ "${1:-}" != -r ] || { echo %s; exit 0; }\nexec /bin/busybox uname "$@"\n' "$kernel" | sudo tee "$root/bin/uname" >/dev/null
+              sudo chmod 755 "$root/bin/uname"
+              # Never start router services or load modules in the build host.
+              sudo mv "$root/usr/bin/apk" "$root/usr/bin/apk.real"
+              sudo tee "$root/usr/bin/apk" >/dev/null <<'APKWRAP'
+          #!/bin/sh
+          add=0
+          for arg do
+            [ "$arg" != --allow-untrusted ] || exit 99
+            [ "$arg" != add ] || add=1
+          done
+          if [ "$add" = 1 ]; then exec /usr/bin/apk.real --no-scripts "$@"; fi
+          exec /usr/bin/apk.real "$@"
+          APKWRAP
+              sudo chmod 755 "$root/usr/bin/apk"
+              sudo rm -f "$root/sbin/sysupgrade"
+              sudo tee "$root/sbin/sysupgrade" >/dev/null <<'BACKUP'
+          #!/bin/sh
+          [ "$1" = -b ] || exit 1
+          tar -czf "$2" -C /etc config
+          BACKUP
+              sudo chmod 755 "$root/sbin/sysupgrade"
+              # Exercise the pinned ABI fallback when the API is limited.
+              sudo mv "$root/usr/bin/curl" "$root/usr/bin/curl.real"
+              sudo tee "$root/usr/bin/curl" >/dev/null <<'CURLWRAP'
+          #!/bin/sh
+          for arg do
+            case "$arg" in
+              https://api.github.com/repos/yuanyunxing-crypto/tgeek-openwrt-ui/releases*) exit 22 ;;
+            esac
+          done
+          exec /usr/bin/curl.real "$@"
+          CURLWRAP
+              sudo chmod 755 "$root/usr/bin/curl"
+              sudo chroot "$root" /usr/libexec/tgeek-ui-apps start zh-cn oaf
+              state=''
+              for i in $(seq 1 90); do
+                output=$(sudo chroot "$root" /usr/libexec/tgeek-ui-apps job)
+                state=$(printf '%s\n' "$output" | head -n 1)
+                case "$state" in finished|failed|interrupted) break;; esac
+                sleep 2
+              done
+              printf '%s\n' "$output"
+              test "$state" = finished
+              printf '%s\n' "$output" | grep -F "OAF kernel ABI verified: $expected"
+              sudo chroot "$root" /bin/sh -c 'apk info -e kmod-oaf && apk info -e appfilter && apk info -e luci-app-oaf && apk info -e luci-i18n-oaf-zh-cn'
+            fi
+            sudo umount "$root/proc" "$root/dev" "$root"
+            trap - EXIT
+          done
+      - name: Publish the stable release and installation guide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v1.3.6
+          branch="release/$tag"
+          dir="release/$tag"
+          doc=TGEEK-UI-1.3.6-Install.md
+          if git ls-remote --exit-code --refs origin "refs/tags/$tag" >/dev/null 2>&1 || git ls-remote --exit-code --refs origin "refs/heads/$branch" >/dev/null 2>&1; then
+            echo "Stable tag or branch already exists"; exit 1
+          fi
+          mkdir -p "$dir"
+          cp "$RUNNER_TEMP"/ipk/*.ipk "$dir/"
+          cp "$RUNNER_TEMP"/apk/*.{apk,pem} "$dir/"
+          cp "$RUNNER_TEMP/ipk/SHA256SUMS" "$dir/SHA256SUMS-IPK"
+          cp "$RUNNER_TEMP/apk/SHA256SUMS" "$dir/SHA256SUMS-APK"
+          (cd "$dir"; sha256sum -c SHA256SUMS-IPK; sha256sum -c SHA256SUMS-APK)
+          for type in IPK APK; do
+            sum=$(sha256sum "$dir/SHA256SUMS-$type" | cut -d' ' -f1)
+            sed -i "s/@$type@/$sum/g" "$doc"
+          done
+          python3 - <<'PY'
+          import re,subprocess,pathlib
+          text=pathlib.Path('TGEEK-UI-1.3.6-Install.md').read_text()
+          assert '@IPK@' not in text and '@APK@' not in text
+          for block in re.findall(r'~~~sh\n(.*?)~~~',text,re.S):
+              subprocess.run(['sh','-n'],input=block,text=True,check=True)
+          PY
+          cp "$doc" TGEEK-UI-1.3.6-Repository-Support.md "$dir/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dir" "$doc"
+          git commit -m "Publish TGEEK UI 1.3.6 stable packages"
+          git push origin "HEAD:refs/heads/$branch"
+          gh release create "$tag" --target "$(git rev-parse HEAD)" --latest --title "TGEEK UI V1.3.6" --notes-file TGEEK-UI-1.3.6-Notes.md "$dir"/*
+          gh release download "$tag" --dir "$RUNNER_TEMP/published"
+          cd "$RUNNER_TEMP/published"
+          sha256sum -c SHA256SUMS-IPK
+          sha256sum -c SHA256SUMS-APK
+          "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --keys-dir "$RUNNER_TEMP/keys" verify ./*.apk
+          # The candidate commit includes main as a parent; never force-push it.
+          cd "$GITHUB_WORKSPACE"
+          git push origin HEAD:refs/heads/main
