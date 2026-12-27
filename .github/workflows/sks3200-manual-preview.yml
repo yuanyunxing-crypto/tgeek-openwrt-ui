@@ -74,3 +74,61 @@ jobs:
           path: ${{ runner.temp }}/deliver/*
           if-no-files-found: error
           retention-days: 14
+  install-smoke:
+    needs: preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['24.10.8', '25.12.6', '25.12.7']
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TGEEK-UI-1.3.6-r2-SKS3200-manual-preview
+          path: ${{ runner.temp }}/deliver
+      - name: Install in a clean OpenWrt root filesystem
+        shell: bash
+        run: |
+          set -euo pipefail
+          rel='${{ matrix.release }}'
+          root="$RUNNER_TEMP/check-$rel"
+          mkdir -p "$root"
+          if [ "$rel" = 24.10.8 ]; then
+            image=openwrt-24.10.8-x86-64-rootfs.tar.gz
+            sum=6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d
+          elif [ "$rel" = 25.12.6 ]; then
+            image=openwrt-25.12.6-x86-64-generic-targz-rootfs.tar.gz
+            sum=d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f
+          else
+            image=openwrt-25.12.7-x86-64-generic-targz-rootfs.tar.gz
+            sum=21ed1d7965b5f0074c52a341bc6efc1087968178dee16bf18e1a1767e1fcd8fd
+          fi
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/$rel/targets/x86/64/$image" -o "$RUNNER_TEMP/$image"
+          echo "$sum  $RUNNER_TEMP/$image" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/$image" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mount --bind "$root" "$root"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
+          if [ "$rel" = 24.10.8 ]; then
+            (cd "$RUNNER_TEMP/deliver"; sha256sum -c SHA256SUMS-IPK)
+            sudo cp "$RUNNER_TEMP"/deliver/*.ipk "$root/tmp/"
+            sudo chroot "$root" opkg update
+            sudo chroot "$root" opkg install /tmp/luci-theme-tgeek_1.3.6-2_all.ipk /tmp/luci-app-tgeek-ui_1.3.6-2_all.ipk
+            sudo chroot "$root" /bin/sh -c 'opkg status luci-app-tgeek-ui | grep -q "^Version: 1.3.6-2$"'
+          else
+            (cd "$RUNNER_TEMP/deliver"; sha256sum -c SHA256SUMS-APK)
+            sudo cp "$RUNNER_TEMP"/deliver/*.apk "$root/tmp/"
+            sudo cp "$RUNNER_TEMP/deliver/tgeek-ui-sks3200-preview.pem" "$root/etc/apk/keys/"
+            sudo chroot "$root" apk update
+            sudo chroot "$root" apk verify /tmp/luci-theme-tgeek-1.3.6-r2.apk /tmp/luci-app-tgeek-ui-1.3.6-r2.apk
+            sudo chroot "$root" apk add /tmp/luci-theme-tgeek-1.3.6-r2.apk /tmp/luci-app-tgeek-ui-1.3.6-r2.apk
+            sudo chroot "$root" /bin/sh -c 'apk list --installed --manifest luci-app-tgeek-ui | grep -q "^luci-app-tgeek-ui 1.3.6-r2$"'
+          fi
+          sudo chroot "$root" lua -e 'local c=dofile("/usr/share/tgeek-panel/switch-config.lua"); local x=c.normalize({address="192.168.10.12",version="web",web_url="http://192.168.10.12",web_model="sks3200-8e1x",web_fdb="02:00:00:00:01:01 dynamic 9 1"}); assert(x and x.web_fdb=="02:00:00:00:01:01 1 9")'
+          sudo umount "$root/proc" "$root/dev" "$root"
+          trap - EXIT
