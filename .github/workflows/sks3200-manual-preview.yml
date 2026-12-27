@@ -38,6 +38,7 @@ jobs:
           ln -s "$TGEEK_PANEL_ROOT" "$RUNNER_TEMP/switch-test/root"
           cd "$RUNNER_TEMP/switch-test"
           lua5.1 "$GITHUB_WORKSPACE/native-ui/tests/switch-sks3200.lua"
+          lua5.1 "$GITHUB_WORKSPACE/native-ui/tests/switch-sks3200-rpc.lua"
           node "$GITHUB_WORKSPACE/native-ui/tests/switch-sks3200.cjs"
       - name: Obtain verified OpenWrt APK tools
         run: |

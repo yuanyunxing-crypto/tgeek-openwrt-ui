@@ -47,6 +47,8 @@ assert(port.evidence:find('预设',1,true) and port.info.sources[1]=='型号端�
 assert(not graph.capabilities.remote_snmp)
 local fresh=assert(find(graph,'client:02:00:00:00:01:02'))
 assert(fresh.info.connection_medium=='unresolved' and fresh.info.switch_vlans[1]=='3')
+assert(fresh.state=='web_fdb_only' and fresh.link=='inference')
+assert(fresh.evidence:find('不证明',1,true),'a snapshot must not assert live physical attachment')
 local access=dofile(path..'topology-access.lua')
 -- AP downstream protection can keep the FDB path as an inferred edge.
 fresh.link='inference'
@@ -55,6 +57,17 @@ assert(find(graph,fresh.id).state=='web_fdb_only','snapshot is visible without c
 graph.sampled_at=87400
 access.finalizeClients(graph,function()return false end)
 assert(not find(graph,fresh.id),'expired snapshots do not retain offline clients')
+
+local shared=assert(target('02:00:00:00:02:01 动态 2 1\n02:00:00:00:02:02 动态 2 1'))
+local sharedGraph=snmp.merge(model.build(snapshot),{snmp.decode_web(shared,1100)})
+local first=assert(find(sharedGraph,'client:02:00:00:00:02:01'))
+local second=assert(find(sharedGraph,'client:02:00:00:00:02:02'))
+local group=assert(find(sharedGraph,first.parent))
+assert(group.info.shared_downstream and second.parent==group.id)
+assert(group.evidence:find('不证明在线',1,true))
+assert(first.state=='web_fdb_only' and second.state=='web_fdb_only')
+access.finalizeClients(sharedGraph,function()return false end)
+assert(find(sharedGraph,first.id) and find(sharedGraph,second.id))
 
 local expired=snmp.decode_web(t,87400)
 assert(not expired.available and not next(expired.fdb))

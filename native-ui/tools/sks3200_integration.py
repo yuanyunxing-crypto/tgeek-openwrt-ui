@@ -53,9 +53,12 @@ function M.normalize(v)
   if n.web_model=='sks3200-8e1x'then n.web_fdb=M.sks3200_fdb(v.web_fdb or '')
   else n.web_fdb=M.web_fdb(v.web_fdb or '')end''')
 
-    replace_once(rpc, '"terminal_ports":"","web_auth":""},"remove"',
-                 '"terminal_ports":"","web_auth":"","web_model":""},"remove"')
+    replace_once(rpc, '"web_auth":"","web_refresh":true},"remove"',
+                 '"web_auth":"","web_refresh":true,"web_model":""},"remove"')
     replace_once(rpc, "web_url=n.web_url,web_auth=n.web_auth,", "web_url=n.web_url,web_auth=n.web_auth,web_model=n.web_model,")
+    replace_once(rpc, "local normalized=cfg.web_fdb(entry.web_fdb or '')", '''local normalized
+  if entry.web_model=='sks3200-8e1x'then normalized=cfg.sks3200_fdb(entry.web_fdb or '')
+  else normalized=cfg.web_fdb(entry.web_fdb or '')end''')
     replace_once(rpc, "检查管理 IPv4、认证配置或 MAC 表格式（最多 80 条）",
                  "检查管理 IPv4、认证配置或 MAC 表格式（最多 80 条；兮克仅动态表项、端口 1–9）")
 
@@ -79,8 +82,17 @@ function M.normalize(v)
                  "evidence=s.web and (p.mapping=='model_inventory'and '型号预设端口；未读取实际状态或连接关系'or 'Web MAC 表报告的端口号；物理连线仍需核实')or p.mapping==")
     replace_once(topology, "sources={s.web and 'Web MAC 表快照'or p.mapping==",
                  "sources={s.web and (p.mapping=='model_inventory'and '型号端口预设'or 'Web MAC 表快照')or p.mapping==")
+    replace_once(topology, "kind='client',label=m,state='sampled',link='reachability',",
+                 "kind='client',label=m,state=s.sks3200_manual and 'web_fdb_only'or 'sampled',link='reachability',")
     replace_once(topology, "   if c.s.web then n.info.connection_medium='unresolved';n.info.web_fdb_at=c.s.sampled_at end",
-                 "   if c.s.web then n.info.connection_medium='unresolved';n.info.web_fdb_at=c.s.sampled_at; if c.s.sks3200_manual then n.info.sks3200_snapshot_at=c.s.sampled_at end end")
+                 "   if c.s.web then n.info.connection_medium='unresolved';n.info.web_fdb_at=c.s.sampled_at; if c.s.sks3200_manual then n.info.sks3200_snapshot_at=c.s.sampled_at;n.link='inference';n.evidence='手动导入的动态 MAC 表快照表明此端口的下游转发路径；不证明直接连接或在线' end end")
+    replace_once(topology, "  if #active>=2 and not known then\n   local g=add({id='group:'..p..':shared-fdb'", '''  local manual={};for _,n in ipairs(clients)do if n.info.sks3200_snapshot_at then manual[#manual+1]=n end end
+  if #manual>=2 and not known then
+   local g=add({id='group:'..p..':shared-web-snapshot',parent=p,kind='group',label='下游设备 · 接入待辨',state='unknown',link='inference',evidence='手动 MAC 表快照中有多个地址位于同一端口下游；不证明在线或直接连接',info={shared_downstream=true}})
+   if g then for _,n in ipairs(manual)do n.parent=g.id;n.info.shared_downstream_id=g.id end end
+  elseif #active>=2 and not known then
+   local g=add({id='group:'..p..':shared-fdb' ''')
+    replace_once(topology, "local g=add({id='group:'..p..':shared-fdb' ,", "local g=add({id='group:'..p..':shared-fdb',")
     replace_once(access, "  elseif not active then\n   if n.link=='remembered' then", '''  elseif not active and n.link~='remembered' and i.switch_port and type(i.sks3200_snapshot_at)=='number'
    and i.sks3200_snapshot_at>0 and i.sks3200_snapshot_at<=out.sampled_at
    and out.sampled_at-i.sks3200_snapshot_at<86400 then
@@ -89,7 +101,7 @@ function M.normalize(v)
   elseif not active then
    if n.link=='remembered' then''')
 
-    replace_once(ui, "'web_fdb','terminal_ports','web_auth'];", "'web_fdb','terminal_ports','web_auth','web_model'];")
+    replace_once(ui, "'web_fdb','terminal_ports','web_auth','web_refresh'];", "'web_fdb','terminal_ports','web_auth','web_refresh','web_model'];")
     replace_once(ui, "   const fdb=E('textarea'", '''   const webModel=E('select',{},[E('option',{value:''},'通用 Web 交换机'),E('option',{value:'sks3200-8e1x'},'兮克 SKS3200-8E1X · 手动导入')]);
    webModel.value=row.web_model||'';
    const modelHelp=E('p',{},'SKS3200：1–8 号为 RJ45，9 号为 SFP+；这是型号预设，实际链路和速率未知。可粘贴手册中的 MAC / 类型 / 端口 / VLAN ID 动态表项。V2.0.x 与 V20.0.8 的自动接口尚未验证。手册提示 MAC 查找期间可能与设备中断通信。');
@@ -100,6 +112,6 @@ function M.normalize(v)
     replace_once(ui, "const fdb=E('textarea' ,", "const fdb=E('textarea',")
     replace_once(ui, "inputRow('管理网址',webUrl),inputRow('Web 认证',webAuth)",
                  "inputRow('管理网址',webUrl),inputRow('设备型号',webModel),modelHelp,inputRow('Web 认证',webAuth)")
-    replace_once(ui, "terminalPorts.value,webAuth.value)", "terminalPorts.value,webAuth.value,webModel.value)")
+    replace_once(ui, "terminalPorts.value,webAuth.value,webRefresh.checked)", "terminalPorts.value,webAuth.value,webRefresh.checked,webModel.value)")
     replace_once(ui, "(row.version==='web'?' · Web':' · SNMP '+row.version)",
                  "(row.version==='web'?' · Web'+(row.web_model==='sks3200-8e1x'?' · 兮克 SKS3200-8E1X':''):' · SNMP '+row.version)")
