@@ -618,6 +618,10 @@ function lanDevices(output, flowState, stale) {''')
  if tail.count(old)!=1:raise ValueError("SNMP partial guard anchor missing")
  tail=tail.replace(old,"",1)
  snmp_file.write_text(snmp_src[:start]+tail)
+ # Install the optional, manual SKS3200 model before calculating the
+ # protected topology digest. Existing switch protocols remain unchanged.
+ from sks3200_integration import attach as attach_sks3200
+ attach_sks3200(a.output)
  # V1.3.0 independent wireless engine: install beside the verified Panel,
  # but do not enable it or replace the legacy collector by default.
  protected_rel=[

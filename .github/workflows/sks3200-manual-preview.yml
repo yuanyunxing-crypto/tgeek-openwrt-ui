@@ -1,0 +1,75 @@
+name: Test and build SKS3200 manual profile
+on:
+  push:
+    branches: [develop/v1.3.6-sks3200-manual]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      TGEEK_UI_VERSION: '1.3.6'
+      TGEEK_UI_RELEASE: '2'
+      TGEEK_UI_CHANNEL: preview
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fakeroot zstd lua5.1
+      - name: Verify and prepare the existing Panel
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/yuanyunxing-crypto/tgeek-openwrt-panel/releases/download/v1.9.66-r50/TGEEK-Panel-1.9.66-r50-Source.tar.gz -o "$RUNNER_TEMP/panel.tar.gz"
+          echo "TGEEK_PANEL_ROOT=$RUNNER_TEMP/panel" >> "$GITHUB_ENV"
+          python3 native-ui/tools/prepare-panel.py "$RUNNER_TEMP/panel.tar.gz" "$RUNNER_TEMP/panel"
+      - name: Test topology, settings and existing application behavior
+        run: |
+          set -euo pipefail
+          python3 native-ui/tests/check.py
+          python3 native-ui/tests/custom-apps.py
+          python3 native-ui/tests/app-updates.py >/tmp/tgeek-app-tests.log 2>&1 || { tail -100 /tmp/tgeek-app-tests.log; exit 1; }
+          node native-ui/tests/app-launcher.js
+          node --check "$TGEEK_PANEL_ROOT/www/luci-static/resources/tgeek/switches.js"
+          mkdir "$RUNNER_TEMP/switch-test"
+          ln -s "$TGEEK_PANEL_ROOT" "$RUNNER_TEMP/switch-test/root"
+          cd "$RUNNER_TEMP/switch-test"
+          lua5.1 "$GITHUB_WORKSPACE/native-ui/tests/switch-sks3200.lua"
+          node "$GITHUB_WORKSPACE/native-ui/tests/switch-sks3200.cjs"
+      - name: Obtain verified OpenWrt APK tools
+        run: |
+          set -euo pipefail
+          sdk=openwrt-sdk-25.12.7-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.7/targets/x86/64/$sdk" -o "$RUNNER_TEMP/$sdk"
+          echo "361302a2b1b006e4391155ad604f14f394f6e2d7ce6e196a959c786158e5dde7  $RUNNER_TEMP/$sdk" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$RUNNER_TEMP/$sdk" -C "$RUNNER_TEMP/sdk" --strip-components=1
+      - name: Build and verify preview IPK and APK
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/keys" "$RUNNER_TEMP/ipk" "$RUNNER_TEMP/apk" "$RUNNER_TEMP/deliver"
+          python3 native-ui/tools/build-native.py ipk --output "$RUNNER_TEMP/ipk"
+          umask 077
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$RUNNER_TEMP/ui-private.pem"
+          openssl pkey -in "$RUNNER_TEMP/ui-private.pem" -pubout -out "$RUNNER_TEMP/keys/tgeek-ui-sks3200-preview.pem"
+          umask 022
+          sudo env TGEEK_PANEL_ROOT="$TGEEK_PANEL_ROOT" TGEEK_UI_VERSION="$TGEEK_UI_VERSION" TGEEK_UI_RELEASE="$TGEEK_UI_RELEASE" TGEEK_UI_CHANNEL="$TGEEK_UI_CHANNEL" python3 native-ui/tools/build-native.py apk --apk "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --key "$RUNNER_TEMP/ui-private.pem" --keys "$RUNNER_TEMP/keys" --output "$RUNNER_TEMP/apk"
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/apk"
+          rm -f "$RUNNER_TEMP/ui-private.pem"
+          "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" --keys-dir "$RUNNER_TEMP/keys" verify "$RUNNER_TEMP"/apk/*.apk
+          cp "$RUNNER_TEMP"/ipk/*.ipk "$RUNNER_TEMP"/apk/*.apk "$RUNNER_TEMP/keys/tgeek-ui-sks3200-preview.pem" "$RUNNER_TEMP/deliver/"
+          cp docs/SKS3200-8E1X.md "$RUNNER_TEMP/deliver/"
+          cd "$RUNNER_TEMP/deliver"
+          sha256sum ./*.ipk > SHA256SUMS-IPK
+          sha256sum ./*.apk ./tgeek-ui-sks3200-preview.pem > SHA256SUMS-APK
+          sha256sum -c SHA256SUMS-IPK
+          sha256sum -c SHA256SUMS-APK
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TGEEK-UI-1.3.6-r2-SKS3200-manual-preview
+          path: ${{ runner.temp }}/deliver/*
+          if-no-files-found: error
+          retention-days: 14
