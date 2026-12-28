@@ -2,6 +2,10 @@ name: Test and build SKS3200 manual profile
 on:
   push:
     branches: [develop/v1.3.6-sks3200-manual]
+    paths-ignore:
+      - 'docs/**'
+      - 'release/v1.3.6-r3-sks3200-preview/**'
+      - '.github/workflows/sks3200-online-installer.yml'
   workflow_dispatch:
 permissions:
   contents: read
