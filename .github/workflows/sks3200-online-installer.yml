@@ -79,8 +79,11 @@ jobs:
           fi
           sudo chroot "$root" /bin/sh -c 'uci set luci.main.mediaurlbase=/luci-static/tgeek; uci commit luci'
           sudo chroot "$root" /bin/sh -c 'printf "%s\\n" "[{\"label\":\"preserve-this-config\"}]" > /etc/tgeek-panel/switches.json'
+          sudo chroot "$root" /etc/init.d/tgeek-lan-meter disable
+          if sudo chroot "$root" /etc/init.d/tgeek-lan-meter enabled; then echo 'failed to disable test meter'; exit 1; fi
           sudo cp release/v1.3.6-r3-sks3200-preview/run-sks3200.sh "$root/tmp/test-installer.sh"
           sudo chroot "$root" sh /tmp/test-installer.sh
+          if sudo chroot "$root" /etc/init.d/tgeek-lan-meter enabled; then echo 'previously disabled meter was enabled'; exit 1; fi
           sudo test ! -e "$root/tmp/tgeek-sks3200"
           sudo test ! -e "$root/etc/apk/keys/tgeek-ui-sks3200-r3.pem"
           sudo chroot "$root" /bin/sh -c 'test "$(uci get luci.main.mediaurlbase)" = /luci-static/tgeek && grep -q preserve-this-config /etc/tgeek-panel/switches.json'
