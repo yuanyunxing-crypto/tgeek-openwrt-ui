@@ -1,0 +1,67 @@
+name: Test SKS3200 app-only installer
+on:
+  push:
+    branches: [develop/v1.3.6-sks3200-manual]
+    paths:
+      - 'release/v1.3.6-r3-sks3200-preview/install-sks3200.sh'
+      - 'native-ui/tests/sks3200-installer.py'
+      - '.github/workflows/sks3200-online-installer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['24.10.8', '25.12.6', '25.12.7']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test download, backup and cleanup cases
+        run: python3 native-ui/tests/sks3200-installer.py
+      - name: Install and repeat on a clean OpenWrt root filesystem
+        shell: bash
+        run: |
+          set -euo pipefail
+          rel='${{ matrix.release }}'
+          root="$RUNNER_TEMP/check-$rel"
+          mkdir -p "$root"
+          if [ "$rel" = 24.10.8 ]; then
+            image=openwrt-24.10.8-x86-64-rootfs.tar.gz
+            sum=6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d
+          elif [ "$rel" = 25.12.6 ]; then
+            image=openwrt-25.12.6-x86-64-generic-targz-rootfs.tar.gz
+            sum=d09cb68dd78a7f7b1c4ed788ad42162e07ec094b20f66b382cd4f91c9443970f
+          else
+            image=openwrt-25.12.7-x86-64-generic-targz-rootfs.tar.gz
+            sum=21ed1d7965b5f0074c52a341bc6efc1087968178dee16bf18e1a1767e1fcd8fd
+          fi
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/$rel/targets/x86/64/$image" -o "$RUNNER_TEMP/$image"
+          echo "$sum  $RUNNER_TEMP/$image" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/$image" -C "$root"
+          sudo rm -f "$root/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$root/etc/resolv.conf"
+          sudo mount --bind "$root" "$root"
+          sudo mount --bind /dev "$root/dev"
+          sudo mount -t proc proc "$root/proc"
+          trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
+          sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
+          sudo cp release/v1.3.6-r3-sks3200-preview/install-sks3200.sh "$root/tmp/test-installer.sh"
+          sudo chroot "$root" sh /tmp/test-installer.sh
+          sudo test ! -e "$root/tmp/tgeek-sks3200"
+          sudo test ! -e "$root/etc/apk/keys/tgeek-ui-sks3200-r3.pem"
+          sudo chroot "$root" /bin/sh -c 'printf "%s\\n" "[{\"label\":\"preserve-this-config\"}]" > /etc/tgeek-panel/switches.json'
+          sudo chroot "$root" sh /tmp/test-installer.sh
+          sudo chroot "$root" /bin/sh -c 'grep -q preserve-this-config /etc/tgeek-panel/switches.json'
+          sudo test ! -e "$root/tmp/tgeek-sks3200"
+          sudo test ! -e "$root/etc/apk/keys/tgeek-ui-sks3200-r3.pem"
+          sudo test -n "$(sudo find "$root/root" -maxdepth 1 -name 'tgeek-ui-backup.*' -type f -print -quit)"
+          if [ "$rel" = 24.10.8 ]; then
+            sudo chroot "$root" /bin/sh -c 'opkg status luci-app-tgeek-ui | grep -q "^Version: 1.3.6-3$"'
+          else
+            sudo chroot "$root" /bin/sh -c 'apk list --installed --manifest luci-app-tgeek-ui | grep -q "^luci-app-tgeek-ui 1.3.6-r3$"'
+          fi
+          sudo umount "$root/proc" "$root/dev" "$root"
+          trap - EXIT
