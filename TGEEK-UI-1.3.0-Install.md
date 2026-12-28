@@ -353,7 +353,7 @@ uci commit luci
 - [OpenWrt 24 IPK 文件目录](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.0/release/v1.3.0/ipk)
 - [OpenWrt 25 APK、公钥及校验文件目录](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.0/release/v1.3.0/apk)
 - [V1.3.0 Release 页面](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.0)
-- [V1.2.28 正式版分支（回退目标）](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.2.28)
+- [V1.2.28 回退包（保存在 V1.3.0 分支）](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.0/release/v1.2.28)
 
 ### 本次正式构建 SHA256
 
