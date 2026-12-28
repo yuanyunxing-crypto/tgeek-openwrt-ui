@@ -14,10 +14,11 @@ APK = 'luci-app-tgeek-ui-1.3.6-r3.apk'
 IPK = 'luci-app-tgeek-ui_1.3.6-3_all.ipk'
 
 
-def test_case(release, *, installed=True, corrupt=False, existing=None, bad_key=False, cached_key=False):
+def test_case(release, *, installed=True, corrupt=False, existing=None, bad_key=False,
+              cached_key=False, meter=None, install_fail=False):
     with tempfile.TemporaryDirectory(prefix='sks-install-test-') as tmp:
         root = Path(tmp)
-        for directory in ('tmp', 'root', 'bin', 'etc/config', 'etc/tgeek-panel', 'etc/apk/keys'):
+        for directory in ('tmp', 'root', 'bin', 'etc/config', 'etc/tgeek-panel', 'etc/apk/keys', 'etc/init.d'):
             (root / directory).mkdir(parents=True, exist_ok=True)
         (root / 'etc/openwrt_release').write_text("DISTRIB_RELEASE='" + release + "'\n")
         (root / 'etc/config/luci').write_text('existing luci config\n')
@@ -34,6 +35,21 @@ def test_case(release, *, installed=True, corrupt=False, existing=None, bad_key=
         key_cache = root / 'tmp/tgeek-ui-sks3200-preview.pem'
         if cached_key:
             key_cache.write_bytes((FIXTURES / key_cache.name).read_bytes())
+        if meter is not None:
+            (root / 'meter-enabled').write_text(str(meter[0]))
+            (root / 'meter-running').write_text(str(meter[1]))
+            meter_script = root / 'etc/init.d/tgeek-lan-meter'
+            meter_script.write_text('''#!/bin/sh
+case "$1" in
+  enabled) [ "$(cat "$MOCK_ROOT/meter-enabled")" = 1 ];;
+  running) [ "$(cat "$MOCK_ROOT/meter-running")" = 1 ];;
+  disable) echo 0 > "$MOCK_ROOT/meter-enabled";;
+  stop) echo 0 > "$MOCK_ROOT/meter-running";;
+  start) echo 1 > "$MOCK_ROOT/meter-running";;
+  *) exit 9;;
+esac
+''')
+            meter_script.chmod(0o755)
 
         mock_curl = '''#!/bin/sh
 set -eu
@@ -49,7 +65,9 @@ echo "$*" >> "$MOCK_ROOT/apk.log"
 case "$1" in
   info) [ "$MOCK_INSTALLED" = 1 ]; exit $?;;
   verify) [ -s "$MOCK_ROOT/etc/apk/keys/tgeek-ui-sks3200-r3.pem" ]; exit $?;;
-  update|add) exit 0;;
+  update) exit 0;;
+  add) if [ -e "$MOCK_ROOT/meter-enabled" ]; then echo 1 > "$MOCK_ROOT/meter-enabled"; echo 1 > "$MOCK_ROOT/meter-running"; fi
+       [ "${MOCK_INSTALL_FAIL:-0}" != 1 ] || exit 42; exit 0;;
   *) exit 9;;
 esac
 '''
@@ -57,7 +75,9 @@ esac
 echo "$*" >> "$MOCK_ROOT/opkg.log"
 case "$1" in
   status) [ "$MOCK_INSTALLED" = 1 ] && echo 'Status: install user installed'; exit 0;;
-  update|install) exit 0;;
+  update) exit 0;;
+  install) if [ -e "$MOCK_ROOT/meter-enabled" ]; then echo 1 > "$MOCK_ROOT/meter-enabled"; echo 1 > "$MOCK_ROOT/meter-running"; fi
+           [ "${MOCK_INSTALL_FAIL:-0}" != 1 ] || exit 42; exit 0;;
   *) exit 9;;
 esac
 '''
@@ -68,19 +88,23 @@ esac
 
         source = SOURCE
         for path in ['/etc/openwrt_release', '/etc/apk/keys', '/etc/config/luci',
-                     '/etc/config/tgeek_meter', '/etc/tgeek-panel', '/tmp/tgeek-',
+                     '/etc/config/tgeek_meter', '/etc/tgeek-panel', '/etc/init.d/tgeek-lan-meter', '/tmp/tgeek-',
                      '/root/tgeek-']:
             source = source.replace(path, str(root) + path)
         source = source.replace('TGE_APP="/tmp/$TGE_NAME"', 'TGE_APP="' + str(root) + '/tmp/$TGE_NAME"')
         source = source.replace(' -C / "$@"', ' -C "' + str(root) + '" "$@"')
         env = dict(os.environ, PATH=str(root / 'bin') + ':/usr/bin:/bin', MOCK_ROOT=str(root),
                    MOCK_FIXTURES=str(FIXTURES), MOCK_INSTALLED='1' if installed else '0',
-                   MOCK_CORRUPT='1' if corrupt else '0')
+                   MOCK_CORRUPT='1' if corrupt else '0', MOCK_INSTALL_FAIL='1' if install_fail else '0')
         env.pop('TGEEK_GITHUB_PROXY', None)
         result = subprocess.run(['sh'], input=source, text=True, env=env, capture_output=True)
-        if corrupt or existing == 'invalid' or bad_key or not release.startswith(('24.10.', '25.12.')):
+        if meter is not None and not corrupt and existing != 'invalid' and not bad_key:
+            assert int((root / 'meter-enabled').read_text()) == meter[0], 'service auto-start was not preserved'
+            assert int((root / 'meter-running').read_text()) == meter[1], 'service running state was not preserved'
+        if corrupt or existing == 'invalid' or bad_key or install_fail or not release.startswith(('24.10.', '25.12.')):
             assert result.returncode != 0, (release, result.stdout, result.stderr)
-            assert not (root / 'apk.log').exists() or 'add ' not in (root / 'apk.log').read_text()
+            if not install_fail:
+                assert not (root / 'apk.log').exists() or 'add ' not in (root / 'apk.log').read_text()
             if existing == 'invalid':
                 assert app.read_text() == 'preserve this user file'
             if bad_key:
@@ -114,5 +138,9 @@ test_case('25.12.6', existing='valid', cached_key=True)
 test_case('25.12.6', corrupt=True)
 test_case('25.12.6', existing='invalid')
 test_case('25.12.6', bad_key=True)
+for state in [(0, 0), (0, 1), (1, 0), (1, 1)]:
+    test_case('25.12.6', meter=state)
+    test_case('24.10.8', meter=state)
+test_case('25.12.6', meter=(0, 0), install_fail=True)
 test_case('23.05.5')
 print('PASS: app-only installer, dependency indexes, temp cleanup, signatures, backups and collision safety')

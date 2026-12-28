@@ -106,11 +106,33 @@ else
 fi
 
 echo '===== 更新 UI 应用 ====='
+TGE_METER_KNOWN=0
+TGE_METER_ENABLED=0
+TGE_METER_RUNNING=0
+if [ -x /etc/init.d/tgeek-lan-meter ]; then
+  TGE_METER_KNOWN=1
+  if /etc/init.d/tgeek-lan-meter enabled >/dev/null 2>&1; then TGE_METER_ENABLED=1; fi
+  if /etc/init.d/tgeek-lan-meter running >/dev/null 2>&1; then TGE_METER_RUNNING=1; fi
+fi
+TGE_INSTALL_STATUS=0
 if [ "$TGE_MODE" = apk ]; then
   if ! apk info -e luci-app-tgeek-ui >/dev/null 2>&1; then apk update; fi
-  apk add "$TGE_APP" || { echo '安装失败；如果提示缺少依赖，请执行 apk update 后重试'; exit 1; }
+  apk add "$TGE_APP" || TGE_INSTALL_STATUS=$?
 else
   if ! opkg status luci-app-tgeek-ui 2>/dev/null | grep -q '^Status: .* installed$'; then opkg update; fi
-  opkg install "$TGE_APP" || { echo '安装失败；如果提示缺少依赖，请执行 opkg update 后重试'; exit 1; }
+  opkg install "$TGE_APP" || TGE_INSTALL_STATUS=$?
 fi
+if [ "$TGE_METER_KNOWN" -eq 1 ] && [ -x /etc/init.d/tgeek-lan-meter ]; then
+  # The existing package hook enables and starts this service. Restore a
+  # previously disabled/stopped service without altering its configuration.
+  if [ "$TGE_METER_ENABLED" -eq 0 ]; then
+    /etc/init.d/tgeek-lan-meter disable >/dev/null 2>&1 || echo '无法恢复流量服务的原自启状态'
+  fi
+  if [ "$TGE_METER_RUNNING" -eq 0 ]; then
+    /etc/init.d/tgeek-lan-meter stop >/dev/null 2>&1 || :
+  elif ! /etc/init.d/tgeek-lan-meter running >/dev/null 2>&1; then
+    /etc/init.d/tgeek-lan-meter start >/dev/null 2>&1 || echo '无法恢复原先运行中的流量服务'
+  fi
+fi
+[ "$TGE_INSTALL_STATUS" -eq 0 ] || { echo '安装失败；如果提示缺少依赖，请更新软件源后重试'; exit "$TGE_INSTALL_STATUS"; }
 echo '安装完成。请刷新 LuCI；现有主题设置保持不变。'
