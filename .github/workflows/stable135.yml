@@ -188,7 +188,7 @@ jobs:
           fetch-depth: 0
       - name: Verify source boundary and regression tests
         run: |
-          git diff --exit-code v1.3.5-preview.2 -- native-ui/packages native-ui/wireless-engine native-ui/tools/build-native.py native-ui/tools/prepare-panel.py native-ui/tools/lan_meter_integration.py
+          git diff --exit-code 4f7d902c1363d44d8c06004b1a1fee00cbfd6848 -- native-ui/packages native-ui/wireless-engine native-ui/tools/build-native.py native-ui/tools/prepare-panel.py native-ui/tools/lan_meter_integration.py
           python3 native-ui/tests/check.py
           python3 native-ui/tests/app-updates.py
           python3 native-ui/tests/custom-apps.py
