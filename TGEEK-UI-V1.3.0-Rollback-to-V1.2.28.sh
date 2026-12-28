@@ -5,7 +5,7 @@
 set -eu
 
 REPO="yuanyunxing-crypto/tgeek-openwrt-ui"
-REF="release/v1.2.28"
+REF="release/v1.3.0"
 BASE="https://raw.githubusercontent.com/$REPO/$REF/release/v1.2.28"
 WORK="$(mktemp -d /tmp/tgeek-ui-rollback-1.2.28.XXXXXX)"
 KEEP_WORK=1
