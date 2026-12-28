@@ -6,6 +6,7 @@ on:
       - 'docs/**'
       - 'release/v1.3.6-r3-sks3200-preview/**'
       - '.github/workflows/sks3200-online-installer.yml'
+      - 'native-ui/tests/sks3200-installer.py'
   workflow_dispatch:
 permissions:
   contents: read
