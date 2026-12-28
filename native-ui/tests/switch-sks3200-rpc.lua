@@ -40,5 +40,14 @@ reply=submit(row('02:00:00:00:01:01 动态 10 1',true))
 assert(reply and reply.error and writes==prior,'an invalid model port must not be written')
 reply=submit(row('02:00:00:00:01:01 静态 9 1',true))
 assert(reply and reply.error and writes==prior,'static rows must not become current dynamic observations')
+now=3000
+local mrow=row('1 02:00:00:00:01:01 10 dynamic 9',true)
+mrow.web_model='sks3200m-8gpy1xf'
+reply=submit(mrow)
+assert(reply and reply.targets[1].web_model=='sks3200m-8gpy1xf')
+assert(saved[1].web_fdb=='02:00:00:00:01:01 10 9' and saved[1].web_at==3000)
+prior=writes;mrow.web_fdb='1 02:00:00:00:01:01 10 static 9'
+reply=submit(mrow)
+assert(reply and reply.error and writes==prior,'SKS3200M static entries must be rejected')
 io.read=read;os.time=clock;print=println
 print('PASS: SKS3200 RPC normalization, invalid input and explicit snapshot refresh')

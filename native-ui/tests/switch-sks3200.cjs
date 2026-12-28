@@ -33,5 +33,18 @@ const button=label=>nodes().find(n=>n.tag==='button'&&n.children[0]===label);
  assert.equal(request.web_fdb,'02:00:00:00:01:02 动态 2 3');
  assert.equal(request.password,'');
  assert(nodes().some(n=>n.children.some?.(x=>typeof x==='string'&&x.includes('兮克 SKS3200-8E1X'))));
- console.log('PASS: SKS3200 model and manual MAC rows round-trip through the switch settings');
+ rows=[{address:'192.168.10.12',label:'交换机',version:'web',enabled:true,
+  web_url:'http://192.168.10.12',web_model:'sks3200m-8gpy1xf',web_auth:'none',
+  web_fdb:'02:00:00:00:01:01 10 9'}];
+ await switches.open(()=>{});
+ button('编辑').attrs.click();
+ const mselect=nodes().find(n=>n.tag==='select'&&n.children.some(c=>c.attrs?.value==='sks3200m-8gpy1xf'));
+ assert(mselect);assert.equal(mselect.value,'sks3200m-8gpy1xf');
+ const mfdb=nodes().find(n=>n.tag==='textarea'&&n.value==='02:00:00:00:01:01 10 9');
+ mfdb.value='1 02:00:00:00:01:01 10 dynamic 9';
+ await button('保存修改').attrs.click();
+ assert.equal(request.web_model,'sks3200m-8gpy1xf');
+ assert.equal(request.web_fdb,'1 02:00:00:00:01:01 10 dynamic 9');
+ assert(nodes().some(n=>n.children.some?.(x=>typeof x==='string'&&x.includes('兮克 SKS3200M-8GPY1XF'))));
+ console.log('PASS: both SKS3200 models and their manual MAC rows round-trip through settings');
 })().catch(e=>{console.error(e);process.exitCode=1;});
