@@ -4,6 +4,7 @@ on:
     branches: [develop/v1.3.6-sks3200-manual]
     paths:
       - 'release/v1.3.6-r3-sks3200-preview/install-sks3200.sh'
+      - 'release/v1.3.6-r3-sks3200-preview/run-sks3200.sh'
       - 'native-ui/tests/sks3200-installer.py'
       - '.github/workflows/sks3200-online-installer.yml'
   workflow_dispatch:
@@ -48,7 +49,7 @@ jobs:
           sudo mount -t proc proc "$root/proc"
           trap 'sudo umount "$root/proc" "$root/dev" "$root"' EXIT
           sudo chroot "$root" /bin/sh -c 'mkdir -p /tmp/run /tmp/lock /var/run /var/lock'
-          sudo cp release/v1.3.6-r3-sks3200-preview/install-sks3200.sh "$root/tmp/test-installer.sh"
+          sudo cp release/v1.3.6-r3-sks3200-preview/run-sks3200.sh "$root/tmp/test-installer.sh"
           sudo chroot "$root" sh /tmp/test-installer.sh
           sudo test ! -e "$root/tmp/tgeek-sks3200"
           sudo test ! -e "$root/etc/apk/keys/tgeek-ui-sks3200-r3.pem"
