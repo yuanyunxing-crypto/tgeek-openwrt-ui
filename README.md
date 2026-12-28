@@ -1,23 +1,25 @@
 # TGEEK UI · OpenWrt 原生管理界面
 
-**当前正式版：V1.3.6（Stable）** ｜ [最新正式 Release](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/latest) ｜ [版本固定下载](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.6)
+**当前正式版：V1.3.7（Stable）** ｜ [最新正式 Release](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/latest) ｜ [版本固定下载](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.7)
 
 面向 OpenWrt 24.10.x（IPK/opkg）及 25.12.x（APK/apk），本次正式包面向 x86_64，提供系统总览、网络接口与流量、物理/逻辑拓扑、终端管理、应用中心与可选 PVE 宿主监控。不替换原版 OpenWrt 网络、防火墙、DHCP、路由或 VLAN 功能。
+
+支持兮克 SKS3200-8E1X 和 SKS3200M-8GPY1XF 手动导入 MAC 表；交换机自动采集和固件接口尚未实机验证。
 
 ## 安装与下载
 
 | 场景 | 入口 |
 |---|---|
-| 在线安装、升级 | [一键安装命令](TGEEK-UI-1.3.6-Install.md#online) |
-| GitHub 代理加速安装 | [加速安装命令](TGEEK-UI-1.3.6-Install.md#proxy) |
-| 离线安装 | [完整本地安装命令](TGEEK-UI-1.3.6-Install.md#offline) |
-| OpenWrt 24.10.x | [IPK 正式包及 SHA256SUMS](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.6) |
-| OpenWrt 25.12.x | [APK 正式包、公钥及 SHA256SUMS](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.6) |
-| 自动应用主题 | [安装完成后自动应用说明](TGEEK-UI-1.3.6-Install.md#theme) |
-| 无线终端及 AiMesh | [启用独立无线引擎、验证与停用](TGEEK-UI-1.3.6-Install.md#wireless) |
+| 在线安装、升级 | [一键安装命令](TGEEK-UI-1.3.7-Install.md#online) |
+| GitHub 代理加速安装 | [加速安装命令](TGEEK-UI-1.3.7-Install.md#proxy) |
+| 离线安装 | [完整本地安装命令](TGEEK-UI-1.3.7-Install.md#offline) |
+| OpenWrt 24.10.x | [IPK 正式包及 SHA256SUMS](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.7) |
+| OpenWrt 25.12.x | [APK 正式包、公钥及 SHA256SUMS](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.7) |
+| 自动应用主题 | [安装完成后自动应用说明](TGEEK-UI-1.3.7-Install.md#theme) |
+| 无线终端及 AiMesh | [启用独立无线引擎、验证与停用](TGEEK-UI-1.3.7-Install.md#wireless) |
 | PVE 虚拟机 | [宿主 Exporter 安装、配对与排查](TGEEK-UI-PVE-Install.md) |
-| 流量统计 | [统计范围、周期设置及排查](TGEEK-UI-1.3.6-Install.md#meter) |
-| 完整安装与回退 | [V1.3.6 安装手册](TGEEK-UI-1.3.6-Install.md) |
+| 流量统计 | [统计范围、周期设置及排查](TGEEK-UI-1.3.7-Install.md#meter) |
+| 完整安装与回退 | [V1.3.7 安装手册](TGEEK-UI-1.3.7-Install.md) |
 
 ### 安装前
 
@@ -32,22 +34,22 @@ uci -q changes luci
 
 ### 在线安装 / 升级
 
-打开 [V1.3.6 一键安装命令](TGEEK-UI-1.3.6-Install.md#online)，复制第 3 节完整命令到 OpenWrt root SSH。脚本自动识别 24.10 / 25.12、下载到 /tmp、校验 SHA256、备份配置并安装；APK 同时校验签名。在线安装会更新系统软件源并补齐缺失依赖；离线安装需提前备齐依赖。安装成功后自动应用 TGEEK 主题，不要求重启网络或整机。
+打开 [V1.3.7 一键安装命令](TGEEK-UI-1.3.7-Install.md#online)，复制第 3 节完整命令到 OpenWrt root SSH。脚本自动识别 24.10 / 25.12、下载到 /tmp、校验 SHA256、备份配置并安装；APK 同时校验签名。在线安装会更新系统软件源并补齐缺失依赖；离线安装需提前备齐依赖。安装成功后自动应用 TGEEK 主题，不要求重启网络或整机。
 
 ### GitHub 代理加速安装
 
-GitHub 直连下载失败或超时时，使用 [第 4 节代理加速安装命令](TGEEK-UI-1.3.6-Install.md#proxy)（gh-proxy.com 示例）。与直连安装使用同一版本的包、备份和主题自动应用流程；仅使用可信 HTTPS 代理，并通过可信渠道核对下载文件的 SHA256，不能仅信任代理提供的校验文件或公钥。代理不可用则使用离线安装。
+GitHub 直连下载失败或超时时，使用 [第 4 节代理加速安装命令](TGEEK-UI-1.3.7-Install.md#proxy)（gh-proxy.com 示例）。与直连安装使用同一版本的包、备份和主题自动应用流程；仅使用可信 HTTPS 代理，并通过可信渠道核对下载文件的 SHA256，不能仅信任代理提供的校验文件或公钥。代理不可用则使用离线安装。
 
 ### 离线安装
 
-从正式 Release 下载应用包、主题包及 SHA256SUMS；APK 另需同批公钥。通过 SCP/SFTP 上传至 `/tmp/tgeek-ui-offline`，在 root SSH 执行 [第 5 节独立离线安装命令](TGEEK-UI-1.3.6-Install.md#offline)。依赖必须预先准备；不跳过校验或强制忽略依赖。
+从正式 Release 下载应用包、主题包及 SHA256SUMS；APK 另需同批公钥。通过 SCP/SFTP 上传至 `/tmp/tgeek-ui-offline`，在 root SSH 执行 [第 5 节独立离线安装命令](TGEEK-UI-1.3.7-Install.md#offline)。依赖必须预先准备；不跳过校验或强制忽略依赖。
 
 | 文件类型 | 应用 | 主题 |
 |---|---|---|
-| APK | [luci-app-tgeek-ui-1.3.6-r1.apk](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.6/luci-app-tgeek-ui-1.3.6-r1.apk) | [luci-theme-tgeek-1.3.6-r1.apk](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.6/luci-theme-tgeek-1.3.6-r1.apk) |
-| IPK | [luci-app-tgeek-ui_1.3.6-1_all.ipk](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.6/luci-app-tgeek-ui_1.3.6-1_all.ipk) | [luci-theme-tgeek_1.3.6-1_all.ipk](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.6/luci-theme-tgeek_1.3.6-1_all.ipk) |
+| APK | [luci-app-tgeek-ui-1.3.7-r1.apk](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.7/luci-app-tgeek-ui-1.3.7-r1.apk) | [luci-theme-tgeek-1.3.7-r1.apk](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.7/luci-theme-tgeek-1.3.7-r1.apk) |
+| IPK | [luci-app-tgeek-ui_1.3.7-1_all.ipk](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.7/luci-app-tgeek-ui_1.3.7-1_all.ipk) | [luci-theme-tgeek_1.3.7-1_all.ipk](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.7/luci-theme-tgeek_1.3.7-1_all.ipk) |
 
-[APK 公钥](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.6/tgeek-ui-v1.3.6.pem) · [APK SHA256SUMS](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.6/SHA256SUMS-APK) · [IPK SHA256SUMS](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.6/SHA256SUMS-IPK)。从 Release 下载校验文件时保存为手册所用的 SHA256SUMS 文件名。
+[APK 公钥](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.7/tgeek-ui-v1.3.7.pem) · [APK SHA256SUMS](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.7/SHA256SUMS-APK) · [IPK SHA256SUMS](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/download/v1.3.7/SHA256SUMS-IPK)。从 Release 下载校验文件时保存为手册所用的 SHA256SUMS 文件名。
 
 ### 安装后自动应用与启动无线引擎
 
@@ -69,20 +71,20 @@ uci -q get luci.main.mediaurlbase
 /etc/init.d/tgeek-wireless-engine status
 ```
 
-正常应为 `mode=v1.3.0`（引擎模式标识，并非 UI 版本）和运行状态。启用后开机自启。等待一至两轮采集，在网络拓扑检查 AP、Mesh 子节点、终端归属及更新时间。详见 [无线引擎启用、诊断及恢复旧版模式](TGEEK-UI-1.3.6-Install.md#wireless)。
+正常应为 `mode=v1.3.0`（引擎模式标识，并非 UI 版本）和运行状态。启用后开机自启。等待一至两轮采集，在网络拓扑检查 AP、Mesh 子节点、终端归属及更新时间。详见 [无线引擎启用、诊断及恢复旧版模式](TGEEK-UI-1.3.7-Install.md#wireless)。
 
 ### PVE 宿主对接
 
 物理机无需 Exporter。PVE 虚拟机首次部署在 **PVE 宿主 root SSH** 执行：
 
 ```sh
-curl -fL --retry 2 -o /tmp/tgeek-pve-setup-pair.sh https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/v1.3.6/pve/setup-pair.sh && \
+curl -fL --retry 2 -o /tmp/tgeek-pve-setup-pair.sh https://raw.githubusercontent.com/yuanyunxing-crypto/tgeek-openwrt-ui/v1.3.7/pve/setup-pair.sh && \
   bash /tmp/tgeek-pve-setup-pair.sh
 ```
 
 输入 OpenWrt 实际来源 IPv4，确认宿主地址，复制配对码。在 OpenWrt LuCI「系统 → TGEEK UI 设置 → PVE 宿主配对」验证并保存。默认端口 18765。已有正常 Exporter 及配对无需重装；不公开 Token、不向 WAN 开放端口。详情见 [完整 PVE 配对手册](TGEEK-UI-PVE-Install.md)。
 
-## V1.3.6 更新
+## V1.3.7 更新
 
 - 新增持续运行的终端累计流量统计，IPv4 和 IPv6 按终端 MAC 合并。默认每月 1 日 00:00 和系统重启时清零，周期可在配置中调整。
 - 累计数据保存在内存，路由器重启和服务重新启动后重新计算。升级可能使当前累计值清零。
@@ -103,9 +105,9 @@ curl -fL --retry 2 -o /tmp/tgeek-pve-setup-pair.sh https://raw.githubusercontent
 ## 使用、排查与回退
 
 - 安装成功后已自动应用 TGEEK 主题，刷新 LuCI 后进入系统总览、网络拓扑、终端设备和网络接口与流量。
-- [安装验收](TGEEK-UI-1.3.6-Install.md) · [无线引擎开关](TGEEK-UI-1.3.6-Install.md#wireless) · [切回原主题与版本回退](TGEEK-UI-1.3.6-Install.md#rollback)。
+- [安装验收](TGEEK-UI-1.3.7-Install.md) · [无线引擎开关](TGEEK-UI-1.3.7-Install.md#wireless) · [切回原主题与版本回退](TGEEK-UI-1.3.7-Install.md#rollback)。
 
 ## 版本与源码
 
-正式发布分支：[release/v1.3.6](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.6)；正式发布标签：[v1.3.6](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.6)；主分支：[main](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/main)。V1.3.0 及之后的历史正式版本保留；优先使用最新正式版。
+正式发布分支：[release/v1.3.7](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/release/v1.3.7)；正式发布标签：[v1.3.7](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/releases/tag/v1.3.7)；主分支：[main](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/tree/main)。V1.3.0 及之后的历史正式版本保留；优先使用最新正式版。
 
