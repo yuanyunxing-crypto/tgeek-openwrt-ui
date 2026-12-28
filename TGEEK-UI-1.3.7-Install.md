@@ -8,11 +8,11 @@
 
 ## 一、版本内容与重要说明
 
-本次在 V1.3.5-r7 Preview 1 的基础上，为 OpenWrt 25.12 的 x86_64 设备增加按完整内核 ABI 选择、校验并安装 OAF 的流程。终端累计收发沿用正式版。默认开机后台计量，按路由器本地自然月清零。原有实时速率、在线判断和拓扑逻辑沿用 r6。建议先在测试设备验证。使用 GitHub Release 直连为首选，代理和离线方式任选一种。校验清单的摘要已固定在本页脚本中。
+本版延续 V1.3.6 的功能，为 OpenWrt 25.12 的 x86_64 设备增加按完整内核 ABI 选择、校验并安装 OAF 的流程。终端累计收发沿用正式版。默认开机后台计量，按路由器本地自然月清零。原有实时速率、在线判断和拓扑逻辑沿用 r6。建议先在测试设备验证。使用 GitHub Release 直连为首选，代理和离线方式任选一种。校验清单的摘要已固定在本页脚本中。
 
 ### 交换机拓扑
 
-支持 SKS3200-8E1X 与 SKS3200M-8GPY1XF 的手动 MAC 表导入；固件接口及自动采集尚未实机验证。详见 [8E1X 说明](docs/SKS3200-8E1X.md)和 [8GPY1XF 说明](docs/SKS3200M-8GPY1XF.md)。
+支持 SKS3200-8E1X 与 SKS3200M-8GPY1XF 的手动 MAC 表导入；固件接口及自动采集尚未实机验证。详见 [8E1X 说明](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.7/docs/SKS3200-8E1X.md)和 [8GPY1XF 说明](https://github.com/yuanyunxing-crypto/tgeek-openwrt-ui/blob/release/v1.3.7/docs/SKS3200M-8GPY1XF.md)。
 
 ### 本版改进
 
