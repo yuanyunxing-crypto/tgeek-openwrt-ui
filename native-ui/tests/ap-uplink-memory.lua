@@ -8,7 +8,7 @@ local function snap(t,p,kind)
 end
 local a,x=snap(100,'ge4','fdb');M.rememberApUplinks(a,nil);assert(x.info.last_ap_uplink_port=='ge4')
 local b,y=snap(120,'lan');M.rememberApUplinks(b,a);assert(y.parent=='ge4' and y.link=='remembered' and y.info.last_ap_uplink_at==100 and y.state=='sampled')
-local c,z=snap(140,'ge8','inferred');M.rememberApUplinks(c,b);assert(z.parent=='ge4')
+local c,z=snap(140,'ge8','inferred');M.rememberApUplinks(c,b);assert(z.parent=='ge8' and z.info.last_ap_uplink_at==140)
 local d,w=snap(160,'ge8','fdb');M.rememberApUplinks(d,c);assert(w.parent=='ge8' and w.info.last_ap_uplink_at==160)
 local e,v=snap(180,'lan');v.info.manual_parent='ge4';M.rememberApUplinks(e,d);assert(v.parent=='lan' and not v.info.ap_uplink_remembered)
 local f,u=snap(200,'lan');u.info.mac='02:00:00:00:00:02';M.rememberApUplinks(f,d);assert(u.parent=='lan')
