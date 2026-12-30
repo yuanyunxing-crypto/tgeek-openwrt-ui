@@ -5,6 +5,7 @@ local Collector=dofile(root..'/collector.lua')
 local Providers=dofile(root..'/providers/registry.lua')
 local Transport=dofile(root..'/transport.lua')
 local Projection=dofile(root..'/projection.lua')
+local Refresh=dofile(root..'/topology-refresh.lua')
 local function read_json(path,limit)
  local f=io.open(path,'rb');if not f then return nil end
  local body=f:read((limit or 32768)+1)or '';f:close();if #body>(limit or 32768)then return nil end
@@ -46,6 +47,17 @@ local last_signature=stored and signature(stored.rows)or nil
 local last_persist=stored and tonumber(stored.saved_at)or 0
 local workdirs={}
 for i,t in ipairs(targets)do workdirs[t.id]='/var/run/tgeek-wireless/work.'..i end
+-- Coalesce local lease-file changes and actual association changes. No
+-- credentials or lease contents are stored, and the existing topology lock
+-- continues to own concurrent collection. This is active only with the engine.
+local fs_ok,fs=pcall(require,'nixio.fs')
+local function lease_stamp()
+ if not fs_ok or type(fs.stat)~='function' then return nil end
+ local stat=fs.stat('/tmp/dhcp.leases')
+ if type(stat)~='table' then return nil end
+ return tostring(stat.mtime or '')..':'..tostring(stat.size or '')
+end
+local refresh_due=Refresh.new()
 while true do
  local now=os.time()
  for _,id in ipairs(engine:due(now))do
@@ -65,5 +77,11 @@ while true do
  local snapshot=Projection.build(devices,now,engine:diagnostics(),aps)
  atomic_json('/var/run/tgeek-wireless/engine.json',snapshot)
  atomic_json('/var/run/tgeek-wireless/evidence.json',{sampled_at=now,targets=engine:evidence()})
+ local lock=fs_ok and type(fs.stat)=='function' and fs.stat('/var/run/tgeek-topology/lock')
+ local lock_time=type(lock)=='table' and tonumber(lock.mtime)
+ local locked=lock and (not lock_time or now<lock_time or now-lock_time<=60)
+ if refresh_due(now,lease_stamp(),sig,locked) then
+  os.execute('/usr/libexec/tgeek-panel-topology refresh >/dev/null 2>&1 &')
+ end
  os.execute('sleep 2')
 end

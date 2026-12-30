@@ -632,6 +632,8 @@ function lanDevices(output, flowState, stale) {''')
   "usr/share/tgeek-panel/topology-snmp.lua",
   "usr/share/tgeek-panel/topology-wireless.lua",
  ]
+ from topology_boundary_fix import attach_access, attach_ui
+ attach_access(a.output)
  protected_before={rel:hashlib.sha256((a.output/rel).read_bytes()).hexdigest() for rel in protected_rel}
  protected_manifest=a.output/"usr/share/tgeek-panel/wireless-engine-protected.sha256"
  protected_manifest.parent.mkdir(parents=True,exist_ok=True)
@@ -809,5 +811,7 @@ local interval="""
    if(guestWan||(!guest&&n.info.role==='uplink'))add(""")
  src=src.replace("(n.kind==='upstream'||n.info.role==='uplink'&&n.parent==='view:wan-group')","n.kind==='upstream'")
  topology.write_text(src)
+ attach_ui(a.output)
+ subprocess.run(["node","--check",str(topology)],check=True)
  print("Embedded Panel r50:",len(list(a.output.rglob("*"))),"paths")
 if __name__=="__main__":main()
