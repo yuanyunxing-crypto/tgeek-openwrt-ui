@@ -106,7 +106,12 @@ jobs:
             if [ "$rel" = 24.10.8 ]; then
               sudo cp "$RUNNER_TEMP"/ipk/*.ipk "$root/tmp/"
               sudo chroot "$root" opkg update
-              sudo chroot "$root" opkg install /tmp/luci-theme-tgeek_1.3.8-1_all.ipk /tmp/luci-app-tgeek-ui_1.3.8-1_all.ipk
+              for attempt in 1 2 3 4 5; do
+                if sudo chroot "$root" opkg install /tmp/luci-theme-tgeek_1.3.8-1_all.ipk /tmp/luci-app-tgeek-ui_1.3.8-1_all.ipk; then break; fi
+                if [ "$attempt" = 5 ]; then echo "IPK installation failed after retries"; exit 1; fi
+                echo "Retrying IPK installation after download failure ($attempt/5)"
+                sleep 3
+              done
               sudo chroot "$root" /bin/sh -c 'opkg status luci-app-tgeek-ui | grep -q "^Version: 1.3.8-1$"'
             else
               sudo cp "$RUNNER_TEMP"/apk/*.apk "$root/tmp/"
